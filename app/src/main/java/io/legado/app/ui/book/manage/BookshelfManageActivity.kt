@@ -19,7 +19,6 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.data.entities.BookSource
 import io.legado.app.databinding.ActivityArrangeBookBinding
-import io.legado.app.databinding.DialogBookAutoTaskBinding
 import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.book.contains
@@ -29,7 +28,7 @@ import io.legado.app.help.config.LocalConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.model.AutoTaskBookSettings
+import io.legado.app.ui.autoTask.BookAutoTaskComposeDialog
 import io.legado.app.ui.book.group.GroupManageDialog
 import io.legado.app.ui.book.group.GroupSelectDialog
 import io.legado.app.ui.book.info.BookInfoNavigator
@@ -329,54 +328,25 @@ class BookshelfManageActivity :
                 toastOnUi(R.string.no_book_can_auto_update)
                 return@findAutoTaskBooks
             }
-            val dialogBinding = DialogBookAutoTaskBinding.inflate(layoutInflater)
-            val defaultHours = LocalConfig.bookAutoTaskIntervalHours.coerceIn(
-                AutoTaskBookSettings.MIN_INTERVAL_HOURS,
-                AutoTaskBookSettings.MAX_INTERVAL_HOURS
-            )
-            dialogBinding.switchEnable.isChecked = true
-            dialogBinding.switchNotify.isChecked = true
-            dialogBinding.switchCache.isChecked = false
-            dialogBinding.editInterval.setText(defaultHours.toString())
-            alert(
-                getString(
-                    R.string.batch_auto_task_update_dialog_title,
-                    books.size
-                )
-            ) {
-                customView { dialogBinding.root }
-                okButton {
-                    val hours = dialogBinding.editInterval.text
-                        ?.toString()
-                        ?.trim()
-                        ?.toIntOrNull()
-                        ?.coerceIn(
-                            AutoTaskBookSettings.MIN_INTERVAL_HOURS,
-                            AutoTaskBookSettings.MAX_INTERVAL_HOURS
+            BookAutoTaskComposeDialog.show(
+                activity = this@BookshelfManageActivity,
+                title = getString(R.string.batch_auto_task_update_dialog_title, books.size),
+                initialSettings = BookAutoTaskComposeDialog.defaultSettings()
+            ) { settings ->
+                viewModel.saveAutoTaskBooks(books, settings) { savedCount ->
+                    if (savedCount == 0) {
+                        toastOnUi(R.string.no_book_can_auto_update)
+                    } else {
+                        LocalConfig.bookAutoTaskIntervalHours = settings.intervalHours
+                        toastOnUi(
+                            if (settings.enabled) {
+                                R.string.auto_task_book_update_saved
+                            } else {
+                                R.string.auto_task_book_update_deleted
+                            }
                         )
-                        ?: defaultHours
-                    val settings = AutoTaskBookSettings(
-                        enabled = dialogBinding.switchEnable.isChecked,
-                        notifyEnabled = dialogBinding.switchNotify.isChecked,
-                        cacheEnabled = dialogBinding.switchCache.isChecked,
-                        intervalHours = hours
-                    )
-                    viewModel.saveAutoTaskBooks(books, settings) { savedCount ->
-                        if (savedCount == 0) {
-                            toastOnUi(R.string.no_book_can_auto_update)
-                        } else {
-                            LocalConfig.bookAutoTaskIntervalHours = hours
-                            toastOnUi(
-                                if (settings.enabled) {
-                                    R.string.auto_task_book_update_saved
-                                } else {
-                                    R.string.auto_task_book_update_deleted
-                                }
-                            )
-                        }
                     }
                 }
-                cancelButton()
             }
         }
     }
