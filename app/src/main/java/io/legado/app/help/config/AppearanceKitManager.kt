@@ -328,6 +328,10 @@ object AppearanceKitManager {
     }
 
     suspend fun importPackage(file: File): ImportResult = withContext(IO) {
+        // MD3 主题包优先识别
+        if (Md3ThemeImporter.isMd3Package(file)) {
+            return@withContext importMd3Package(file)
+        }
         val kitZip = appearanceKitZipPayload(file)
         if (kitZip != null) {
             try {
@@ -338,12 +342,224 @@ object AppearanceKitManager {
         } else {
             val result = ThemePackageManager.importPackageDetailed(file)
             val kit = createKitFromImportResult(result)
+            // 若为 Reeden(.red) 主题包，把其中的阅读排版数据也转成排版包，并默认绑定到该主题
+            val layoutProfileId = try { importRedLayoutIfPresent(file, result.sourceName) } catch (_: Exception) { null }
+            // 启动页：若 red 带 custom_splash，生成同名启动页包并绑定
+            val splashProfileId = try { importRedSplashIfPresent(file, result.sourceName) } catch (_: Exception) { null }
+            // 顶栏：为 red 生成同名顶栏包并绑定
+            val redTopBar = try { createRedTopBarIfAbsent(result.sourceName) } catch (_: Exception) { null }
+            if (kit != null && (!layoutProfileId.isNullOrBlank() || !splashProfileId.isNullOrBlank() || redTopBar != null)) {
+                runCatching {
+                    val newBinding = kit.binding.copy(
+                        layoutProfileId = layoutProfileId ?: kit.binding.layoutProfileId,
+                        splashProfileId = splashProfileId ?: kit.binding.splashProfileId,
+                        dayTopBar = redTopBar?.let { ComponentRef(it.dirName, it.config.name) } ?: kit.binding.dayTopBar,
+                        nightTopBar = redTopBarNightEntry?.let { ComponentRef(it.dirName, it.config.name) }
+                            ?: kit.binding.nightTopBar
+                    )
+                    redTopBarNightEntry = null
+                    saveOrReplaceKit(kit.copy(binding = newBinding))
+                }
+            }
             ImportResult(
                 themeCount = result.themes.size,
                 navigationBarCount = result.navigationBars.size,
                 coverCollectionCount = result.coverCollections.size,
                 kitCount = if (kit != null) 1 else 0
             )
+        }
+    }
+
+    /** 导入 MD3 主题包，生成应用主题 kit（主题+底栏+封面图集）。 */
+    private suspend fun importMd3Package(file: File): ImportResult {
+        val md3 = Md3ThemeImporter.import(file)
+        val binding = KitBinding()
+        md3.theme?.let { binding.setTheme(false, ComponentRef(it.dirName, it.packageInfo.name)) }
+        md3.nightTheme?.let { binding.setTheme(true, ComponentRef(it.dirName, it.packageInfo.name)) }
+        md3.navigationBar?.let { binding.setNavigationBar(false, ComponentRef(it.dirName, it.config.name)) }
+        md3.coverCollections.firstOrNull { !it.isNight }?.let {
+            binding.setCoverCollection(false, ComponentRef(it.id, it.name))
+        }
+        val name = md3.name.ifBlank { "MD3 主题" }
+        val kit = saveOrReplaceKit(
+            StoredAppearanceKit(
+                id = "md3_${name.normalizeFileName()}",
+                name = name,
+                binding = binding,
+                importedAt = System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        // 顺带生成同名顶栏（壁纸/标签栏都 0% 透明）
+        val topBar = try { createRedTopBarIfAbsent(name) } catch (_: Exception) { null }
+        if (topBar != null) {
+            runCatching {
+                saveOrReplaceKit(
+                    kit.copy(
+                        binding = kit.binding.copy(
+                            dayTopBar = ComponentRef(topBar.dirName, topBar.config.name),
+                            nightTopBar = redTopBarNightEntry?.let { ComponentRef(it.dirName, it.config.name) }
+                                ?: kit.binding.nightTopBar
+                        )
+                    )
+                )
+                redTopBarNightEntry = null
+            }
+        }
+        return ImportResult(
+            themeCount = listOfNotNull(md3.theme, md3.nightTheme).size,
+            navigationBarCount = if (md3.navigationBar != null) 1 else 0,
+            coverCollectionCount = md3.coverCollections.size,
+            kitCount = 1
+        )
+    }
+
+    /**
+     * 从 .red 包里提取 reader_schema 的排版数据，生成一个同名 LayoutProfile。
+     * 失败静默忽略，不影响主界面主题导入。
+     * @return 生成的排版包 id，失败返回 null
+     */
+    private suspend fun importRedLayoutIfPresent(file: File, fallbackName: String): String? {
+        val zipFile = RedAssetPackage.zipPayload(file, tempDir) ?: return null
+        val unzipDir = tempDir.getFile("red_layout_${System.currentTimeMillis()}").apply {
+            if (exists()) FileUtils.delete(this, deleteRootDir = true)
+            mkdirs()
+        }
+        try {
+            RedAssetPackage.unzipSecure(zipFile, unzipDir)
+            val schemaFile = unzipDir.walkTopDown().firstOrNull {
+                it.isFile && it.name == "schema.json"
+            } ?: return null
+            val schemaBg = File(schemaFile.parentFile, "bg.img").takeIf { it.isFile }
+            val baseName = fallbackName.ifBlank { "RED 排版" }
+            // 名字与已有排版包冲突时加序号，保证每个 red 生成独立排版包
+            val existingNames = LayoutProfileStore.list().map { it.name }.toHashSet()
+            var effectiveName = baseName
+            var suffix = 2
+            while (effectiveName in existingNames) {
+                effectiveName = "$baseName ($suffix)"
+                suffix++
+            }
+            val profile = RedLayoutImporter.buildProfile(
+                schemaFile = schemaFile,
+                profileName = effectiveName,
+                resourceDir = unzipDir,
+                schemaBgImage = schemaBg
+            ) ?: return null
+            val saved = LayoutProfileStore.save(profile)
+            if (schemaBg != null) {
+                runCatching {
+                    val dir = LayoutProfileStore.profileDir(saved.id).apply { mkdirs() }
+                    schemaBg.copyTo(File(dir, schemaBg.name), overwrite = true)
+                }
+            }
+            // 立即同步进阅读页的"阅读排版"列表并应用高级绑定，导入后即可看到
+            try { LayoutProfileStore.syncToConfigList(saved) } catch (_: Exception) {}
+            return saved.id
+        } finally {
+            if (zipFile != file) zipFile.delete()
+            FileUtils.delete(unzipDir, deleteRootDir = true)
+        }
+    }
+
+    /** 为导入的 red 主题新建一个同名顶栏包：不设壁纸，标签栏不透明度 0%。 */
+    private var redTopBarNightEntry: TopBarConfig.Entry? = null
+
+    private suspend fun createRedTopBarIfAbsent(name: String): TopBarConfig.Entry? {
+        val effectiveName = name.ifBlank { return null }
+        // 已存在同名顶栏包则直接复用（日/夜各取一个）
+        var dayEntry: TopBarConfig.Entry? = null
+        var nightEntry: TopBarConfig.Entry? = null
+        listOf(false, true).forEach { isNight ->
+            TopBarConfig.loadLocalOnlyForKit(isNight).firstOrNull { it.config.name == effectiveName }
+                ?.let { if (isNight) nightEntry = it else dayEntry = it }
+        }
+        if (dayEntry == null) {
+            val base = TopBarConfig.defaultConfig(appCtx, false)
+            dayEntry = TopBarConfig.addOrUpdate(
+                base.copy(
+                    name = effectiveName,
+                    isNightMode = false,
+                    wallpaperPath = null,
+                    wallpaperAlpha = 0,
+                    tagBarAlpha = 0
+                )
+            )
+        }
+        if (nightEntry == null) {
+            val base = TopBarConfig.defaultConfig(appCtx, true)
+            nightEntry = TopBarConfig.addOrUpdate(
+                base.copy(
+                    name = effectiveName,
+                    isNightMode = true,
+                    wallpaperPath = null,
+                    wallpaperAlpha = 0,
+                    tagBarAlpha = 0
+                )
+            )
+        }
+        redTopBarNightEntry = nightEntry
+        return dayEntry
+    }
+
+    /**
+     * 从 .red 包里提取 custom_splash 启动页，生成一个同名 SplashProfile。
+     * @return 生成的启动页包 id，失败返回 null
+     */
+    private suspend fun importRedSplashIfPresent(file: File, fallbackName: String): String? {
+        val zipFile = RedAssetPackage.zipPayload(file, tempDir) ?: return null
+        val unzipDir = tempDir.getFile("red_splash_${System.currentTimeMillis()}").apply {
+            if (exists()) FileUtils.delete(this, deleteRootDir = true)
+            mkdirs()
+        }
+        try {
+            RedAssetPackage.unzipSecure(zipFile, unzipDir)
+            // 找 custom_splash/<id>/ 目录
+            val splashDir = unzipDir.walkTopDown().firstOrNull {
+                it.isDirectory && it.parentFile?.name == "custom_splash"
+            } ?: return null
+            val asset = splashDir.listFiles()?.firstOrNull {
+                it.isFile && it.name != "meta.json" && (it.name.endsWith(".png") || it.name.endsWith(".jpg") || it.name.endsWith(".webp"))
+            } ?: return null
+            // 读 meta.json 拿名称和时长
+            var splashName = fallbackName.ifBlank { "启动页" }
+            var showTime = 0
+            val metaFile = File(splashDir, "meta.json")
+            if (metaFile.isFile) {
+                runCatching {
+                    val meta = org.json.JSONObject(metaFile.readText(Charsets.UTF_8))
+                    meta.optString("name").takeIf { it.isNotBlank() }?.let { splashName = it }
+                    // red 的 fixedDurationMs 是毫秒，Arc welcomeShowTime 上限 800
+                    val fixed = meta.optInt("fixedDurationMs", 0)
+                    if (fixed > 0) showTime = fixed.coerceIn(0, 800)
+                }
+            }
+            // 名称去重
+            val existingNames = SplashProfileStore.list().map { it.name }.toHashSet()
+            var effectiveName = splashName
+            var suffix = 2
+            while (effectiveName in existingNames) {
+                effectiveName = "$splashName ($suffix)"
+                suffix++
+            }
+            val id = SplashProfileStore.newId()
+            val destDir = SplashProfileStore.profileDir(id).apply { mkdirs() }
+            val destName = "splash.${asset.extension.ifBlank { "png" }}"
+            asset.copyTo(File(destDir, destName), overwrite = true)
+            val profile = SplashProfile(
+                id = id,
+                name = effectiveName,
+                dayImage = destName,
+                nightImage = destName,
+                showTime = showTime,
+                showText = false,
+                showIcon = false
+            )
+            val saved = SplashProfileStore.save(profile)
+            return saved.id
+        } finally {
+            if (zipFile != file) zipFile.delete()
+            FileUtils.delete(unzipDir, deleteRootDir = true)
         }
     }
 
@@ -360,7 +576,7 @@ object AppearanceKitManager {
             exportCoverCollections(packageDir, components)
             val manifest = AppearanceKitPackage(
                 id = UUID.randomUUID().toString(),
-                name = "应用主题",
+                name = currentKitName(),
                 version = kitVersion,
                 exportedAt = System.currentTimeMillis(),
                 binding = currentBinding(context),
@@ -426,10 +642,16 @@ object AppearanceKitManager {
                 }
             }
             val finalBinding = manifest.binding.mergeImported(importedBinding)
+            // 名字：manifest 名有效则用，否则用文件名；"应用主题"这类默认名也改用文件名
+            val manifestName = manifest.name.trim()
+            val preferred = manifestName.takeIf {
+                it.isNotBlank() && it != "应用主题" && it != "App Theme"
+            } ?: file.nameWithoutExtension.trim().ifBlank { "应用主题" }
+            val finalName = uniqueKitName(preferred)
             saveOrReplaceKit(
                 StoredAppearanceKit(
-                    id = manifest.id.ifBlank { "kit_${manifest.name.normalizeFileName()}_${System.currentTimeMillis()}" },
-                    name = manifest.name.ifBlank { "应用主题" },
+                    id = manifest.id.ifBlank { "kit_${finalName.normalizeFileName()}_${System.currentTimeMillis()}" },
+                    name = finalName,
                     previewPath = manifest.previewPath,
                     binding = finalBinding,
                     importedAt = System.currentTimeMillis(),
@@ -500,6 +722,18 @@ object AppearanceKitManager {
         NavigationBarIconConfig.applyCurrentBottomConfig(currentNight)
         // 主题包显式携带的"底栏隐藏悬浮搜索"覆盖在底栏配置之后生效(隐藏时顶栏会自动显示搜索)。
         binding.floatingBottomBarHideSearch?.let { AppConfig.floatingBottomBarHideSearch = it }
+        // 绑定的排版包：一并应用（渲染方式 + 排版 + 高级绑定）。
+        binding.layoutProfileId?.takeIf { it.isNotBlank() }?.let { id ->
+            LayoutProfileStore.find(id)?.let { profile ->
+                runCatching { LayoutProfileStore.apply(profile) }
+            }
+        }
+        // 绑定的启动页包：一并应用。
+        binding.splashProfileId?.takeIf { it.isNotBlank() }?.let { id ->
+            SplashProfileStore.find(id)?.let { profile ->
+                runCatching { SplashProfileStore.apply(profile) }
+            }
+        }
         ThemeConfig.applyTheme(context)
         BookCover.upDefaultCover()
     }
@@ -682,6 +916,38 @@ object AppearanceKitManager {
                     ?.let { CoverCollectionManager.deleteLocal(it) }
             }
         }
+        // 排版包：只删未被其他主题引用的
+        val usedLayoutRefs = others.mapNotNull { it.binding.layoutProfileId }.toSet()
+        target.binding.layoutProfileId?.takeIf { it.isNotBlank() && it !in usedLayoutRefs }?.let { id ->
+            runCatching { LayoutProfileStore.delete(id) }
+        }
+        // 启动页包：只删未被其他主题引用的
+        val usedSplashRefs = others.mapNotNull { it.binding.splashProfileId }.toSet()
+        target.binding.splashProfileId?.takeIf { it.isNotBlank() && it !in usedSplashRefs }?.let { id ->
+            runCatching { SplashProfileStore.delete(id) }
+        }
+    }
+
+    /** 当前应用主题的名称（内置套件给中文名）。 */
+    private fun currentKitName(): String {
+        val id = currentKitId()
+        loadIndex().firstOrNull { it.id == id }?.name?.takeIf { it.isNotBlank() }?.let { return it }
+        return when (id) {
+            KIT_FLOATING -> "悬浮底栏"
+            KIT_FLOATING_NO_SEARCH -> "无搜索悬浮底栏"
+            KIT_REGULAR -> "常规底栏"
+            KIT_SIDEBAR -> "侧边栏"
+            else -> "应用主题"
+        }
+    }
+
+    /** 名字去重：已存在同名则加 (2)(3)… */
+    private fun uniqueKitName(preferred: String): String {
+        val existing = loadIndex().map { it.name }.toHashSet()
+        if (preferred !in existing) return preferred
+        var i = 2
+        while ("$preferred ($i)" in existing) i++
+        return "$preferred ($i)"
     }
 
     private fun loadIndex(): List<StoredAppearanceKit> {
@@ -848,6 +1114,10 @@ data class KitBinding(
     var nightNavigationBar: ComponentRef? = null,
     var dayCoverCollection: ComponentRef? = null,
     var nightCoverCollection: ComponentRef? = null,
+    // 绑定的排版包 id（null = 不绑定）。应用主题时一并应用该排版包。
+    var layoutProfileId: String? = null,
+    // 绑定的启动页包 id（null = 不绑定）。应用主题时一并应用该启动页。
+    var splashProfileId: String? = null,
     // 悬浮底栏是否隐藏搜索按钮(隐藏时顶栏自动显示搜索)。可空：旧主题包无此字段时不改变现状。
     var floatingBottomBarHideSearch: Boolean? = null
 ) {
@@ -861,6 +1131,8 @@ data class KitBinding(
             nightNavigationBar = imported.nightNavigationBar ?: nightNavigationBar,
             dayCoverCollection = imported.dayCoverCollection ?: dayCoverCollection,
             nightCoverCollection = imported.nightCoverCollection ?: nightCoverCollection,
+            layoutProfileId = imported.layoutProfileId ?: layoutProfileId,
+            splashProfileId = imported.splashProfileId ?: splashProfileId,
             floatingBottomBarHideSearch = imported.floatingBottomBarHideSearch ?: floatingBottomBarHideSearch
         )
     }

@@ -23,11 +23,13 @@ import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
+import io.legado.app.constant.PreferKey
 import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.config.AppearanceKitManager
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.TopBarConfig
+import io.legado.app.help.config.ThemeConfig
 import io.legado.app.lib.cloud.CloudStorageType
 import io.legado.app.ui.book.cache.WebDavTaskManager
 import io.legado.app.ui.book.cache.WebDavTaskStatus
@@ -39,6 +41,7 @@ import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppPackageManageItemCard
 import io.legado.app.ui.widget.compose.AppPackageManageScreen
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeNumberPickerDialog
 import io.legado.app.ui.widget.compose.showComposeSingleChoiceDialog
@@ -47,6 +50,8 @@ import io.legado.app.utils.ImageTypeUtils
 import io.legado.app.utils.dismissDialogFragment
 import io.legado.app.utils.externalFiles
 import io.legado.app.utils.getFile
+import io.legado.app.utils.getPrefString
+import io.legado.app.utils.putPrefString
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.showDialogFragment
@@ -420,6 +425,18 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                         }
                     )
                 },
+                onShowWallpaperScaleSelector = { _ ->
+                    val modes = listOf(ThemeConfig.PANEL_BG_CROP, ThemeConfig.PANEL_BG_FIT, ThemeConfig.PANEL_BG_NINE_SLICE)
+                    val labels = listOf("裁切填充", "适应显示", "9-slice 拉伸")
+                    showComposeChoiceListDialog("壁纸显示方式", labels) { index ->
+                        val mode = modes.getOrNull(index) ?: ThemeConfig.PANEL_BG_CROP
+                        pendingConfig?.wallpaperScaleType = mode
+                        refreshEditDialog()
+                        if (mode == ThemeConfig.PANEL_BG_NINE_SLICE) {
+                            showTopBarNineSliceEditor()
+                        }
+                    }
+                },
                 onShowFilterDefaultSelector = { current ->
                     showComposeSingleChoiceDialog(
                         title = getString(R.string.top_bar_filter_default),
@@ -762,6 +779,38 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         }.onFailure {
             toastOnUi(getString(R.string.image_crop_failed, it.localizedMessage ?: getString(R.string.unknown)))
         }.getOrNull()
+    }
+
+    private fun showTopBarNineSliceEditor() {
+        val path = pendingConfig?.wallpaperPath
+            ?.let { resolveWallpaperFile(it) }
+            ?.absolutePath
+        val dialog = NineSliceEditorDialog.create(
+            path = path,
+            left = getPrefString(PreferKey.topBarNineSliceLeft)?.toFloatOrNull() ?: (1f / 3f),
+            right = getPrefString(PreferKey.topBarNineSliceRight)?.toFloatOrNull() ?: (1f / 3f),
+            top = getPrefString(PreferKey.topBarNineSliceTop)?.toFloatOrNull() ?: (1f / 3f),
+            bottom = getPrefString(PreferKey.topBarNineSliceBottom)?.toFloatOrNull() ?: (1f / 3f),
+            mode = getPrefString(PreferKey.topBarNineSliceStretch) ?: "all"
+        )
+        dialog.onResult = { l, r, t, b, m ->
+            putPrefString(PreferKey.topBarNineSliceLeft, l.toString())
+            putPrefString(PreferKey.topBarNineSliceRight, r.toString())
+            putPrefString(PreferKey.topBarNineSliceTop, t.toString())
+            putPrefString(PreferKey.topBarNineSliceBottom, b.toString())
+            putPrefString(PreferKey.topBarNineSliceStretch, m)
+            refreshEditDialog()
+        }
+        dialog.show(supportFragmentManager, "topBarNineSlice")
+    }
+
+    private fun resolveWallpaperFile(path: String): File? {
+        val f = File(path)
+        if (f.isAbsolute && f.isFile) return f
+        // 相对路径：在当前顶栏包目录里找
+        val entry = pendingConfig?.let { cfg -> TopBarConfig.currentEntry(this, cfg.isNightMode) }
+        val dir = entry?.localDir ?: return null
+        return File(dir, path).takeIf { it.isFile }
     }
 
     private fun clearPendingWallpaperCrop() {

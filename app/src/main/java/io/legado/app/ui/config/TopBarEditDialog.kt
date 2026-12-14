@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.R
+import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.TopBarConfig
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogStyle
@@ -62,6 +63,7 @@ class TopBarEditDialog : ComposeDialogFragment() {
     private var onShowColorPicker: ((Int, Int) -> Unit)? = null
     private var onShowWallpaperSelector: (() -> Unit)? = null
     private var onShowWallpaperAlphaPicker: ((Int) -> Unit)? = null
+    private var onShowWallpaperScaleSelector: ((String) -> Unit)? = null
     private var onShowFilterDefaultSelector: ((Boolean) -> Unit)? = null
     private var onToggleFilterToggleHidden: ((Boolean) -> Unit)? = null
     private var onShowTagBarAlphaPicker: ((Int) -> Unit)? = null
@@ -122,6 +124,9 @@ class TopBarEditDialog : ComposeDialogFragment() {
                         onShowWallpaperAlphaPicker = {
                             onShowWallpaperAlphaPicker?.invoke(it) ?: dismissAllowingStateLoss()
                         },
+                        onShowWallpaperScaleSelector = {
+                            onShowWallpaperScaleSelector?.invoke(it) ?: dismissAllowingStateLoss()
+                        },
                         onShowFilterDefaultSelector = {
                             onShowFilterDefaultSelector?.invoke(it) ?: dismissAllowingStateLoss()
                         },
@@ -166,6 +171,7 @@ class TopBarEditDialog : ComposeDialogFragment() {
             onShowColorPicker: (Int, Int) -> Unit,
             onShowWallpaperSelector: () -> Unit,
             onShowWallpaperAlphaPicker: (Int) -> Unit,
+            onShowWallpaperScaleSelector: (String) -> Unit,
             onShowFilterDefaultSelector: (Boolean) -> Unit,
             onToggleFilterToggleHidden: (Boolean) -> Unit,
             onShowTagBarAlphaPicker: (Int) -> Unit,
@@ -184,6 +190,7 @@ class TopBarEditDialog : ComposeDialogFragment() {
                     putBoolean(ARG_HAS_BG_COLOR, config.backgroundColor != null)
                     putString(ARG_WALLPAPER_PATH, config.wallpaperPath)
                     putInt(ARG_WALLPAPER_ALPHA, config.wallpaperAlpha)
+                    putString(ARG_WALLPAPER_SCALE_TYPE, config.wallpaperScaleType ?: ThemeConfig.PANEL_BG_CROP)
                     putBoolean(ARG_FILTER_EXPANDED, config.expandFiltersByDefault)
                     putBoolean(ARG_HIDE_FILTER_TOGGLE, config.hideFilterToggleWhenExpanded)
                     putInt(ARG_TAG_BAR_COLOR, config.tagBarColor ?: 0)
@@ -201,6 +208,7 @@ class TopBarEditDialog : ComposeDialogFragment() {
                 this.onShowColorPicker = onShowColorPicker
                 this.onShowWallpaperSelector = onShowWallpaperSelector
                 this.onShowWallpaperAlphaPicker = onShowWallpaperAlphaPicker
+                this.onShowWallpaperScaleSelector = onShowWallpaperScaleSelector
                 this.onShowFilterDefaultSelector = onShowFilterDefaultSelector
                 this.onToggleFilterToggleHidden = onToggleFilterToggleHidden
                 this.onShowTagBarAlphaPicker = onShowTagBarAlphaPicker
@@ -219,6 +227,7 @@ class TopBarEditDialog : ComposeDialogFragment() {
         const val ARG_HAS_BG_COLOR = "hasBgColor"
         const val ARG_WALLPAPER_PATH = "wallpaperPath"
         const val ARG_WALLPAPER_ALPHA = "wallpaperAlpha"
+        const val ARG_WALLPAPER_SCALE_TYPE = "wallpaperScaleType"
         const val ARG_FILTER_EXPANDED = "filterExpanded"
         const val ARG_HIDE_FILTER_TOGGLE = "hideFilterToggle"
         const val ARG_TAG_BAR_COLOR = "tagBarColor"
@@ -241,6 +250,7 @@ private fun TopBarEditDialogContent(
     onShowColorPicker: (Int, Int) -> Unit,
     onShowWallpaperSelector: () -> Unit,
     onShowWallpaperAlphaPicker: (Int) -> Unit,
+    onShowWallpaperScaleSelector: (String) -> Unit,
     onShowFilterDefaultSelector: (Boolean) -> Unit,
     onToggleFilterToggleHidden: (Boolean) -> Unit,
     onShowTagBarAlphaPicker: (Int) -> Unit,
@@ -259,6 +269,8 @@ private fun TopBarEditDialogContent(
     val bgColor = args.getInt(TopBarEditDialog.ARG_BG_COLOR)
     val wallpaperPath = args.getString(TopBarEditDialog.ARG_WALLPAPER_PATH)
     val wallpaperAlpha = args.getInt(TopBarEditDialog.ARG_WALLPAPER_ALPHA, 100)
+    val wallpaperScaleType = args.getString(TopBarEditDialog.ARG_WALLPAPER_SCALE_TYPE)
+        ?: ThemeConfig.PANEL_BG_CROP
     val filterExpanded = args.getBoolean(TopBarEditDialog.ARG_FILTER_EXPANDED)
     val hideFilterToggle = args.getBoolean(TopBarEditDialog.ARG_HIDE_FILTER_TOGGLE)
     val showSearchInDefaultStyle = args.getBoolean(TopBarEditDialog.ARG_SHOW_SEARCH)
@@ -332,6 +344,18 @@ private fun TopBarEditDialogContent(
                         palette = palette,
                         style = style,
                         onClick = { onShowWallpaperAlphaPicker(wallpaperAlpha) }
+                    )
+                    // Wallpaper scale type
+                    TopBarEditOptionRow(
+                        title = "壁纸显示方式",
+                        value = when (wallpaperScaleType) {
+                            ThemeConfig.PANEL_BG_FIT -> "适应显示"
+                            ThemeConfig.PANEL_BG_NINE_SLICE -> "9-slice 拉伸"
+                            else -> "裁切填充"
+                        },
+                        palette = palette,
+                        style = style,
+                        onClick = { onShowWallpaperScaleSelector(wallpaperScaleType) }
                     )
                     // Filter default
                     TopBarEditOptionRow(

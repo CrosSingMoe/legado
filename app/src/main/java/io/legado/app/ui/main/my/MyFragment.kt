@@ -30,7 +30,6 @@ import io.legado.app.ui.book.source.manage.BookSourceActivity
 import io.legado.app.ui.book.toc.rule.TxtTocRuleActivity
 import io.legado.app.ui.config.ConfigActivity
 import io.legado.app.ui.config.ConfigTag
-import io.legado.app.ui.config.AppearanceKitActivity
 import io.legado.app.ui.config.RelaySettingsActivity
 import io.legado.app.ui.dict.rule.DictRuleActivity
 import io.legado.app.ui.file.FileManageActivity
@@ -339,8 +338,6 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config),
                 putExtra("configTag", ConfigTag.THEME_CONFIG)
             }
 
-            "appearanceKit" -> startActivity<AppearanceKitActivity>()
-
             "ai_setting" -> startActivity<ConfigActivity> {
                 putExtra("configTag", ConfigTag.AI_CONFIG)
             }
@@ -372,11 +369,6 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config),
                         title = getString(R.string.theme_mode),
                         summary = getString(R.string.theme_mode_desc),
                         kind = MySettingsRowKind.ThemeMode
-                    ),
-                    MySettingsRowModel(
-                        key = "appearanceKit",
-                        title = getString(R.string.appearance_kit_manage),
-                        summary = getString(R.string.appearance_kit_summary)
                     ),
                     actionRow("theme_setting", R.string.theme_setting, R.string.theme_setting_s),
                     actionRow("ai_setting", R.string.ai_setting, R.string.ai_setting_summary)

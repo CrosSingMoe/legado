@@ -64,6 +64,7 @@ import io.legado.app.help.config.AppearanceKit
 import io.legado.app.help.config.AppearanceKitManager
 import io.legado.app.help.config.AppearanceKitType
 import io.legado.app.help.config.ThemePackageManager
+import io.legado.app.help.config.ThemeSuitePackage
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.ui.book.cache.WebDavTaskType
@@ -92,6 +93,8 @@ private const val MENU_CREATE = 1
 private const val MENU_IMPORT = 2
 private const val MENU_EXPORT = 3
 private const val MENU_SYNC_TASKS = 4
+private const val MENU_SUITE_EXPORT = 5
+private const val MENU_SUITE_IMPORT = 6
 
 class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
 
@@ -110,6 +113,16 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
     private val exportPackage = registerForActivityResult(HandleFileContract()) {
         if (it.uri != null) {
             toastOnUi(R.string.export_success)
+        }
+    }
+
+    private val importSuite = registerForActivityResult(HandleFileContract()) {
+        it.uri?.let(::importThemeSuite)
+    }
+
+    private val exportSuite = registerForActivityResult(HandleFileContract()) {
+        if (it.uri != null) {
+            toastOnUi(R.string.theme_suite_export_success)
         }
     }
 
@@ -137,6 +150,10 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         menu.add(0, MENU_SYNC_TASKS, 3, R.string.package_sync_task_title)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        menu.add(0, MENU_SUITE_EXPORT, 4, R.string.theme_suite_export)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        menu.add(0, MENU_SUITE_IMPORT, 5, R.string.theme_suite_import)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         return true
     }
 
@@ -146,6 +163,8 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
             MENU_IMPORT -> { selectImportPackage(); true }
             MENU_EXPORT -> { exportCurrentKit(); true }
             MENU_SYNC_TASKS -> { showSyncTasks(); true }
+            MENU_SUITE_EXPORT -> { exportSuite(); true }
+            MENU_SUITE_IMPORT -> { selectImportSuite(); true }
             else -> super.onCompatOptionsItemSelected(item)
         }
     }
@@ -354,6 +373,61 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
         }
     }
 
+    private fun exportSuite() {
+        lifecycleScope.launch {
+            runCatching {
+                ThemeSuitePackage.exportCurrent(this@AppearanceKitActivity)
+            }.onSuccess { file ->
+                exportSuite.launch {
+                    mode = HandleFileContract.EXPORT
+                    showUploadUrl = false
+                    fileData = HandleFileContract.FileData(
+                        file.name.ifBlank { "theme_suite.zip" },
+                        file,
+                        "application/zip"
+                    )
+                }
+            }.onFailure {
+                toastOnUi(it.localizedMessage ?: getString(R.string.theme_suite_export_failed))
+            }
+        }
+    }
+
+    private fun selectImportSuite() {
+        importSuite.launch {
+            mode = HandleFileContract.FILE
+            title = getString(R.string.theme_suite_import)
+            allowExtensions = arrayOf("zip")
+        }
+    }
+
+    private fun importThemeSuite(uri: Uri) {
+        lifecycleScope.launch {
+            runCatching {
+                val file = externalFiles.getFile(
+                    "themeSuiteImports",
+                    "import_${System.currentTimeMillis()}.zip"
+                )
+                file.parentFile?.mkdirs()
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(file).use { output -> input.copyTo(output) }
+                } ?: throw IllegalArgumentException(getString(R.string.theme_suite_import_failed))
+                ThemeSuitePackage.import(file)
+            }.onSuccess { result ->
+                toastOnUi(
+                    getString(
+                        R.string.theme_suite_import_success,
+                        result.appearanceKitImported,
+                        result.readConfigImported
+                    )
+                )
+                refreshKits()
+            }.onFailure {
+                toastOnUi(it.localizedMessage ?: getString(R.string.theme_suite_import_failed))
+            }
+        }
+    }
+
     private fun showSyncTasks() {
         showPackageSyncTaskDialog(
             setOf(
@@ -375,22 +449,50 @@ private fun AppearanceKitScreen(
     onDelete: (AppearanceKit) -> Unit
 ) {
     val palette = rememberAppManagementPalette()
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(kits, query) {
+        if (query.isBlank()) kits
+        else kits.filter { kit ->
+            kit.name.contains(query, ignoreCase = true) ||
+                kit.summary.contains(query, ignoreCase = true)
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item("kits") {
-            KitSection(
-                title = stringResourceCompat(R.string.appearance_kit_manage),
-                palette = palette,
-                rows = kits,
-                previews = previews,
-                currentKitId = currentKitId,
-                onApply = onApply,
-                onEdit = onEdit,
-                onDelete = onDelete
+        item("search") {
+            androidx.compose.material3.OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                singleLine = true,
+                label = { Text(stringResourceCompat(R.string.search)) },
+                placeholder = { Text(stringResourceCompat(R.string.appearance_kit_search_hint)) }
             )
+        }
+        item("kits") {
+            if (filtered.isEmpty()) {
+                Text(
+                    text = stringResourceCompat(R.string.appearance_kit_no_match),
+                    color = palette.settings.secondaryText,
+                    modifier = Modifier.padding(16.dp)
+                )
+            } else {
+                KitSection(
+                    title = stringResourceCompat(R.string.appearance_kit_manage),
+                    palette = palette,
+                    rows = filtered,
+                    previews = previews,
+                    currentKitId = currentKitId,
+                    onApply = onApply,
+                    onEdit = onEdit,
+                    onDelete = onDelete
+                )
+            }
         }
     }
 }

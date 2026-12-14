@@ -83,6 +83,7 @@ import io.legado.app.help.config.BookInfoComponentItem
 import io.legado.app.help.config.BookInfoComponentType
 import io.legado.app.help.config.BookInfoPageStyle
 import io.legado.app.help.config.LocalConfig
+import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.exoplayer.ExoPlayerHelper
 import io.legado.app.help.webView.PooledWebView
@@ -91,6 +92,8 @@ import io.legado.app.help.webView.WebViewPool
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.AndroidAlertBuilder
 import io.legado.app.lib.dialogs.selector
+import io.legado.app.lib.theme.CenterInsideBitmapDrawable
+import io.legado.app.lib.theme.NineSliceDrawable
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.applyUiTitleTypeface
@@ -143,6 +146,7 @@ import io.legado.app.utils.StartActivityContract
 import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.gone
+import io.legado.app.utils.getPrefInt
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.longSnackbar
 import io.legado.app.utils.longToastOnUi
@@ -2357,11 +2361,48 @@ class BookInfoActivity :
         )
         if (detailBg == lastBookInfoBgPath) return
         lastBookInfoBgPath = detailBg
-        if (!detailBg.isNullOrBlank()) {
-            BookCover.loadBlur(this, detailBg, false, null)
-                .into(binding.bgBook)
-        } else {
+        if (detailBg.isNullOrBlank()) {
             binding.bgBook.setImageDrawable(null)
+        } else {
+            val night = AppConfig.isNightTheme
+            val alphaPref = getPrefInt(if (night) PreferKey.bookInfoBgAlphaN else PreferKey.bookInfoBgAlpha, 100)
+                .coerceIn(0, 100)
+            val blurPref = getPrefInt(if (night) PreferKey.bookInfoBgBlurN else PreferKey.bookInfoBgBlur, 0)
+            val scaleType = getPrefString(
+                if (night) PreferKey.bookInfoBgScaleTypeN else PreferKey.bookInfoBgScaleType
+            ) ?: ThemeConfig.PANEL_BG_CROP
+            val file = java.io.File(detailBg)
+            val bitmap = if (file.isFile) {
+                runCatching { android.graphics.BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+            } else null
+            if (bitmap != null && scaleType == ThemeConfig.PANEL_BG_NINE_SLICE) {
+                fun slice(key: String, keyN: String, def: Float) =
+                    getPrefString(if (night) keyN else key)?.toFloatOrNull() ?: def
+                binding.bgBook.scaleType = android.widget.ImageView.ScaleType.FIT_XY
+                val drawable = NineSliceDrawable(
+                    bitmap,
+                    slice(PreferKey.bgNineSliceLeft, PreferKey.bgNineSliceLeftN, 1f / 3f),
+                    slice(PreferKey.bgNineSliceRight, PreferKey.bgNineSliceRightN, 1f / 3f),
+                    slice(PreferKey.bgNineSliceTop, PreferKey.bgNineSliceTopN, 1f / 3f),
+                    slice(PreferKey.bgNineSliceBottom, PreferKey.bgNineSliceBottomN, 1f / 3f),
+                    getPrefString(if (night) PreferKey.bgNineSliceStretchN else PreferKey.bgNineSliceStretch) ?: "all"
+                )
+                drawable.alpha = alphaPref * 255 / 100
+                binding.bgBook.setImageDrawable(drawable)
+            } else if (bitmap != null && scaleType == ThemeConfig.PANEL_BG_FIT) {
+                binding.bgBook.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                val drawable = CenterInsideBitmapDrawable(resources, bitmap)
+                drawable.alpha = alphaPref * 255 / 100
+                binding.bgBook.setImageDrawable(drawable)
+            } else {
+                binding.bgBook.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                binding.bgBook.alpha = alphaPref / 100f
+                if (blurPref > 0) {
+                    BookCover.loadBlur(this, detailBg, true, null).into(binding.bgBook)
+                } else {
+                    BookCover.loadBlur(this, detailBg, false, null).into(binding.bgBook)
+                }
+            }
         }
     }
 

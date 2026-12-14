@@ -49,6 +49,12 @@ fun ComposeThemeImageLayer(
                 animate = state.animated,
                 alpha = state.alpha,
                 crop = state.crop,
+                nineSlice = state.nineSlice,
+                sliceLeft = state.sliceLeft,
+                sliceRight = state.sliceRight,
+                sliceTop = state.sliceTop,
+                sliceBottom = state.sliceBottom,
+                sliceStretch = state.sliceStretch,
                 stableWidthScale = stableWidthScale
             )
         }
@@ -61,12 +67,18 @@ private fun ComposeThemeImage(
     animate: Boolean,
     alpha: Float,
     crop: ComposeThemeImageCrop?,
+    nineSlice: Boolean,
+    sliceLeft: Float,
+    sliceRight: Float,
+    sliceTop: Float,
+    sliceBottom: Float,
+    sliceStretch: String,
     stableWidthScale: Boolean
 ) {
     // Include file stamp so same-path wallpaper replacements bypass stale Glide cache.
     val fileLength = file.length()
     val fileLastModified = file.lastModified()
-    val loadKey = remember(file.absolutePath, fileLength, fileLastModified, animate, crop) {
+    val loadKey = remember(file.absolutePath, fileLength, fileLastModified, animate, crop, nineSlice) {
         ComposeThemeImageLoadKey(file.absolutePath, fileLength, fileLastModified, animate, crop)
     }
     AndroidView(
@@ -85,13 +97,32 @@ private fun ComposeThemeImage(
             imageView.alpha = alpha.coerceIn(0f, 1f)
             imageView.stableWidthScale = stableWidthScale
             imageView.crop = crop
+            imageView.nineSlice = nineSlice
+            imageView.sliceLeft = sliceLeft
+            imageView.sliceRight = sliceRight
+            imageView.sliceTop = sliceTop
+            imageView.sliceBottom = sliceBottom
+            imageView.sliceStretch = sliceStretch
             if (imageView.loadKey == loadKey) {
                 (imageView.drawable as? Animatable)?.start()
                 return@AndroidView
             }
             imageView.loadKey = loadKey
             val requestManager = Glide.with(imageView.context.applicationContext ?: imageView.context)
-            if (crop != null || stableWidthScale) {
+            if (nineSlice) {
+                // 九宫格用原始位图，不加 crop
+                imageView.scaleType = ImageView.ScaleType.FIT_XY
+                if (animate) {
+                    requestManager.load(file)
+                        .signature(ObjectKey(loadKey.cacheKey))
+                        .listener(imageView.drawableStartListener())
+                        .into(imageView)
+                } else {
+                    requestManager.asBitmap().load(file)
+                        .signature(ObjectKey(loadKey.cacheKey))
+                        .into(imageView)
+                }
+            } else if (crop != null || stableWidthScale) {
                 imageView.scaleType = ImageView.ScaleType.MATRIX
                 if (animate) {
                     requestManager.load(file)
@@ -139,6 +170,47 @@ private class CropAwareImageView(context: Context) : AppCompatImageView(context)
             field = value
             applyCropMatrixIfNeeded()
         }
+
+    /** 九宫格拉伸模式：忽略 crop/matrix，按九宫格绘制。 */
+    var nineSlice: Boolean = false
+        set(value) {
+            field = value
+            applyCropMatrixIfNeeded()
+            invalidate()
+        }
+
+    var sliceLeft: Float = 1f / 3f
+    var sliceRight: Float = 1f / 3f
+    var sliceTop: Float = 1f / 3f
+    var sliceBottom: Float = 1f / 3f
+    var sliceStretch: String = "all"
+
+    private val nineSlicePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val nineSliceRect = RectF()
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        if (!nineSlice) {
+            super.onDraw(canvas)
+            return
+        }
+        val d = drawable ?: return
+        // 动画图（GIF/WebP）不支持九宫格，退回普通绘制
+        if (d is Animatable) {
+            super.onDraw(canvas)
+            return
+        }
+        val bitmap = (d as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: run {
+            super.onDraw(canvas)
+            return
+        }
+        nineSlicePaint.alpha = (alpha * 255).toInt().coerceIn(0, 255)
+        nineSliceRect.set(0f, 0f, width.toFloat(), height.toFloat())
+        io.legado.app.lib.theme.NineSliceDrawer.draw(
+            canvas, bitmap, nineSliceRect, nineSlicePaint,
+            left = sliceLeft, right = sliceRight, top = sliceTop, bottom = sliceBottom,
+            stretchMode = sliceStretch
+        )
+    }
 
     fun drawableStartListener(): RequestListener<Drawable> {
         return object : RequestListener<Drawable> {
@@ -222,6 +294,12 @@ data class ComposeThemeImageState(
     val animated: Boolean = ImageTypeUtils.isAnimatedImage(file),
     val alpha: Float = 1f,
     val crop: ComposeThemeImageCrop? = null,
+    val nineSlice: Boolean = false,
+    val sliceLeft: Float = 1f / 3f,
+    val sliceRight: Float = 1f / 3f,
+    val sliceTop: Float = 1f / 3f,
+    val sliceBottom: Float = 1f / 3f,
+    val sliceStretch: String = "all",
     val fallbackColor: Int
 )
 

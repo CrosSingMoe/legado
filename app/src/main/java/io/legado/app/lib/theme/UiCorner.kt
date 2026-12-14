@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Shader
@@ -19,6 +20,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.toColorInt
 import io.legado.app.R
 import io.legado.app.constant.PreferKey
+import io.legado.app.utils.stackBlur
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.utils.BitmapUtils
@@ -159,11 +161,32 @@ object UiCorner {
         val mode = context.getPrefString(
             if (AppConfig.isNightTheme) PreferKey.panelBgScaleTypeN else PreferKey.panelBgScaleType
         ) ?: ThemeConfig.PANEL_BG_CROP
+        val night = AppConfig.isNightTheme
+        fun slice(key: String, keyN: String, def: Float): Float =
+            context.getPrefString(if (night) keyN else key)?.toFloatOrNull() ?: def
+        val imageAlpha = context.getPrefInt(
+            if (night) PreferKey.panelBgAlphaN else PreferKey.panelBgAlpha, 100
+        ).coerceIn(0, 100)
+        val blurStrength = context.getPrefInt(
+            if (night) PreferKey.panelBgBlurN else PreferKey.panelBgBlur, 0
+        ).coerceIn(0, 25)
+        val finalBitmap = if (blurStrength > 0) {
+            runCatching { bitmap.stackBlur(blurStrength) }.getOrDefault(bitmap)
+        } else bitmap
         return RoundedBitmapDrawable(
-            bitmap = bitmap,
+            bitmap = finalBitmap,
             radius = radius,
             fitInside = mode == ThemeConfig.PANEL_BG_FIT,
-            alphaMultiplier = alphaMultiplier
+            alphaMultiplier = alphaMultiplier,
+            nineSlice = mode == ThemeConfig.PANEL_BG_NINE_SLICE,
+            imageAlpha = imageAlpha / 100f,
+            sliceLeft = slice(PreferKey.panelNineSliceLeft, PreferKey.panelNineSliceLeftN, 1f / 3f),
+            sliceRight = slice(PreferKey.panelNineSliceRight, PreferKey.panelNineSliceRightN, 1f / 3f),
+            sliceTop = slice(PreferKey.panelNineSliceTop, PreferKey.panelNineSliceTopN, 1f / 3f),
+            sliceBottom = slice(PreferKey.panelNineSliceBottom, PreferKey.panelNineSliceBottomN, 1f / 3f),
+            sliceStretch = context.getPrefString(
+                if (night) PreferKey.panelNineSliceStretchN else PreferKey.panelNineSliceStretch
+            ) ?: NineSliceDrawer.MODE_ALL
         )
     }
 
@@ -269,20 +292,44 @@ object UiCorner {
         private val bitmap: Bitmap,
         private val radius: Float,
         private val fitInside: Boolean,
-        alphaMultiplier: Float = 1f
+        alphaMultiplier: Float = 1f,
+        private val nineSlice: Boolean = false,
+        private val imageAlpha: Float = 1f,
+        private val sliceLeft: Float = 1f / 3f,
+        private val sliceRight: Float = 1f / 3f,
+        private val sliceTop: Float = 1f / 3f,
+        private val sliceBottom: Float = 1f / 3f,
+        private val sliceStretch: String = NineSliceDrawer.MODE_ALL
     ) : Drawable() {
 
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            alpha = (layoutAlpha() * alphaMultiplier.coerceIn(1f, 4f) * 255).toInt().coerceIn(0, 255)
+            alpha = (layoutAlpha() * alphaMultiplier.coerceIn(1f, 4f) * imageAlpha.coerceIn(0f, 1f) * 255).toInt().coerceIn(0, 255)
         }
         private val rect = RectF()
         private val matrix = Matrix()
+        private val path = Path()
+        private val slicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = paint.alpha }
 
         override fun draw(canvas: Canvas) {
             val bounds = bounds
             if (bounds.isEmpty) return
             rect.set(bounds)
+            if (nineSlice) {
+                path.reset()
+                path.addRoundRect(rect, radius, radius, Path.Direction.CW)
+                val save = canvas.save()
+                canvas.clipPath(path)
+                slicePaint.alpha = paint.alpha
+                slicePaint.colorFilter = paint.colorFilter
+                NineSliceDrawer.draw(
+                    canvas, bitmap, rect, slicePaint,
+                    left = sliceLeft, right = sliceRight, top = sliceTop, bottom = sliceBottom,
+                    stretchMode = sliceStretch
+                )
+                canvas.restoreToCount(save)
+                return
+            }
             val scale = if (fitInside) {
                 minOf(bounds.width() / bitmap.width.toFloat(), bounds.height() / bitmap.height.toFloat())
             } else {
@@ -299,10 +346,12 @@ object UiCorner {
 
         override fun setAlpha(alpha: Int) {
             paint.alpha = alpha
+            slicePaint.alpha = alpha
         }
 
         override fun setColorFilter(colorFilter: ColorFilter?) {
             paint.colorFilter = colorFilter
+            slicePaint.colorFilter = colorFilter
         }
 
         @Deprecated("Deprecated in Java")

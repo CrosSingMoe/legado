@@ -12,7 +12,9 @@ import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.help.LauncherIconHelp
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.AdvancedTipSlot
 import io.legado.app.help.config.EpubLoadingTemplateStore
+import io.legado.app.ui.book.read.config.HighlightRuleManageActivity
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.ui.config.compose.ComposeSettingFragment
 import io.legado.app.ui.config.compose.SettingActionSpec
@@ -38,7 +40,9 @@ class ThemeConfigFragment : ComposeSettingFragment(), MenuProvider {
         return SettingPageSpec(
             titleRes = titleRes,
             sections = listOf(
+                // 界面设置
                 SettingSectionSpec(
+                    title = getString(R.string.section_interface_settings),
                     items = listOf(
                         SettingChoiceSpec(
                             key = PreferKey.launcherIcon,
@@ -67,6 +71,30 @@ class ThemeConfigFragment : ComposeSettingFragment(), MenuProvider {
                                 updateBooleanSetting(PreferKey.immersiveManageBar, it)
                             }
                         ),
+                        SettingActionSpec(
+                            key = "appearance_kit_manage",
+                            title = getString(R.string.appearance_kit_manage),
+                            summary = getString(R.string.appearance_kit_summary),
+                            searchKeys = listOf("应用主题", "界面包", "主题"),
+                            onClick = { startActivity<AppearanceKitActivity>() }
+                        ),
+                        SettingActionSpec(
+                            key = "welcome_config",
+                            title = getString(R.string.welcome_style),
+                            summary = getString(R.string.welcome_config_summary),
+                            searchKeys = listOf("启动页面", "启动图", "启动页", "开屏"),
+                            onClick = {
+                                startActivity<ConfigActivity> {
+                                    putExtra("configTag", ConfigTag.WELCOME_CONFIG)
+                                }
+                            }
+                        )
+                    )
+                ),
+                // 主页面
+                SettingSectionSpec(
+                    title = getString(R.string.section_main_page),
+                    items = listOf(
                         SettingActionSpec(
                             key = KEY_THEME_MANAGE,
                             title = getString(R.string.theme_list),
@@ -102,6 +130,29 @@ class ThemeConfigFragment : ComposeSettingFragment(), MenuProvider {
                             onClick = { startActivity<BookInfoManageActivity>() }
                         ),
                         SettingActionSpec(
+                            key = ConfigTag.COVER_CONFIG,
+                            title = getString(R.string.cover_config),
+                            summary = getString(R.string.cover_config_summary),
+                            onClick = {
+                                startActivity<ConfigActivity> {
+                                    putExtra("configTag", ConfigTag.COVER_CONFIG)
+                                }
+                            }
+                        )
+                    )
+                ),
+                // 阅读页
+                SettingSectionSpec(
+                    title = getString(R.string.section_reading_page),
+                    items = listOf(
+                        SettingActionSpec(
+                            key = "layout_profile_manage",
+                            title = getString(R.string.layout_profile_manage),
+                            summary = getString(R.string.layout_profile_manage_summary),
+                            searchKeys = listOf("排版包", "排版", "EPUB 渲染", "原生排版"),
+                            onClick = { startActivity<LayoutProfileManageActivity>() }
+                        ),
+                        SettingActionSpec(
                             key = KEY_BUBBLE_MANAGE,
                             title = getString(R.string.bubble_manage),
                             summary = getString(R.string.bubble_manage_summary),
@@ -123,14 +174,36 @@ class ThemeConfigFragment : ComposeSettingFragment(), MenuProvider {
                             onClick = { startActivity<ShareNoteTemplateManageActivity>() }
                         ),
                         SettingActionSpec(
-                            key = ConfigTag.COVER_CONFIG,
-                            title = getString(R.string.cover_config),
-                            summary = getString(R.string.cover_config_summary),
+                            key = "advanced_title_manage",
+                            title = getString(R.string.advanced_title_manage),
+                            summary = getString(R.string.advanced_title_manage_summary),
+                            searchKeys = listOf("高级标题", "标题"),
+                            onClick = { startActivity<AdvancedTitleManageActivity>() }
+                        ),
+                        SettingActionSpec(
+                            key = "advanced_header_manage",
+                            title = getString(R.string.advanced_header_manage),
+                            summary = getString(R.string.advanced_header_manage_summary),
+                            searchKeys = listOf("高级页眉", "页眉"),
                             onClick = {
-                                startActivity<ConfigActivity> {
-                                    putExtra("configTag", ConfigTag.COVER_CONFIG)
-                                }
+                                AdvancedTipManageActivity.start(requireContext(), AdvancedTipSlot.HEADER)
                             }
+                        ),
+                        SettingActionSpec(
+                            key = "advanced_footer_manage",
+                            title = getString(R.string.advanced_footer_manage),
+                            summary = getString(R.string.advanced_footer_manage_summary),
+                            searchKeys = listOf("高级页脚", "页脚"),
+                            onClick = {
+                                AdvancedTipManageActivity.start(requireContext(), AdvancedTipSlot.FOOTER)
+                            }
+                        ),
+                        SettingActionSpec(
+                            key = "highlight_rule_manage",
+                            title = getString(R.string.highlight_rule_manage_title),
+                            summary = getString(R.string.highlight_rule_manage_summary),
+                            searchKeys = listOf("高亮规则", "高亮"),
+                            onClick = { startActivity<HighlightRuleManageActivity>() }
                         )
                     )
                 )

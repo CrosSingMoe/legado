@@ -109,6 +109,7 @@ import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.number.NumberPickerDialog
 import io.legado.app.ui.widget.seekbar.SeekBarChangeListener
 import io.legado.app.utils.ColorUtils
@@ -124,6 +125,7 @@ import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefInt
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.hexString
+import io.legado.app.utils.putPrefInt
 import io.legado.app.utils.putPrefString
 import io.legado.app.utils.removePref
 import io.legado.app.utils.setLayout
@@ -162,6 +164,18 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     private var pendingBookInfoBackgroundPath: String? = null
     private var pendingPanelBackgroundPath: String? = null
     private var pendingPanelBackgroundScaleType = ThemeConfig.PANEL_BG_CROP
+    private var pendingNineSliceLeft = 1f / 3f
+    private var pendingNineSliceRight = 1f / 3f
+    private var pendingNineSliceTop = 1f / 3f
+    private var pendingNineSliceBottom = 1f / 3f
+    private var pendingNineSliceStretch = "all"
+    private var pendingMainBgScaleType = ThemeConfig.PANEL_BG_CROP
+    private var pendingBookInfoBgScaleType = ThemeConfig.PANEL_BG_CROP
+    private var pendingMainBgAlpha = 100
+    private var pendingBookInfoBgAlpha = 100
+    private var pendingPanelBgAlpha = 100
+    private var pendingBookInfoBgBlur = 0
+    private var pendingPanelBgBlur = 0
     private var pendingPanelBorderColor: String? = null
     private var pendingPanelBorderAlpha = 100
     private var pendingUiCornerScale = 1f
@@ -484,6 +498,32 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         pendingBookInfoBackgroundPath = current.bookInfoBackgroundImgPath
         pendingPanelBackgroundPath = current.panelBackgroundImgPath
         pendingPanelBackgroundScaleType = current.panelBackgroundScaleType ?: ThemeConfig.PANEL_BG_CROP
+        pendingNineSliceLeft = current.panelNineSliceLeft ?: 1f / 3f
+        pendingNineSliceRight = current.panelNineSliceRight ?: 1f / 3f
+        pendingNineSliceTop = current.panelNineSliceTop ?: 1f / 3f
+        pendingNineSliceBottom = current.panelNineSliceBottom ?: 1f / 3f
+        pendingNineSliceStretch = current.panelNineSliceStretch ?: "all"
+        pendingMainBgScaleType = getPrefString(
+            if (configNight) PreferKey.bgImageScaleTypeN else PreferKey.bgImageScaleType
+        ) ?: ThemeConfig.PANEL_BG_CROP
+        pendingBookInfoBgScaleType = getPrefString(
+            if (configNight) PreferKey.bookInfoBgScaleTypeN else PreferKey.bookInfoBgScaleType
+        ) ?: ThemeConfig.PANEL_BG_CROP
+        pendingMainBgAlpha = getPrefInt(
+            if (configNight) PreferKey.bgImageAlphaN else PreferKey.bgImageAlpha, 100
+        ).coerceIn(0, 100)
+        pendingBookInfoBgAlpha = getPrefInt(
+            if (configNight) PreferKey.bookInfoBgAlphaN else PreferKey.bookInfoBgAlpha, 100
+        ).coerceIn(0, 100)
+        pendingPanelBgAlpha = getPrefInt(
+            if (configNight) PreferKey.panelBgAlphaN else PreferKey.panelBgAlpha, 100
+        ).coerceIn(0, 100)
+        pendingBookInfoBgBlur = getPrefInt(
+            if (configNight) PreferKey.bookInfoBgBlurN else PreferKey.bookInfoBgBlur, 0
+        ).coerceIn(0, 25)
+        pendingPanelBgBlur = getPrefInt(
+            if (configNight) PreferKey.panelBgBlurN else PreferKey.panelBgBlur, 0
+        ).coerceIn(0, 25)
         pendingPanelBorderColor = normalizeOptionalColor(current.panelBorderColor)
         pendingPanelBorderAlpha = current.panelBorderAlpha ?: 100
         pendingBlur = current.backgroundImgBlur
@@ -561,6 +601,11 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
             setupImageRow(rowBookInfoBackground, R.string.theme_image_book_info_background, ThemeImageTarget.BOOK_INFO)
             setupImageRow(rowPanelBackground, R.string.theme_image_panel_background, ThemeImageTarget.PANEL)
             setupPanelBackgroundModeRow(rowPanelBackgroundMode)
+                setupBgScaleModeRow(rowMainBackgroundMode, isBookInfo = false)
+                setupBgScaleModeRow(rowBookInfoBackgroundMode, isBookInfo = true)
+                setupBgImageSettingsRow(rowMainBackgroundSettings, ThemeImageTarget.MAIN)
+                setupBgImageSettingsRow(rowBookInfoBackgroundSettings, ThemeImageTarget.BOOK_INFO)
+                setupBgImageSettingsRow(rowPanelBackgroundSettings, ThemeImageTarget.PANEL)
             setupInterfaceRows(this)
             setupEditGroups(this)
             etName.isEnabled = entry?.source != ThemePackageManager.Source.REMOTE
@@ -1159,25 +1204,208 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         row.viewSwatch.visibility = View.INVISIBLE
         updatePanelBackgroundModeRow(row)
         row.root.setOnClickListener {
-            val modes = listOf(ThemeConfig.PANEL_BG_CROP, ThemeConfig.PANEL_BG_FIT)
-            selector(
+            val modes = listOf(ThemeConfig.PANEL_BG_CROP, ThemeConfig.PANEL_BG_FIT, ThemeConfig.PANEL_BG_NINE_SLICE)
+            showComposeChoiceListDialog(
                 getString(R.string.theme_image_panel_background_mode),
                 modes.map { panelBackgroundModeText(it) }
-            ) { _, index ->
-                pendingPanelBackgroundScaleType = modes[index]
+            ) { index ->
+                val mode = modes.getOrNull(index) ?: ThemeConfig.PANEL_BG_CROP
+                pendingPanelBackgroundScaleType = mode
                 updatePanelBackgroundModeRow(row)
+                if (mode == ThemeConfig.PANEL_BG_NINE_SLICE) {
+                    showNineSliceEditor(row)
+                }
             }
         }
+    }
+
+    private fun showNineSliceEditor(row: ItemThemePackageOptionBinding) {
+        val dialog = NineSliceEditorDialog.create(
+            path = pendingPanelBackgroundPath,
+            left = pendingNineSliceLeft,
+            right = pendingNineSliceRight,
+            top = pendingNineSliceTop,
+            bottom = pendingNineSliceBottom,
+            mode = pendingNineSliceStretch
+        )
+        dialog.onResult = { l, r, t, b, m ->
+            pendingNineSliceLeft = l
+            pendingNineSliceRight = r
+            pendingNineSliceTop = t
+            pendingNineSliceBottom = b
+            pendingNineSliceStretch = m
+            updatePanelBackgroundModeRow(row)
+        }
+        dialog.show(supportFragmentManager, "nineSliceEditor")
     }
 
     private fun updatePanelBackgroundModeRow(row: ItemThemePackageOptionBinding) {
         row.tvValue.text = panelBackgroundModeText(pendingPanelBackgroundScaleType)
     }
 
+    private fun setupBgScaleModeRow(row: ItemThemePackageOptionBinding, isBookInfo: Boolean) {
+        applyOptionRowBackground(row)
+        row.tvTitle.text = if (isBookInfo) "详情页背景显示" else "主界面背景显示"
+        row.viewSwatch.visibility = View.INVISIBLE
+        updateBgScaleModeRow(row, isBookInfo)
+        row.root.setOnClickListener {
+            val modes = listOf(ThemeConfig.PANEL_BG_CROP, ThemeConfig.PANEL_BG_FIT, ThemeConfig.PANEL_BG_NINE_SLICE)
+            val labels = listOf("裁切填充", "适应显示", "9-slice 拉伸")
+            showComposeChoiceListDialog(
+                row.tvTitle.text.toString(),
+                labels
+            ) { index ->
+                val mode = modes.getOrNull(index) ?: ThemeConfig.PANEL_BG_CROP
+                if (isBookInfo) pendingBookInfoBgScaleType = mode else pendingMainBgScaleType = mode
+                updateBgScaleModeRow(row, isBookInfo)
+                if (mode == ThemeConfig.PANEL_BG_NINE_SLICE) {
+                    val path = if (isBookInfo) pendingBookInfoBackgroundPath else pendingMainBackgroundPath
+                    showBgNineSliceEditor(path, isBookInfo)
+                }
+            }
+        }
+    }
+
+    private fun updateBgScaleModeRow(row: ItemThemePackageOptionBinding, isBookInfo: Boolean) {
+        val mode = if (isBookInfo) pendingBookInfoBgScaleType else pendingMainBgScaleType
+        row.tvValue.text = when (mode) {
+            ThemeConfig.PANEL_BG_FIT -> "适应显示"
+            ThemeConfig.PANEL_BG_NINE_SLICE -> "9-slice 拉伸"
+            else -> "裁切填充"
+        }
+    }
+
+    private fun setupBgImageSettingsRow(row: ItemThemePackageOptionBinding, target: ThemeImageTarget) {
+        applyOptionRowBackground(row)
+        row.tvTitle.text = when (target) {
+            ThemeImageTarget.MAIN -> "主界面背景图片设置"
+            ThemeImageTarget.BOOK_INFO -> "详情页背景图片设置"
+            ThemeImageTarget.PANEL -> "卡片壁纸图片设置"
+        }
+        row.viewSwatch.visibility = View.INVISIBLE
+        updateBgImageSettingsRow(row, target)
+        row.root.setOnClickListener {
+            if (hasImage(target)) showBgImageSettingsDialog(target)
+        }
+    }
+
+    private fun hasImage(target: ThemeImageTarget): Boolean = when (target) {
+        ThemeImageTarget.MAIN -> !pendingMainBackgroundPath.isNullOrBlank()
+        ThemeImageTarget.BOOK_INFO -> !pendingBookInfoBackgroundPath.isNullOrBlank()
+        ThemeImageTarget.PANEL -> !pendingPanelBackgroundPath.isNullOrBlank()
+    }
+
+    private fun updateBgImageSettingsRow(row: ItemThemePackageOptionBinding, target: ThemeImageTarget) {
+        if (!hasImage(target)) {
+            row.tvValue.text = "未选择图片"
+            row.root.alpha = 0.5f
+            return
+        }
+        row.root.alpha = 1f
+        val alpha = when (target) {
+            ThemeImageTarget.MAIN -> pendingMainBgAlpha
+            ThemeImageTarget.BOOK_INFO -> pendingBookInfoBgAlpha
+            ThemeImageTarget.PANEL -> pendingPanelBgAlpha
+        }
+        val blur = when (target) {
+            ThemeImageTarget.MAIN -> pendingBlur
+            ThemeImageTarget.BOOK_INFO -> pendingBookInfoBgBlur
+            ThemeImageTarget.PANEL -> pendingPanelBgBlur
+        }
+        row.tvValue.text = "${alpha}% · 模糊 $blur"
+    }
+
+    private fun showBgImageSettingsDialog(target: ThemeImageTarget) {
+        val binding = io.legado.app.databinding.DialogImageAlphaBlurBinding.inflate(layoutInflater)
+        val (alpha, blur) = when (target) {
+            ThemeImageTarget.MAIN -> pendingMainBgAlpha to pendingBlur
+            ThemeImageTarget.BOOK_INFO -> pendingBookInfoBgAlpha to pendingBookInfoBgBlur
+            ThemeImageTarget.PANEL -> pendingPanelBgAlpha to pendingPanelBgBlur
+        }
+        binding.seekBarAlpha.progress = alpha.coerceIn(0, 100)
+        binding.seekBarBlur.progress = blur.coerceIn(0, 25)
+        binding.tvAlphaValue.text = "$alpha%"
+        binding.tvBlurValue.text = blur.toString()
+        binding.seekBarAlpha.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                binding.tvAlphaValue.text = "$progress%"
+            }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+        })
+        binding.seekBarBlur.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                binding.tvBlurValue.text = progress.toString()
+            }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+        })
+        alert(
+            when (target) {
+                ThemeImageTarget.MAIN -> "主界面背景图片设置"
+                ThemeImageTarget.BOOK_INFO -> "详情页背景图片设置"
+                ThemeImageTarget.PANEL -> "卡片壁纸图片设置"
+            }
+        ) {
+            customView { binding.root }
+            okButton {
+                val newAlpha = binding.seekBarAlpha.progress.coerceIn(0, 100)
+                val newBlur = binding.seekBarBlur.progress.coerceIn(0, 25)
+                when (target) {
+                    ThemeImageTarget.MAIN -> {
+                        pendingMainBgAlpha = newAlpha
+                        pendingBlur = newBlur
+                    }
+                    ThemeImageTarget.BOOK_INFO -> {
+                        pendingBookInfoBgAlpha = newAlpha
+                        pendingBookInfoBgBlur = newBlur
+                    }
+                    ThemeImageTarget.PANEL -> {
+                        pendingPanelBgAlpha = newAlpha
+                        pendingPanelBgBlur = newBlur
+                    }
+                }
+                editDialogBinding?.let { b ->
+                    when (target) {
+                        ThemeImageTarget.MAIN -> updateBgImageSettingsRow(b.rowMainBackgroundSettings, target)
+                        ThemeImageTarget.BOOK_INFO -> updateBgImageSettingsRow(b.rowBookInfoBackgroundSettings, target)
+                        ThemeImageTarget.PANEL -> updateBgImageSettingsRow(b.rowPanelBackgroundSettings, target)
+                    }
+                }
+            }
+            cancelButton()
+        }
+    }
+
+    private fun showBgNineSliceEditor(path: String?, isBookInfo: Boolean) {
+        val night = editingConfigNight == true
+        val l = getPrefString(if (night) PreferKey.bgNineSliceLeftN else PreferKey.bgNineSliceLeft)?.toFloatOrNull() ?: (1f / 3f)
+        val r = getPrefString(if (night) PreferKey.bgNineSliceRightN else PreferKey.bgNineSliceRight)?.toFloatOrNull() ?: (1f / 3f)
+        val t = getPrefString(if (night) PreferKey.bgNineSliceTopN else PreferKey.bgNineSliceTop)?.toFloatOrNull() ?: (1f / 3f)
+        val b = getPrefString(if (night) PreferKey.bgNineSliceBottomN else PreferKey.bgNineSliceBottom)?.toFloatOrNull() ?: (1f / 3f)
+        val m = getPrefString(if (night) PreferKey.bgNineSliceStretchN else PreferKey.bgNineSliceStretch) ?: "all"
+        val dialog = NineSliceEditorDialog.create(path, l, r, t, b, m)
+        dialog.onResult = { nl, nr, nt, nb, nm ->
+            putPrefString(if (night) PreferKey.bgNineSliceLeftN else PreferKey.bgNineSliceLeft, nl.toString())
+            putPrefString(if (night) PreferKey.bgNineSliceRightN else PreferKey.bgNineSliceRight, nr.toString())
+            putPrefString(if (night) PreferKey.bgNineSliceTopN else PreferKey.bgNineSliceTop, nt.toString())
+            putPrefString(if (night) PreferKey.bgNineSliceBottomN else PreferKey.bgNineSliceBottom, nb.toString())
+            putPrefString(if (night) PreferKey.bgNineSliceStretchN else PreferKey.bgNineSliceStretch, nm)
+            editDialogBinding?.let {
+                if (isBookInfo) updateBgScaleModeRow(it.rowBookInfoBackgroundMode, true)
+                else updateBgScaleModeRow(it.rowMainBackgroundMode, false)
+            }
+        }
+        dialog.show(supportFragmentManager, "bgNineSlice")
+    }
+
     private fun panelBackgroundModeText(mode: String): String {
         return getString(
-            if (mode == ThemeConfig.PANEL_BG_FIT) R.string.theme_image_mode_fit
-            else R.string.theme_image_mode_crop
+            when (mode) {
+                ThemeConfig.PANEL_BG_FIT -> R.string.theme_image_mode_fit
+                ThemeConfig.PANEL_BG_NINE_SLICE -> R.string.theme_image_mode_nine_slice
+                else -> R.string.theme_image_mode_crop
+            }
         )
     }
 
@@ -1245,6 +1473,11 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                 bookInfoBackgroundImgPath = pendingBookInfoBackgroundPath,
                 panelBackgroundImgPath = pendingPanelBackgroundPath,
                 panelBackgroundScaleType = pendingPanelBackgroundScaleType,
+                panelNineSliceLeft = pendingNineSliceLeft,
+                panelNineSliceRight = pendingNineSliceRight,
+                panelNineSliceTop = pendingNineSliceTop,
+                panelNineSliceBottom = pendingNineSliceBottom,
+                panelNineSliceStretch = pendingNineSliceStretch,
                 panelBorderColor = pendingPanelBorderColor,
                 panelBorderAlpha = pendingPanelBorderAlpha,
                 uiCornerScale = pendingUiCornerScale,
@@ -1268,6 +1501,19 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         }.onFailure {
             toastOnUi(R.string.color_format_error)
         }.getOrNull() ?: return false
+        // 写入背景显示方式偏好（随主题保存）
+        val night = editingConfigNight == true
+        putPrefString(if (night) PreferKey.bgImageScaleTypeN else PreferKey.bgImageScaleType, pendingMainBgScaleType)
+        putPrefString(
+            if (night) PreferKey.bookInfoBgScaleTypeN else PreferKey.bookInfoBgScaleType,
+            pendingBookInfoBgScaleType
+        )
+        putPrefInt(if (night) PreferKey.bgImageAlphaN else PreferKey.bgImageAlpha, pendingMainBgAlpha)
+        putPrefInt(if (night) PreferKey.bookInfoBgAlphaN else PreferKey.bookInfoBgAlpha, pendingBookInfoBgAlpha)
+        putPrefInt(if (night) PreferKey.panelBgAlphaN else PreferKey.panelBgAlpha, pendingPanelBgAlpha)
+        putPrefInt(if (night) PreferKey.bookInfoBgBlurN else PreferKey.bookInfoBgBlur, pendingBookInfoBgBlur)
+        putPrefInt(if (night) PreferKey.panelBgBlurN else PreferKey.panelBgBlur, pendingPanelBgBlur)
+        putPrefInt(if (night) PreferKey.bgImageNBlurring else PreferKey.bgImageBlurring, pendingBlur)
         addTheme(config)
         return true
     }

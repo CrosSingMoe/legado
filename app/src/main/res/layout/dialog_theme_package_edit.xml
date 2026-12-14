@@ -144,7 +144,23 @@
                     layout="@layout/item_theme_package_option" />
 
                 <include
+                    android:id="@+id/row_main_background_mode"
+                    layout="@layout/item_theme_package_option" />
+
+                <include
+                    android:id="@+id/row_main_background_settings"
+                    layout="@layout/item_theme_package_option" />
+
+                <include
                     android:id="@+id/row_book_info_background"
+                    layout="@layout/item_theme_package_option" />
+
+                <include
+                    android:id="@+id/row_book_info_background_mode"
+                    layout="@layout/item_theme_package_option" />
+
+                <include
+                    android:id="@+id/row_book_info_background_settings"
                     layout="@layout/item_theme_package_option" />
 
                 <include
@@ -153,6 +169,10 @@
 
                 <include
                     android:id="@+id/row_panel_background_mode"
+                    layout="@layout/item_theme_package_option" />
+
+                <include
+                    android:id="@+id/row_panel_background_settings"
                     layout="@layout/item_theme_package_option" />
 
             </LinearLayout>

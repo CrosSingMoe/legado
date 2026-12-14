@@ -236,6 +236,9 @@ object PreferenceItemStyle {
         val mode = preference.context.getPrefString(
             if (AppConfig.isNightTheme) PreferKey.panelBgScaleTypeN else PreferKey.panelBgScaleType
         ) ?: ThemeConfig.PANEL_BG_CROP
+        val night = AppConfig.isNightTheme
+        fun sliceFloat(key: String, keyN: String, def: Float): Float =
+            preference.context.getPrefString(if (night) keyN else key)?.toFloatOrNull() ?: def
         val members = visibleGroupMembers(parent, preference)
         if (members.isEmpty()) return null
         var groupHeight = 0
@@ -264,7 +267,14 @@ object PreferenceItemStyle {
                 groupHeight = groupHeight,
                 offsetY = offsetY,
                 topRadius = if (hasVisibleSibling(parent, preference, forward = false)) 0f else radius,
-                bottomRadius = if (hasVisibleSibling(parent, preference, forward = true)) 0f else radius
+                bottomRadius = if (hasVisibleSibling(parent, preference, forward = true)) 0f else radius,
+                sliceLeft = sliceFloat(PreferKey.panelNineSliceLeft, PreferKey.panelNineSliceLeftN, 1f / 3f),
+                sliceRight = sliceFloat(PreferKey.panelNineSliceRight, PreferKey.panelNineSliceRightN, 1f / 3f),
+                sliceTop = sliceFloat(PreferKey.panelNineSliceTop, PreferKey.panelNineSliceTopN, 1f / 3f),
+                sliceBottom = sliceFloat(PreferKey.panelNineSliceBottom, PreferKey.panelNineSliceBottomN, 1f / 3f),
+                sliceStretch = preference.context.getPrefString(
+                    if (night) PreferKey.panelNineSliceStretchN else PreferKey.panelNineSliceStretch
+                ) ?: "all"
             ),
             groupHeight = groupHeight,
             offsetY = offsetY

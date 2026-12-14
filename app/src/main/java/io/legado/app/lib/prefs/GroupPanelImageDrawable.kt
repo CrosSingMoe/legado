@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import io.legado.app.help.config.ThemeConfig
+import io.legado.app.lib.theme.NineSliceDrawer
 import io.legado.app.lib.theme.UiCorner
 
 class GroupPanelImageDrawable(
@@ -20,7 +21,12 @@ class GroupPanelImageDrawable(
     private val groupHeight: Int,
     private val offsetY: Int,
     private val topRadius: Float,
-    private val bottomRadius: Float
+    private val bottomRadius: Float,
+    private val sliceLeft: Float = 1f / 3f,
+    private val sliceRight: Float = 1f / 3f,
+    private val sliceTop: Float = 1f / 3f,
+    private val sliceBottom: Float = 1f / 3f,
+    private val sliceStretch: String = "all"
 ) : Drawable() {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -30,6 +36,9 @@ class GroupPanelImageDrawable(
     private val matrix = Matrix()
     private val rect = RectF()
     private val path = Path()
+    private val slicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        alpha = (UiCorner.layoutAlpha() * 255).toInt().coerceIn(0, 255)
+    }
 
     override fun draw(canvas: Canvas) {
         val bounds = bounds
@@ -48,6 +57,19 @@ class GroupPanelImageDrawable(
         )
         val groupWidth = bounds.width().toFloat().coerceAtLeast(1f)
         val groupHeightF = groupHeight.toFloat().coerceAtLeast(1f)
+        if (mode == ThemeConfig.PANEL_BG_NINE_SLICE) {
+            // 九宫格：圆角裁剪后用无 shader 的 paint 绘制九块
+            slicePaint.alpha = paint.alpha
+            val saveCount = canvas.save()
+            canvas.clipPath(path)
+            NineSliceDrawer.draw(
+                canvas, bitmap, rect, slicePaint,
+                left = sliceLeft, right = sliceRight, top = sliceTop, bottom = sliceBottom,
+                stretchMode = sliceStretch
+            )
+            canvas.restoreToCount(saveCount)
+            return
+        }
         val scale = if (mode == ThemeConfig.PANEL_BG_FIT) {
             minOf(groupWidth / bitmap.width, groupHeightF / bitmap.height)
         } else {

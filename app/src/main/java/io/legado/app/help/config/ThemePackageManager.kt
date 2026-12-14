@@ -441,6 +441,9 @@ object ThemePackageManager {
         )
     }
 
+    /** 供外部导入器（如 MD3）写入主题配置。 */
+    internal fun saveConfigForImport(config: ThemeConfig.Config): Entry = saveConfig(config)
+
     private fun saveConfig(config: ThemeConfig.Config): Entry {
         val normalizedName = config.themeName.trim()
             .ifBlank { builtinName(config.isNightTheme) }
@@ -786,11 +789,12 @@ object ThemePackageManager {
         val background = File(root, "$modeDir/theme_bg.img")
             .takeIf { it.isFile }
             ?.absolutePath
-        val panelBackground = resolveRedCardBackground(root)
+        val panelBackground = resolveRedCardBackground(root, isNightTheme)
         return toThemeConfig(name, isNightTheme).copy(
             backgroundImgPath = background,
             panelBackgroundImgPath = panelBackground,
-            panelBackgroundScaleType = ThemeConfig.PANEL_BG_CROP,
+            // red 的卡片壁纸用九宫格切片，Arc 无九宫格，用 FIT 保持原比例最接近原效果
+            panelBackgroundScaleType = if (panelBackground != null) ThemeConfig.PANEL_BG_FIT else ThemeConfig.PANEL_BG_CROP,
             panelBorderColor = borderColor.normalizeArgbColorOrNull(),
             panelBorderAlpha = if (borderColor.isBlank()) null else 100,
             uiLayoutAlpha = cardColor.alphaPercentOrNull() ?: 100,
@@ -918,12 +922,22 @@ object ThemePackageManager {
             searchFieldBorder
     }
 
-    private fun RedThemeColors.resolveRedCardBackground(root: File): String? {
+    private fun RedThemeColors.resolveRedCardBackground(root: File, isNightMode: Boolean = false): String? {
         val relativePath = cardBackgroundImage.takeIf { it.isNotBlank() } ?: return null
+        // 1. 直接按卡片壁纸哈希找（部分 red 包会以哈希命名文件）
         val direct = File(root, relativePath)
         if (direct.isFile) return direct.absolutePath
         val fileName = relativePath.substringAfterLast('/')
-        return root.walkTopDown().firstOrNull { it.isFile && it.name == fileName }?.absolutePath
+        root.walkTopDown().firstOrNull { it.isFile && it.name == fileName }?.let { return it.absolutePath }
+        // 2. Reeden 约定：卡片壁纸固定存为 <modeDir>/card_bg.img
+        val modeDir = if (isNightMode) "dark" else "light"
+        File(root, "$modeDir/card_bg.img").takeIf { it.isFile }?.let { return it.absolutePath }
+        File(root, "$modeDir/card_bg.png").takeIf { it.isFile }?.let { return it.absolutePath }
+        File(root, "$modeDir/card_bg.jpg").takeIf { it.isFile }?.let { return it.absolutePath }
+        // 3. 兜底：任意 card_bg.* 文件
+        return root.walkTopDown()
+            .firstOrNull { it.isFile && it.name.startsWith("card_bg.") }
+            ?.absolutePath
     }
 
     private fun writeInlineRedImage(encoded: String, prefix: String, dir: File): String? {
@@ -992,7 +1006,7 @@ object ThemePackageManager {
             )
         }
         val panelPath = cardBackgroundImage.takeIf { it.isNotBlank() }?.let {
-            resolveRedCardBackground(tempDir)
+            resolveRedCardBackground(tempDir, isNightTheme)
         }
         return ThemeConfig.Config(
             themeName = name.trim().ifBlank { "RED Theme" },
@@ -1008,7 +1022,7 @@ object ThemePackageManager {
             backgroundImgBlur = 0,
             bookInfoBackgroundImgPath = null,
             panelBackgroundImgPath = panelPath,
-            panelBackgroundScaleType = ThemeConfig.PANEL_BG_CROP,
+            panelBackgroundScaleType = if (panelPath != null) ThemeConfig.PANEL_BG_FIT else ThemeConfig.PANEL_BG_CROP,
             panelBorderColor = borderColor.normalizeArgbColorOrNull(),
             panelBorderAlpha = if (cardBorder || switchBorder) 100 else 0,
             uiCornerScale = cardShadow?.let { (1f + it.coerceIn(0, 4) * 0.08f).coerceIn(0f, 3f) } ?: 1f,

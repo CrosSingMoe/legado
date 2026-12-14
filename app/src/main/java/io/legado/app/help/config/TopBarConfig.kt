@@ -62,6 +62,8 @@ object TopBarConfig {
         var wallpaperCropRight: Float? = null,
         var wallpaperCropBottom: Float? = null,
         var wallpaperAlpha: Int = 100,
+        /** 壁纸显示方式：crop 裁切填充 / fit 适应显示 / nine_slice 九宫格拉伸 */
+        var wallpaperScaleType: String? = null,
         var backgroundColor: Int? = null,
         var cornerScale: Float? = null,
         var expandFiltersByDefault: Boolean = false,
@@ -464,6 +466,9 @@ object TopBarConfig {
         config.tagSelectedAlpha = config.tagSelectedAlpha.coerceIn(0, 100)
         config.wallpaperAlpha = config.wallpaperAlpha.coerceIn(0, 100)
         config.wallpaperPath = config.wallpaperPath?.takeIf { it.isNotBlank() }
+        config.wallpaperScaleType = config.wallpaperScaleType?.takeIf {
+            it == ThemeConfig.PANEL_BG_CROP || it == ThemeConfig.PANEL_BG_FIT || it == ThemeConfig.PANEL_BG_NINE_SLICE
+        } ?: ThemeConfig.PANEL_BG_CROP
         normalizeWallpaperCrop(config)
         config.cornerScale = config.cornerScale?.coerceIn(0f, 3f)
         return config

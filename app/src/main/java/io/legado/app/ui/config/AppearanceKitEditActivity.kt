@@ -36,13 +36,18 @@ import io.legado.app.help.config.AppearanceKitEditOptions
 import io.legado.app.help.config.AppearanceKitManager
 import io.legado.app.help.config.ComponentRef
 import io.legado.app.help.config.KitBinding
+import io.legado.app.help.config.LayoutProfile
+import io.legado.app.help.config.LayoutProfileStore
 import io.legado.app.help.config.MainLayoutPresetConfig
 import io.legado.app.help.config.StoredAppearanceKit
+import io.legado.app.help.config.SplashProfile
+import io.legado.app.help.config.SplashProfileStore
 import io.legado.app.ui.widget.compose.AppSettingPalette
 import io.legado.app.ui.widget.compose.AppSettingSectionTitle
 import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.launch
 
@@ -55,6 +60,8 @@ class AppearanceKitEditActivity : BaseActivity<ActivityThemeManageBinding>() {
     private var kitState by mutableStateOf<StoredAppearanceKit?>(null)
     private var dayOptions by mutableStateOf(AppearanceKitEditOptions())
     private var nightOptions by mutableStateOf(AppearanceKitEditOptions())
+    private var layoutProfiles by mutableStateOf<List<LayoutProfile>>(emptyList())
+    private var splashProfiles by mutableStateOf<List<SplashProfile>>(emptyList())
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         binding.titleBar.title = getString(R.string.edit)
@@ -71,11 +78,16 @@ class AppearanceKitEditActivity : BaseActivity<ActivityThemeManageBinding>() {
                         kit = kit,
                         dayOptions = dayOptions,
                         nightOptions = nightOptions,
+                        layoutProfiles = layoutProfiles,
                         onKitChange = { kitState = it },
                         onSave = ::saveKit,
                         onDelete = ::confirmDeleteKit,
                         onSelectPreset = ::showPresetSelector,
-                        onSelect = ::showSelector
+                        onSelect = ::showSelector,
+                        onSelectLayoutProfile = ::showLayoutProfileSelector,
+                        onOpenWelcome = ::openWelcomeConfig,
+                        splashProfiles = splashProfiles,
+                        onSelectSplashProfile = ::showSplashProfileSelector
                     )
                 }
             }
@@ -96,7 +108,38 @@ class AppearanceKitEditActivity : BaseActivity<ActivityThemeManageBinding>() {
             kitState = kit
             dayOptions = AppearanceKitManager.editableOptions(false)
             nightOptions = AppearanceKitManager.editableOptions(true)
+            layoutProfiles = LayoutProfileStore.list()
+            splashProfiles = SplashProfileStore.list()
         }
+    }
+
+    private fun showSplashProfileSelector(current: String?, onSelected: (String?) -> Unit) {
+        val labels = listOf("不绑定") + splashProfiles.map { it.name.ifBlank { it.id } }
+        showComposeChoiceListDialog(
+            title = "启动页包",
+            labels = labels,
+            onSelected = { index ->
+                onSelected(if (index <= 0) null else splashProfiles.getOrNull(index - 1)?.id)
+            }
+        )
+    }
+
+    private fun openWelcomeConfig() {
+        startActivity<ConfigActivity> {
+            putExtra("configTag", ConfigTag.WELCOME_CONFIG)
+        }
+    }
+
+    private fun showLayoutProfileSelector(current: String?, onSelected: (String?) -> Unit) {        val labels = listOf("不绑定") + layoutProfiles.map { it.name.ifBlank { it.id } }
+        val currentIndex = current?.let { id -> layoutProfiles.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+        showComposeChoiceListDialog(
+            title = getString(R.string.layout_profile_bind),
+            labels = labels,
+            selectedIndex = currentIndex?.plus(1) ?: 0,
+            onSelected = { index ->
+                onSelected(if (index <= 0) null else layoutProfiles.getOrNull(index - 1)?.id)
+            }
+        )
     }
 
     private fun saveKit() {
@@ -192,6 +235,11 @@ private fun AppearanceKitEditScreen(
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onSelectPreset: (String?, (String?) -> Unit) -> Unit,
+    layoutProfiles: List<LayoutProfile>,
+    onSelectLayoutProfile: (String?, (String?) -> Unit) -> Unit,
+    onOpenWelcome: () -> Unit,
+    splashProfiles: List<SplashProfile>,
+    onSelectSplashProfile: (String?, (String?) -> Unit) -> Unit,
     onSelect: (
         title: String,
         current: ComponentRef?,
@@ -229,6 +277,29 @@ private fun AppearanceKitEditScreen(
             }
             Spacer(Modifier.height(14.dp))
             PreviewPanel(kit, palette)
+            Spacer(Modifier.height(14.dp))
+            AppSettingSectionTitle(title = "启动页面", palette = palette)
+            SettingPanel(palette = palette) {
+                val currentName = splashProfiles.firstOrNull { it.id == kit.binding.splashProfileId }?.name
+                    ?: "不绑定"
+                SettingChoiceRow("启动页包", currentName, palette) {
+                    onSelectSplashProfile(kit.binding.splashProfileId) { id ->
+                        onKitChange(kit.copy(binding = kit.binding.copy(splashProfileId = id)))
+                    }
+                }
+                SettingChoiceRow("启动页面设置", "点击进入", palette) { onOpenWelcome() }
+            }
+            Spacer(Modifier.height(14.dp))
+            AppSettingSectionTitle(title = "绑定排版包", palette = palette)
+            SettingPanel(palette = palette) {
+                val currentName = layoutProfiles.firstOrNull { it.id == kit.binding.layoutProfileId }?.name
+                    ?: "不绑定"
+                SettingChoiceRow("排版包", currentName, palette) {
+                    onSelectLayoutProfile(kit.binding.layoutProfileId) { id ->
+                        onKitChange(kit.copy(binding = kit.binding.copy(layoutProfileId = id)))
+                    }
+                }
+            }
             Spacer(Modifier.height(14.dp))
             BindingSection("日间", kit.binding, false, dayOptions, palette, {
                 onKitChange(kit.copy(binding = it))

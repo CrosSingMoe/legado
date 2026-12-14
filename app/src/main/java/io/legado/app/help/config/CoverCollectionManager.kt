@@ -160,6 +160,23 @@ object CoverCollectionManager {
         }
     }
 
+    suspend fun addImageFromFiles(collection: Collection, files: List<File>): Collection = withContext(IO) {
+        val dir = collectionDir(collection).apply { mkdirs() }
+        val added = arrayListOf<String>()
+        files.forEachIndexed { index, src ->
+            runCatching {
+                val ext = src.extension.ifBlank { "png" }
+                val file = uniqueFile(dir, "${System.currentTimeMillis()}_$index.$ext")
+                src.copyTo(file, overwrite = true)
+                if (file.exists() && file.length() > 0L) added.add(file.absolutePath) else file.delete()
+            }
+        }
+        update(collection.copy(
+            images = (collection.images + added).distinct(),
+            updatedAt = System.currentTimeMillis()
+        ))
+    }
+
     suspend fun addImages(context: Context, collection: Collection, uris: List<Uri>): Collection = withContext(IO) {
         val dir = collectionDir(collection).apply { mkdirs() }
         val added = arrayListOf<String>()

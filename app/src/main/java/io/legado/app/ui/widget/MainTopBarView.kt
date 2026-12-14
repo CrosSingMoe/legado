@@ -2,6 +2,8 @@ package io.legado.app.ui.widget
 
 import android.animation.LayoutTransition
 import android.content.Context
+import io.legado.app.constant.PreferKey
+import io.legado.app.utils.getPrefString
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -26,6 +28,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.TopBarConfig
 import io.legado.app.lib.theme.TopBarSearchStyle
 import io.legado.app.lib.theme.UiCorner
@@ -558,11 +561,18 @@ class MainTopBarView @JvmOverloads constructor(
         } else {
             val file = TopBarConfig.currentWallpaperFile(context, AppConfig.isNightTheme)
             val alpha = config.wallpaperAlpha.coerceIn(0, 100) / 100f
+            val nineSlice = config.wallpaperScaleType == ThemeConfig.PANEL_BG_NINE_SLICE
             ComposeThemeImageState(
                 file = file,
                 animated = ImageTypeUtils.isAnimatedImage(file),
                 alpha = alpha,
-                crop = topBarWallpaperCrop(config),
+                crop = if (nineSlice) null else topBarWallpaperCrop(config),
+                nineSlice = nineSlice,
+                sliceLeft = context.getPrefString(PreferKey.topBarNineSliceLeft)?.toFloatOrNull() ?: (1f / 3f),
+                sliceRight = context.getPrefString(PreferKey.topBarNineSliceRight)?.toFloatOrNull() ?: (1f / 3f),
+                sliceTop = context.getPrefString(PreferKey.topBarNineSliceTop)?.toFloatOrNull() ?: (1f / 3f),
+                sliceBottom = context.getPrefString(PreferKey.topBarNineSliceBottom)?.toFloatOrNull() ?: (1f / 3f),
+                sliceStretch = context.getPrefString(PreferKey.topBarNineSliceStretch) ?: "all",
                 fallbackColor = TopBarConfig.withOpacity(
                     TopBarConfig.resolveBackgroundColor(config),
                     config.wallpaperAlpha

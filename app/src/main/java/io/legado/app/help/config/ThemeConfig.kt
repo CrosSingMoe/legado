@@ -1,6 +1,7 @@
 package io.legado.app.help.config
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.Drawable
@@ -15,6 +16,8 @@ import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.constant.Theme
 import io.legado.app.help.DefaultData
+import io.legado.app.lib.theme.CenterInsideBitmapDrawable
+import io.legado.app.lib.theme.NineSliceDrawable
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.ThemeRuntimeKeys
 import io.legado.app.lib.theme.UiCorner
@@ -72,6 +75,7 @@ object ThemeConfig {
     const val configFileName = "themeConfig.json"
     const val PANEL_BG_CROP = "crop"
     const val PANEL_BG_FIT = "fit"
+    const val PANEL_BG_NINE_SLICE = "nine_slice"
     val configFilePath = FileUtils.getPath(appCtx.filesDir, configFileName)
     private val configMutationLock = Any()
     private val configStore by lazy { AtomicTextFileStore(File(configFilePath)) }
@@ -168,8 +172,12 @@ object ThemeConfig {
         }
         val bgImage = BitmapUtils
             .decodeBitmap(path, metrics.widthPixels, metrics.heightPixels)
+        val night = themeMode == Theme.Dark
+        val scaleType = context.getPrefString(
+            if (night) PreferKey.bgImageScaleTypeN else PreferKey.bgImageScaleType
+        ) ?: PANEL_BG_CROP
         if (bgImgBlu == 0) {
-            return bgImage?.let { CenterCropBitmapDrawable(context.resources, it) }
+            return bgImage?.let { makeBgDrawable(context, it, scaleType, night) }
         }
         val source = bgImage ?: return null
         val blurred = try {
@@ -179,7 +187,33 @@ object ThemeConfig {
             throw error
         }
         if (blurred !== source && !source.isRecycled) source.recycle()
-        return CenterCropBitmapDrawable(context.resources, blurred)
+        return makeBgDrawable(context, blurred, scaleType, night)
+    }
+
+    /** 按显示方式构造背景 Drawable。 */
+    private fun makeBgDrawable(context: Context, bitmap: Bitmap, scaleType: String, night: Boolean): Drawable {
+        val alpha = context.getPrefInt(
+            if (night) PreferKey.bgImageAlphaN else PreferKey.bgImageAlpha, 100
+        ).coerceIn(0, 100)
+        val drawable = when (scaleType) {
+            PANEL_BG_FIT -> CenterInsideBitmapDrawable(context.resources, bitmap)
+            PANEL_BG_NINE_SLICE -> NineSliceDrawable(
+                bitmap,
+                context.getPrefString(if (night) PreferKey.bgNineSliceLeftN else PreferKey.bgNineSliceLeft)
+                    ?.toFloatOrNull() ?: (1f / 3f),
+                context.getPrefString(if (night) PreferKey.bgNineSliceRightN else PreferKey.bgNineSliceRight)
+                    ?.toFloatOrNull() ?: (1f / 3f),
+                context.getPrefString(if (night) PreferKey.bgNineSliceTopN else PreferKey.bgNineSliceTop)
+                    ?.toFloatOrNull() ?: (1f / 3f),
+                context.getPrefString(if (night) PreferKey.bgNineSliceBottomN else PreferKey.bgNineSliceBottom)
+                    ?.toFloatOrNull() ?: (1f / 3f),
+                context.getPrefString(if (night) PreferKey.bgNineSliceStretchN else PreferKey.bgNineSliceStretch)
+                    ?: "all"
+            )
+            else -> CenterCropBitmapDrawable(context.resources, bitmap)
+        }
+        if (alpha < 100) drawable.alpha = (alpha * 255 / 100).coerceIn(0, 255)
+        return drawable
     }
 
     fun hasUsableBgImage(context: Context): Boolean {
@@ -402,7 +436,7 @@ object ThemeConfig {
             val bookInfoBackgroundPath = config.bookInfoBackgroundImgPath
             val panelBackgroundPath = config.panelBackgroundImgPath
             val panelBackgroundScaleType = config.panelBackgroundScaleType?.takeIf {
-                it == PANEL_BG_CROP || it == PANEL_BG_FIT
+                it == PANEL_BG_CROP || it == PANEL_BG_FIT || it == PANEL_BG_NINE_SLICE
             } ?: PANEL_BG_CROP
             val panelBorderColor = config.panelBorderColor?.takeIf { it.isNotBlank() }
             val panelBorderAlpha = config.panelBorderAlpha?.coerceIn(0, 100) ?: 100
@@ -476,6 +510,11 @@ object ThemeConfig {
                 context.putPrefString(PreferKey.bookInfoBgImageN, bookInfoBackgroundPath)
                 context.putPrefString(PreferKey.panelBgImageN, panelBackgroundPath)
                 context.putPrefString(PreferKey.panelBgScaleTypeN, panelBackgroundScaleType)
+                context.putPrefString(PreferKey.panelNineSliceLeftN, (config.panelNineSliceLeft ?: 0.333f).toString())
+                context.putPrefString(PreferKey.panelNineSliceRightN, (config.panelNineSliceRight ?: 0.333f).toString())
+                context.putPrefString(PreferKey.panelNineSliceTopN, (config.panelNineSliceTop ?: 0.333f).toString())
+                context.putPrefString(PreferKey.panelNineSliceBottomN, (config.panelNineSliceBottom ?: 0.333f).toString())
+                context.putPrefString(PreferKey.panelNineSliceStretchN, config.panelNineSliceStretch ?: "all")
                 context.putPrefString(PreferKey.panelBorderColorN, panelBorderColor.orEmpty())
                 context.putPrefInt(PreferKey.panelBorderAlphaN, panelBorderAlpha)
             } else {
@@ -491,6 +530,11 @@ object ThemeConfig {
                 context.putPrefString(PreferKey.bookInfoBgImage, bookInfoBackgroundPath)
                 context.putPrefString(PreferKey.panelBgImage, panelBackgroundPath)
                 context.putPrefString(PreferKey.panelBgScaleType, panelBackgroundScaleType)
+                context.putPrefString(PreferKey.panelNineSliceLeft, (config.panelNineSliceLeft ?: 0.333f).toString())
+                context.putPrefString(PreferKey.panelNineSliceRight, (config.panelNineSliceRight ?: 0.333f).toString())
+                context.putPrefString(PreferKey.panelNineSliceTop, (config.panelNineSliceTop ?: 0.333f).toString())
+                context.putPrefString(PreferKey.panelNineSliceBottom, (config.panelNineSliceBottom ?: 0.333f).toString())
+                context.putPrefString(PreferKey.panelNineSliceStretch, config.panelNineSliceStretch ?: "all")
                 context.putPrefString(PreferKey.panelBorderColor, panelBorderColor.orEmpty())
                 context.putPrefInt(PreferKey.panelBorderAlpha, panelBorderAlpha)
             }
@@ -1117,6 +1161,13 @@ object ThemeConfig {
         var bookInfoBackgroundImgPath: String? = null,
         var panelBackgroundImgPath: String? = null,
         var panelBackgroundScaleType: String? = PANEL_BG_CROP,
+        /** 9-slice 切片比例（0~1） */
+        var panelNineSliceLeft: Float? = null,
+        var panelNineSliceRight: Float? = null,
+        var panelNineSliceTop: Float? = null,
+        var panelNineSliceBottom: Float? = null,
+        /** 9-slice 拉伸模式：all / horizontal / vertical */
+        var panelNineSliceStretch: String? = null,
         var panelBorderColor: String? = null,
         var panelBorderAlpha: Int? = null,
         var uiCornerScale: Float? = null,
