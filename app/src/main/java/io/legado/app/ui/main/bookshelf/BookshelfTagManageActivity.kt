@@ -4,7 +4,6 @@ import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
 import androidx.room.withTransaction
 import io.legado.app.R
@@ -14,31 +13,27 @@ import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.dao.BookTagInfo
 import io.legado.app.data.entities.BookGroup
-import io.legado.app.databinding.ActivityBookshelfTagManageBinding
 import io.legado.app.help.book.BookTagManagement
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.utils.postEvent
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBinding>() {
+class BookshelfTagManageActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding by viewBinding(ActivityBookshelfTagManageBinding::inflate)
+    override val binding = ComposeRootBinding(this)
     private val focusGroupId by lazy { intent.getLongExtra("groupId", BookGroup.IdAll) }
     private var groupsState by mutableStateOf<List<BookshelfTagGroupUi>>(emptyList())
     private var loadingState by mutableStateOf(true)
     private var assignmentState by mutableStateOf<BookTagAssignmentUi?>(null)
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeRoot.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.composeRoot.setContent {
+        binding.setContent {
             LegadoComposeTheme {
                 BookshelfTagManageScreen(
                     groups = groupsState,

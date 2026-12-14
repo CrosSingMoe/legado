@@ -4,13 +4,12 @@ import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
-import io.legado.app.databinding.ActivityAutoTaskBinding
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.model.AutoTask
 import io.legado.app.model.AutoTaskRule
 import io.legado.app.ui.widget.dialog.TextDialog
@@ -27,13 +26,12 @@ import io.legado.app.utils.showHelp
 import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.CronSchedule
 import kotlinx.coroutines.launch
 
-class AutoTaskActivity : VMBaseActivity<ActivityAutoTaskBinding, AutoTaskViewModel>() {
+class AutoTaskActivity : VMBaseActivity<ComposeRootBinding, AutoTaskViewModel>() {
 
-    override val binding by viewBinding(ActivityAutoTaskBinding::inflate)
+    override val binding = ComposeRootBinding(this)
     override val viewModel by viewModels<AutoTaskViewModel>()
 
     private val rulesState = mutableStateListOf<AutoTaskRule>()
@@ -58,10 +56,7 @@ class AutoTaskActivity : VMBaseActivity<ActivityAutoTaskBinding, AutoTaskViewMod
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeRoot.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.composeRoot.setContent {
+        binding.setContent {
             AppManagementScaffold(
                 title = getString(R.string.auto_task_manage),
                 selectedCount = selectedIds.value.size,

@@ -54,3 +54,30 @@
 2. 验证无编译错误
 3. 提交代码
 4. 可选：打包 debug APK 验证
+
+## 实施进度
+
+### Phase 0 ✅ 已完成
+基础设施（io.legado.app.ui.widget.compose）：
+- ComposeManageScreen / ManageSection / LazyListScope.manageSection — 管理类列表页统一框架
+- ComposeEditDialog — 编辑对话框基类（标题/确认/取消/滚动统一）
+- ComposeImportDialog — 导入对话框基类（选文件/进度/错误统一）
+
+首个验证页：CoverCollectionDetailActivity 去掉 RecyclerView + Adapter，
+改用 CoverCollectionDetailScreen（AppManagementScaffold + LazyVerticalGrid）。
+
+### Phase 2（部分）✅ 已完成
+新增 ComposeRootBinding：不依赖 XML 的 ViewBinding 替代品，让「整页都是 Compose」
+的 Activity 彻底删掉内容仅为 ComposeView 的 XML 外壳。
+
+已去 XML 外壳并删除布局文件的页面（7 个）：
+- AiWorldBookManageActivity（activity_ai_world_book_manage.xml）
+- BookshelfTagManageActivity（activity_bookshelf_tag_manage.xml）
+- AiProviderManageActivity / AiImageProviderManageActivity（activity_ai_provider_manage.xml）
+- AutoTaskActivity（activity_auto_task.xml）
+- AutoTaskDebugActivity（activity_auto_task_debug.xml）
+- AutoTaskEditActivity（activity_auto_task_edit.xml）
+- AiChatActivity（activity_ai_chat.xml）
+
+### 后续
+按上文 Phase 1~4 继续，每步要求：迁移一个完整组件 → 编译通过 → 本地提交。

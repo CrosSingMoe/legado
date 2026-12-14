@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +40,7 @@ import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
-import io.legado.app.databinding.ActivityAiProviderManageBinding
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.main.ai.AiProviderConfig
 import io.legado.app.ui.widget.compose.AppManagementCard
@@ -54,20 +53,16 @@ import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
-class AiProviderManageActivity : BaseActivity<ActivityAiProviderManageBinding>() {
+class AiProviderManageActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding by viewBinding(ActivityAiProviderManageBinding::inflate)
+    override val binding = ComposeRootBinding(this)
     private var providersState by mutableStateOf<List<AiProviderConfig>>(emptyList())
     private var modelCountsState by mutableStateOf<Map<String, Int>>(emptyMap())
     private var currentProviderIdState by mutableStateOf<String?>(null)
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeRoot.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.composeRoot.setContent {
+        binding.setContent {
             AiProviderManageScreen(
                 providers = providersState,
                 modelCounts = modelCountsState,

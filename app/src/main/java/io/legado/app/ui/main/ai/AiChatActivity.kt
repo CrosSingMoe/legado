@@ -40,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,7 +51,7 @@ import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookCharacter
-import io.legado.app.databinding.ActivityAiChatBinding
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.ai.AiImageGalleryManager
 import io.legado.app.help.book.characterBookKey
@@ -80,12 +79,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
+class AiChatActivity : BaseActivity<ComposeRootBinding>(
     fullScreen = false,
     imageBg = false
 ) {
 
-    override val binding by viewBinding(ActivityAiChatBinding::inflate)
+    override val binding = ComposeRootBinding(this)
 
     private val viewModel by viewModels<AiChatViewModel>()
     private val historyTimeFormat by lazy { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
@@ -94,10 +93,7 @@ class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
     private var characterPickerVisible by mutableStateOf(false)
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeRoot.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.composeRoot.setContent {
+        binding.setContent {
             AiChatRoute(
                 viewModel = viewModel,
                 lifecycleOwner = this,

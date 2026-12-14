@@ -10,13 +10,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
-import io.legado.app.databinding.ActivityAutoTaskEditBinding
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.help.CacheManager
 import io.legado.app.model.AutoTaskRule
 import io.legado.app.model.AutoTask
@@ -35,13 +34,12 @@ import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.ui.login.SourceLoginActivity
 import kotlinx.coroutines.launch
 
-class AutoTaskEditActivity : VMBaseActivity<ActivityAutoTaskEditBinding, AutoTaskEditViewModel>() {
+class AutoTaskEditActivity : VMBaseActivity<ComposeRootBinding, AutoTaskEditViewModel>() {
 
-    override val binding by viewBinding(ActivityAutoTaskEditBinding::inflate)
+    override val binding = ComposeRootBinding(this)
     override val viewModel by viewModels<AutoTaskEditViewModel>()
 
     private var taskId: String? = null
@@ -81,10 +79,7 @@ class AutoTaskEditActivity : VMBaseActivity<ActivityAutoTaskEditBinding, AutoTas
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         taskId = intent.getStringExtra(EXTRA_TASK_ID)
-        binding.composeRoot.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.composeRoot.setContent {
+        binding.setContent {
             val style = rememberAppDialogStyle()
             AppManagementScaffold(
                 title = getString(

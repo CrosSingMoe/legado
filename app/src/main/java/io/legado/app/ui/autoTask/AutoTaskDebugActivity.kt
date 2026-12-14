@@ -7,31 +7,26 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
-import io.legado.app.databinding.ActivityAutoTaskDebugBinding
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.launch
 
-class AutoTaskDebugActivity : VMBaseActivity<ActivityAutoTaskDebugBinding, AutoTaskDebugViewModel>() {
+class AutoTaskDebugActivity : VMBaseActivity<ComposeRootBinding, AutoTaskDebugViewModel>() {
 
-    override val binding by viewBinding(ActivityAutoTaskDebugBinding::inflate)
+    override val binding = ComposeRootBinding(this)
     override val viewModel by viewModels<AutoTaskDebugViewModel>()
 
     private var debugState by mutableStateOf<AutoTaskDebugState>(AutoTaskDebugState.Idle)
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeRoot.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.composeRoot.setContent {
+        binding.setContent {
             val running = debugState is AutoTaskDebugState.Running
             val title = when (val state = debugState) {
                 is AutoTaskDebugState.Running -> state.task.name

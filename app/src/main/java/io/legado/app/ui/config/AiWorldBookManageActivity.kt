@@ -4,29 +4,27 @@ import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityAiWorldBookManageBinding
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.main.ai.compose.AiWorldBookImportPayload
 import io.legado.app.ui.main.ai.compose.AiWorldBookManageRoute
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.readText
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class AiWorldBookManageActivity : BaseActivity<ActivityAiWorldBookManageBinding>(
+class AiWorldBookManageActivity : BaseActivity<ComposeRootBinding>(
     fullScreen = false,
     imageBg = false
 ) {
 
-    override val binding by viewBinding(ActivityAiWorldBookManageBinding::inflate)
+    override val binding = ComposeRootBinding(this)
     private var importPayload by mutableStateOf<AiWorldBookImportPayload?>(null)
     private var importRequestId = 0L
     private val importWorldBook = registerForActivityResult(HandleFileContract()) { result ->
@@ -43,10 +41,7 @@ class AiWorldBookManageActivity : BaseActivity<ActivityAiWorldBookManageBinding>
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeRoot.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.composeRoot.setContent {
+        binding.setContent {
             AiWorldBookManageRoute(
                 initialTargetType = intent.getStringExtra(EXTRA_TARGET_TYPE).orEmpty(),
                 initialTargetKey = intent.getStringExtra(EXTRA_TARGET_KEY).orEmpty(),
