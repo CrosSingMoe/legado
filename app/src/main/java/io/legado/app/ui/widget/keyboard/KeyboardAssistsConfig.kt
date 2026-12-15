@@ -2,40 +2,33 @@ package io.legado.app.ui.widget.keyboard
 
 import android.content.Context
 import android.os.Bundle
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.Toolbar
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.view.setPadding
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.KeyboardAssist
-import io.legado.app.databinding.DialogRecyclerViewBinding
 import io.legado.app.databinding.Item1lineTextAndDelBinding
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
 import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.uiTypeface
+import io.legado.app.ui.widget.compose.ComposeRecyclerDialogFragment
+import io.legado.app.ui.widget.compose.showComposeNumberPickerDialog
 import io.legado.app.ui.widget.compose.showComposeTextFormDialog
-import io.legado.app.ui.widget.number.NumberPickerDialog
 import io.legado.app.ui.widget.recycler.ItemTouchCallback
 import io.legado.app.ui.widget.recycler.VerticalDivider
-import io.legado.app.utils.applyTint
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.putPrefInt
-import io.legado.app.utils.setLayout
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
@@ -43,56 +36,55 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
 /**
- * 辅助按键配置
+ * 辅助按键配置（Compose 外壳版）。
+ *
+ * 取代 dialog_recycler_view.xml。
  */
-class KeyboardAssistsConfig(private val callBack: CallBack) : BaseDialogFragment(R.layout.dialog_recycler_view),
-    Toolbar.OnMenuItemClickListener {
+class KeyboardAssistsConfig() : ComposeRecyclerDialogFragment() {
 
-    private val binding by viewBinding(DialogRecyclerViewBinding::bind)
+    constructor(callBack: CallBack) : this() {
+        this.callBack = callBack
+    }
+
+    private var callBack: CallBack? = null
     private val adapter by lazy { KeyAdapter(requireContext()) }
+    private var boardLine by mutableIntStateOf(AppConfig.showBoardLine)
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(0.9f, 0.9f)
-    }
+    override val recyclerTitle: String get() = getString(R.string.assists_key_config)
+    override val recyclerSubtitle: String?
+        get() = boardLine.toLineStr(requireContext())
+    override val widthFraction: Float get() = 0.9f
+    override val fillDialogHeight: Boolean get() = true
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val showTopAction: Boolean get() = true
+    override val topActionText: String get() = getString(R.string.add)
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        initView()
-        initMenu()
-        initData()
-    }
-
-    private fun initView() {
-        binding.toolBar.run {
-            setBackgroundColor(primaryColor)
-            setTitle(R.string.assists_key_config)
-            subtitle = AppConfig.showBoardLine.toLineStr(context)
-            setOnClickListener {
-                NumberPickerDialog(requireContext())
-                    .setTitle(getString(R.string.setting_show_line_number))
-                    .setMaxValue(5)
-                    .setMinValue(1)
-                    .setValue(AppConfig.showBoardLine)
-                    .show {
-                        putPrefInt(PreferKey.showBoardLine, it)
-                        subtitle = it.toLineStr(context)
-                        callBack.requestLayout()
-                    }
+    override fun onTitleClick() {
+        showComposeNumberPickerDialog(
+            title = getString(R.string.setting_show_line_number),
+            value = boardLine,
+            minValue = 1,
+            maxValue = 5,
+            onValue = { value ->
+                boardLine = value
+                putPrefInt(PreferKey.showBoardLine, value)
+                callBack?.requestLayout()
             }
-        }
-        binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
-        binding.recyclerView.addItemDecoration(VerticalDivider(requireContext()))
-        binding.recyclerView.adapter = adapter
+        )
+    }
+
+    override fun onTopActionClick() {
+        editKey(null)
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        recyclerView.addItemDecoration(VerticalDivider(requireContext()))
+        recyclerView.adapter = adapter
         val itemTouchCallback = ItemTouchCallback(adapter)
         itemTouchCallback.isCanDrag = true
-        ItemTouchHelper(itemTouchCallback).attachToRecyclerView(binding.recyclerView)
-
-    }
-
-    private fun initMenu() {
-        binding.toolBar.setOnMenuItemClickListener(this)
-        binding.toolBar.inflateMenu(R.menu.keyboard_assists_config)
-        binding.toolBar.menu.applyTint(requireContext())
+        ItemTouchHelper(itemTouchCallback).attachToRecyclerView(recyclerView)
+        initData()
     }
 
     private fun initData() {
@@ -103,13 +95,6 @@ class KeyboardAssistsConfig(private val callBack: CallBack) : BaseDialogFragment
                 adapter.setItems(it)
             }
         }
-    }
-
-    override fun onMenuItemClick(item: MenuItem?): Boolean {
-        when (item?.itemId) {
-            R.id.menu_add -> editKey(null)
-        }
-        return false
     }
 
     private fun editKey(keyboardAssist: KeyboardAssist?) {
@@ -195,12 +180,13 @@ class KeyboardAssistsConfig(private val callBack: CallBack) : BaseDialogFragment
             isMoved = false
         }
     }
+
     interface CallBack {
-         /**通知布局管理器重新布局*/
+        /**通知布局管理器重新布局*/
         fun requestLayout()
     }
 
     private fun Int.toLineStr(context: Context): String {
-      return context.getString(R.string.show_line_number, this)
+        return context.getString(R.string.show_line_number, this)
     }
 }

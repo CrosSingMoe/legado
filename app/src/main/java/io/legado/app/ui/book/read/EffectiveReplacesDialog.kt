@@ -8,34 +8,34 @@ import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.activityViewModels
-import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReplaceRule
-import io.legado.app.databinding.DialogRecyclerViewBinding
 import io.legado.app.databinding.Item1lineTextAndCloseBinding
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.replace.edit.ReplaceEditActivity
-import io.legado.app.utils.setLayout
-import io.legado.app.utils.viewbindingdelegate.viewBinding
+import io.legado.app.ui.widget.compose.ComposeRecyclerDialogFragment
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 
 /**
- * 起效的替换规则
+ * 起效的替换规则（Compose 外壳版）。
+ *
+ * 取代 dialog_recycler_view.xml。
  */
-class EffectiveReplacesDialog : BaseDialogFragment(R.layout.dialog_recycler_view) {
+class EffectiveReplacesDialog : ComposeRecyclerDialogFragment() {
 
-    private val binding by viewBinding(DialogRecyclerViewBinding::bind)
     private val viewModel by activityViewModels<ReadBookViewModel>()
     private val adapter by lazy { ReplaceAdapter(requireContext()) }
     private val chineseConvert by lazy { ReplaceRule(0, "繁简转换") }
 
     private var isEdit = false
+
+    override val recyclerTitle: String get() = getString(R.string.effective_replaces)
+    override val widthFraction: Float get() = 0.9f
+    override val dialogHeight: Int = ViewGroup.LayoutParams.WRAP_CONTENT
 
     private val editActivity =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -44,18 +44,9 @@ class EffectiveReplacesDialog : BaseDialogFragment(R.layout.dialog_recycler_view
             }
         }
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(0.9f, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
-
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.run {
-            toolBar.setBackgroundColor(primaryColor)
-            toolBar.setTitle(R.string.effective_replaces)
-            recyclerView.layoutManager = LinearLayoutManager(requireContext())
-            recyclerView.adapter = adapter
-        }
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        recyclerView.adapter = adapter
         val effectiveReplaceRules = ReadBook.curTextChapter?.effectiveReplaceRules ?: emptyList()
         if (AppConfig.chineseConverterType > 0) {
             adapter.setItems(effectiveReplaceRules + chineseConvert)
@@ -70,14 +61,17 @@ class EffectiveReplacesDialog : BaseDialogFragment(R.layout.dialog_recycler_view
             viewModel.replaceRuleChanged()
         }
     }
-    
+
     private fun showChineseConvertAlert() {
-        alert(titleResource = R.string.chinese_converter) {
-            items(resources.getStringArray(R.array.chinese_mode).toList()) { _, i ->
-                if (AppConfig.chineseConverterType != i) {
-                    AppConfig.chineseConverterType = i
-                    isEdit = true
-                }
+        val labels = resources.getStringArray(R.array.chinese_mode).toList()
+        showComposeChoiceListDialog(
+            title = getString(R.string.chinese_converter),
+            labels = labels,
+            selectedIndex = AppConfig.chineseConverterType
+        ) { index ->
+            if (AppConfig.chineseConverterType != index) {
+                AppConfig.chineseConverterType = index
+                isEdit = true
             }
         }
     }
@@ -121,7 +115,5 @@ class EffectiveReplacesDialog : BaseDialogFragment(R.layout.dialog_recycler_view
         ) {
             binding.textView.text = item.name
         }
-
     }
-
 }

@@ -2,72 +2,64 @@ package io.legado.app.ui.rss.article
 
 import android.content.Context
 import android.os.Bundle
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.viewModels
-import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.entities.RssReadRecord
-import io.legado.app.databinding.DialogRecyclerViewBinding
 import io.legado.app.databinding.ItemRssReadRecordBinding
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.primaryColor
 import io.legado.app.ui.rss.read.ReadRss
-import io.legado.app.utils.setLayout
-import io.legado.app.utils.viewbindingdelegate.viewBinding
+import io.legado.app.ui.widget.compose.ComposeRecyclerDialogFragment
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 
-class ReadRecordDialog(private val origin: String? = null) : BaseDialogFragment(R.layout.dialog_recycler_view),
-    Toolbar.OnMenuItemClickListener {
+/**
+ * RSS 阅读记录弹窗（Compose 外壳版）。
+ *
+ * 取代 dialog_recycler_view.xml。
+ */
+class ReadRecordDialog() : ComposeRecyclerDialogFragment() {
 
+    constructor(origin: String?) : this() {
+        this.origin = origin
+    }
+
+    private var origin: String? = null
     private val viewModel by viewModels<RssSortViewModel>()
-    private val binding by viewBinding(DialogRecyclerViewBinding::bind)
-    private val adapter by lazy {
-        ReadRecordAdapter(requireContext())
+    private val adapter by lazy { ReadRecordAdapter(requireContext()) }
+
+    override val recyclerTitle: String get() = getString(R.string.read_record)
+    override val widthFraction: Float get() = 0.9f
+    override val dialogHeight: Int = ViewGroup.LayoutParams.WRAP_CONTENT
+    override val showTopAction: Boolean get() = true
+    override val topActionText: String get() = getString(R.string.clear)
+
+    override fun onTopActionClick() {
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del) + "\n" +
+                viewModel.countRecords(origin) + " " + getString(R.string.read_record),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
+                viewModel.deleteAllRecord(origin)
+                adapter.clearItems()
+            }
+        )
     }
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(0.9f, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
-
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.run {
-            toolBar.setBackgroundColor(primaryColor)
-            toolBar.setTitle(R.string.read_record)
-            toolBar.inflateMenu(R.menu.rss_read_record)
-            toolBar.setOnMenuItemClickListener(this@ReadRecordDialog)
-            recyclerView.layoutManager = LinearLayoutManager(requireContext())
-            recyclerView.adapter = adapter
-        }
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        recyclerView.adapter = adapter
         adapter.setItems(viewModel.getRecords(origin))
         adapter.setOnRecordClickListener(object : OnRecordClickListener {
             override fun onRecordClick(record: RssReadRecord?) {
-                record?.let { ReadRss.readRss(activity as AppCompatActivity, it)}
+                record?.let { ReadRss.readRss(activity as AppCompatActivity, it) }
             }
         })
-    }
-
-    override fun onMenuItemClick(item: MenuItem?): Boolean {
-        when (item?.itemId) {
-            R.id.menu_clear -> {
-                alert(R.string.draw) {
-                    val countRead = viewModel.countRecords(origin)
-                    setMessage(getString(R.string.sure_del) + "\n" + countRead + " " + getString(R.string.read_record))
-                    noButton()
-                    yesButton {
-                        viewModel.deleteAllRecord(origin)
-                        adapter.clearItems()
-                    }
-                }
-            }
-        }
-        return true
     }
 
     inner class ReadRecordAdapter(context: Context) :
@@ -98,11 +90,9 @@ class ReadRecordDialog(private val origin: String? = null) : BaseDialogFragment(
                 dismiss()
             }
         }
-
     }
 
     interface OnRecordClickListener {
         fun onRecordClick(record: RssReadRecord?)
     }
-
 }

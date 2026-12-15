@@ -3,85 +3,70 @@ package io.legado.app.ui.book.import.remote
 import android.content.Context
 import android.content.DialogInterface
 import android.os.Bundle
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.constant.AppConst.DEFAULT_WEBDAV_ID
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Server
-import io.legado.app.databinding.DialogRecyclerViewBinding
 import io.legado.app.databinding.ItemServerSelectBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.lib.theme.primaryColor
 import io.legado.app.ui.widget.compose.ComposeConfirmDialog
+import io.legado.app.ui.widget.compose.ComposeRecyclerDialogFragment
 import io.legado.app.ui.widget.recycler.VerticalDivider
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.setLayout
 import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
 /**
- * 服务器配置
+ * 服务器配置弹窗（Compose 外壳版）。
+ *
+ * 取代 dialog_recycler_view.xml。
  */
-class ServersDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
-    Toolbar.OnMenuItemClickListener {
+class ServersDialog : ComposeRecyclerDialogFragment() {
 
-    val binding by viewBinding(DialogRecyclerViewBinding::bind)
     val viewModel by viewModels<ServersViewModel>()
 
     private val callback get() = (activity as? Callback)
     private val adapter by lazy { ServersAdapter(requireContext()) }
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    override val recyclerTitle: String get() = getString(R.string.server_config)
+    override val fillDialogHeight: Boolean get() = true
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val showTopAction: Boolean get() = true
+    override val topActionText: String get() = getString(R.string.create)
+    override val showFooter: Boolean get() = true
+    override val footerLeftText: String? get() = getString(R.string.text_default)
+    override val showCancelButton: Boolean get() = true
+    override val showOkButton: Boolean get() = true
+
+    override fun onTopActionClick() {
+        showDialogFragment(ServerConfigDialog())
     }
 
+    override fun onFooterLeftClick() {
+        AppConfig.remoteServerId = DEFAULT_WEBDAV_ID
+        dismissAllowingStateLoss()
+    }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
-        binding.toolBar.setTitle(R.string.server_config)
-        initView()
+    override fun onOkClick() {
+        AppConfig.remoteServerId = adapter.selectServerId
+        dismissAllowingStateLoss()
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        recyclerView.addItemDecoration(VerticalDivider(requireContext()))
+        recyclerView.adapter = adapter
         initData()
-    }
-
-    private fun initView() {
-        binding.toolBar.inflateMenu(R.menu.servers)
-        binding.toolBar.menu.applyTint(requireContext())
-        binding.toolBar.setOnMenuItemClickListener(this)
-        binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
-        binding.recyclerView.addItemDecoration(VerticalDivider(requireContext()))
-        binding.recyclerView.adapter = adapter
-        binding.tvFooterLeft.text = getString(R.string.text_default)
-        binding.tvFooterLeft.visible()
-        binding.tvFooterLeft.setOnClickListener {
-            AppConfig.remoteServerId = DEFAULT_WEBDAV_ID
-            dismissAllowingStateLoss()
-        }
-        binding.tvCancel.visible()
-        binding.tvCancel.setOnClickListener {
-            dismissAllowingStateLoss()
-        }
-        binding.tvOk.visible()
-        binding.tvOk.setOnClickListener {
-            AppConfig.remoteServerId = adapter.selectServerId
-            dismissAllowingStateLoss()
-        }
     }
 
     private fun initData() {
@@ -92,13 +77,6 @@ class ServersDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
                 adapter.setItems(it)
             }
         }
-    }
-
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_add -> showDialogFragment(ServerConfigDialog())
-        }
-        return true
     }
 
     override fun onDismiss(dialog: DialogInterface) {
@@ -159,13 +137,9 @@ class ServersDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
                 binding.rbServer.isChecked = item.id == selectServerId
             }
         }
-
     }
 
     interface Callback {
-
         fun onDialogDismiss(tag: String)
-
     }
-
 }

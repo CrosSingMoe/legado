@@ -13,11 +13,10 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceViewHolder
 import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
-import io.legado.app.databinding.DialogRecyclerViewBinding
 import io.legado.app.databinding.ItemIconPreferenceBinding
+import io.legado.app.ui.widget.compose.ComposeRecyclerDialogFragment
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.utils.getCompatDrawable
 import io.legado.app.utils.setLayout
@@ -132,26 +131,22 @@ class IconListPreference(context: Context, attrs: AttributeSet) : ListPreference
         return "icon_$key"
     }
 
-    class IconDialog : BaseDialogFragment(R.layout.dialog_recycler_view) {
+    class IconDialog : ComposeRecyclerDialogFragment() {
 
         var onChanged: ((value: String) -> Unit)? = null
         var dialogValue: String? = null
         var dialogEntries: Array<CharSequence>? = null
         var dialogEntryValues: Array<CharSequence>? = null
         var dialogIconNames: Array<CharSequence>? = null
-        private val binding by viewBinding(DialogRecyclerViewBinding::bind)
 
-        override fun onStart() {
-            super.onStart()
-            setLayout(0.8f, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
+        override val recyclerTitle: String get() = getString(R.string.change_icon)
+        override val widthFraction: Float get() = 0.8f
+        override val dialogHeight: Int = ViewGroup.LayoutParams.WRAP_CONTENT
 
-        override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-            binding.toolBar.setBackgroundColor(primaryColor)
-            binding.toolBar.setTitle(R.string.change_icon)
-            binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
+        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+            super.onViewCreated(view, savedInstanceState)
             val adapter = Adapter(requireContext())
-            binding.recyclerView.adapter = adapter
+            recyclerView.adapter = adapter
             arguments?.let {
                 dialogValue = it.getString("value")
                 dialogEntries = it.getCharSequenceArray("entries")
