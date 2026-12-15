@@ -103,3 +103,24 @@
 - Phase 3：管理类 Activity 逐个 Compose 化（书籍/书源/规则等管理页）
 - Phase 4：AboutActivity、ReadRecordActivity、ReadStyleDialog
 - 可继续：ThemePackageEditView / BottomWebViewSheetView 内部表单 Compose 化，替换临时 View 构造
+### Phase 2 / Phase 3 · Activity 外壳去 XML（进行中）
+
+已删除的 activity 布局（12 个）：
+- activity_file_manage.xml（纯容器 → FileManageActivity 用 ComposeRootBinding）
+- activity_welcome.xml（启动页整体 Compose 重写，含九宫格启动图）
+- activity_s3_container_manage.xml（S3/Library 容器管理共用 → ComposeRootBinding）
+- activity_ai_image_provider_edit.xml（内容已是 Compose → ComposeRootBinding）
+- activity_cover_collection_detail.xml / activity_cover_collection_manage.xml（ComposeRootBinding，管理页补 Compose 顶栏）
+- activity_chapter_list.xml（TocActivity → ComposeRootBinding）
+- activity_source_login.xml（程序化 FrameLayout 容器 + ids.xml）
+- activity_translucence.xml（新增 TranslucenceRootBinding，5 个透明 Activity 共用）
+- activity_config.xml（确认无引用后删除，ConfigActivity 早就是程序化 ViewBinding）
+- activity_qrcode_capture.xml（程序化 TitleBar + 容器）
+- activity_reader_asset_preview.xml（整体 Compose 重写，WebView 走 AndroidView）
+
+新增基础设施：
+- TranslucenceRootBinding（透明加载层）
+- ids.xml 补 config_frame_layout / source_login_container / qr_fragment_container
+- 复用 ComposeRootBinding 的页面：文件管理、目录、封面图集、素材预览、启动页、容器管理、AI 图片供应商编辑
+
+剩余 activity_*.xml：41 个（书籍信息、阅读器、书源管理/编辑、RSS、音频/视频、调试页等 View 深度耦合页面）。
