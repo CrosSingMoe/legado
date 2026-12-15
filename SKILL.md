@@ -124,3 +124,17 @@
 - 复用 ComposeRootBinding 的页面：文件管理、目录、封面图集、素材预览、启动页、容器管理、AI 图片供应商编辑
 
 剩余 activity_*.xml：41 个（书籍信息、阅读器、书源管理/编辑、RSS、音频/视频、调试页等 View 深度耦合页面）。
+### Phase 3 · 管理页去 XML（续）
+
+本轮去外壳的 activity（6 个）：
+- activity_all_bookmark.xml（书签页，Compose 顶栏 + 导出菜单）
+- activity_dict_rule.xml（词典规则，去掉隐藏的 SelectActionBar 死代码）
+- activity_replace_rule.xml / activity_txt_toc_rule.xml / activity_rss_source.xml / activity_book_source.xml（管理页统一改造：ComposeRootBinding + AppManagementScaffold 已有顶栏，删除 TitleBar/SelectActionBar 与对应的 XML）
+- activity_rule_sub.xml（规则订阅）
+
+同时修复一个真实的启动闪退隐患：
+- 所有程序化 ViewBinding（ComposeRootBinding / TranslucenceRootBinding / SourceLoginRootBinding / QrCodeRootBinding）从属性初始化改为 `by lazy`。
+  原因：Activity 构造期（`newActivity`）还没 `attachBaseContext`、也没 `initTheme`，此时创建 ComposeView/TitleBar/RotateLoading 会解析主题属性失败，
+  表现为 `Unable to instantiate activity ComponentInfo{...}`。lazy 后首次访问发生在 `onCreate` 的 `setContentView(binding.root)`，主题已就绪。
+
+剩余 activity_*.xml：33 个（书籍信息/阅读器/书源编辑/RSS 编辑/音视频/调试页等 View 深度耦合页面）。
