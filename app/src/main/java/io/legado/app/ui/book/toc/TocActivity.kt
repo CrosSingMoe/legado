@@ -26,7 +26,7 @@ import io.legado.app.utils.showDialogFragment
 class TocActivity : VMBaseActivity<ComposeRootBinding, TocViewModel>(),
     TxtTocRuleDialog.CallBack {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<TocViewModel>()
 
     private val waitDialog by lazy { WaitDialog(this) }

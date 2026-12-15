@@ -22,7 +22,7 @@ class FileManageActivity : io.legado.app.base.VMBaseActivity<ComposeRootBinding,
         const val EXTRA_TITLE = "title"
     }
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<FileManageViewModel>()
     private val dirParent = ".."
     private val pageTitle by lazy {

@@ -9,16 +9,33 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
-import io.legado.app.R
+import io.legado.app.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Bookmark
-import io.legado.app.databinding.ActivityAllBookmarkBinding
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivityForBook
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
@@ -28,10 +45,10 @@ import kotlinx.coroutines.withContext
 /**
  * 所有书签
  */
-class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookmarkViewModel>() {
+class AllBookmarkActivity : VMBaseActivity<ComposeRootBinding, AllBookmarkViewModel>() {
 
     override val viewModel by viewModels<AllBookmarkViewModel>()
-    override val binding by viewBinding(ActivityAllBookmarkBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
     private val bookmarksState = mutableStateOf<List<Bookmark>>(emptyList())
     private val exportDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
@@ -54,14 +71,53 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
     }
 
     private fun initComposeContent() {
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        val params = binding.recyclerView.layoutParams
-        container.removeView(binding.recyclerView)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = params
-            setContent {
+        binding.setContent {
+            val palette = rememberAppManagementPalette()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.settings.page)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { finish() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.back),
+                            tint = palette.settings.primaryText
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.all_bookmark),
+                        modifier = Modifier.weight(1f),
+                        color = palette.settings.primaryText,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    IconButton(onClick = {
+                        showComposeActionListDialog(
+                            title = getString(R.string.export),
+                            labels = listOf(
+                                getString(R.string.export),
+                                getString(R.string.export_md)
+                            )
+                        ) { index ->
+                            exportDir.launch {
+                                requestCode = index + 1
+                            }
+                        }
+                    }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_more_vert),
+                            contentDescription = stringResource(R.string.export),
+                            tint = palette.settings.primaryText
+                        )
+                    }
+                }
                 AllBookmarkScreen(
                     bookmarks = bookmarksState.value,
                     onItemClick = ::onItemClick,
@@ -69,7 +125,6 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
                 )
             }
         }
-        container.addView(cv, index)
     }
 
     private fun onItemClick(bookmark: Bookmark, position: Int) {

@@ -12,7 +12,7 @@ import io.legado.app.utils.showDialogFragment
 class VerificationCodeActivity :
     BaseActivity<TranslucenceRootBinding>() {
 
-    override val binding = TranslucenceRootBinding(this)
+    override val binding by lazy { TranslucenceRootBinding(this) }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         intent.getStringExtra("imageUrl")?.let {

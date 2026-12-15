@@ -54,7 +54,7 @@ import java.io.File
  */
 open class WelcomeActivity : BaseActivity<ComposeRootBinding>(imageBg = false) {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
 
     override fun initTheme() {
         setTheme(R.style.AppTheme_Welcome)

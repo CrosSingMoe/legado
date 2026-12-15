@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
  */
 class CoverCollectionDetailActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
 
     private var isNight = false
     private var collectionId: String? = null

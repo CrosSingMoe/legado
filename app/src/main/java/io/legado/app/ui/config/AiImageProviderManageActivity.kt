@@ -33,7 +33,7 @@ import java.util.UUID
 
 class AiImageProviderManageActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
     private val providersState = mutableStateOf<List<AiImageProviderConfig>>(emptyList())
     private val currentProviderIdState = mutableStateOf("")
     private val importRule = registerForActivityResult(HandleFileContract()) { result ->

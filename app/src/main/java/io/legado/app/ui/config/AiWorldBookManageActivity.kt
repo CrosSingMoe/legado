@@ -24,7 +24,7 @@ class AiWorldBookManageActivity : BaseActivity<ComposeRootBinding>(
     imageBg = false
 ) {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
     private var importPayload by mutableStateOf<AiWorldBookImportPayload?>(null)
     private var importRequestId = 0L
     private val importWorldBook = registerForActivityResult(HandleFileContract()) { result ->

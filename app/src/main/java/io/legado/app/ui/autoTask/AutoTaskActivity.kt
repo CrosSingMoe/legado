@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 class AutoTaskActivity : VMBaseActivity<ComposeRootBinding, AutoTaskViewModel>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<AutoTaskViewModel>()
 
     private val rulesState = mutableStateListOf<AutoTaskRule>()

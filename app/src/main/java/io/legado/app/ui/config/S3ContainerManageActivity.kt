@@ -28,7 +28,7 @@ import kotlin.math.max
 
 class S3ContainerManageActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
 
     private val containersState = mutableStateOf<List<S3Container>>(emptyList())
     private val waitDialog by lazy { WaitDialog(this) }

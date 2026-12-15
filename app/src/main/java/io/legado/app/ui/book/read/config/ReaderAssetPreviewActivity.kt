@@ -51,7 +51,7 @@ import java.io.ByteArrayInputStream
  */
 class ReaderAssetPreviewActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
 
     private var titleText by mutableStateOf("")
     private var infoText by mutableStateOf("")

@@ -16,7 +16,7 @@ import androidx.viewbinding.ViewBinding
  * 用法：
  * ```
  * class MyActivity : BaseActivity<ComposeRootBinding>() {
- *     override val binding = ComposeRootBinding(this)
+ *     override val binding by lazy { ComposeRootBinding(this) }
  *     override fun onActivityCreated(...) {
  *         binding.setContent { MyScreen(...) }
  *     }

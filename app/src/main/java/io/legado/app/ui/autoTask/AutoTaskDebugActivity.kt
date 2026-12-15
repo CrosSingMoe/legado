@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 
 class AutoTaskDebugActivity : VMBaseActivity<ComposeRootBinding, AutoTaskDebugViewModel>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<AutoTaskDebugViewModel>()
 
     private var debugState by mutableStateOf<AutoTaskDebugState>(AutoTaskDebugState.Idle)

@@ -55,7 +55,7 @@ class FileAssociationActivity :
         }
     }
 
-    override val binding = TranslucenceRootBinding(this)
+    override val binding by lazy { TranslucenceRootBinding(this) }
 
     override val viewModel by viewModels<FileAssociationViewModel>()
 

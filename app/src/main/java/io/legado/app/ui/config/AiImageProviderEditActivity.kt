@@ -24,7 +24,7 @@ import io.legado.app.utils.toastOnUi
 
 class AiImageProviderEditActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
     private var providerId: String? = null
 
     // Compose state

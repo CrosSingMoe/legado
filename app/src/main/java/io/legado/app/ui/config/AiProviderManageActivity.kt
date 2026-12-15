@@ -56,7 +56,7 @@ import io.legado.app.utils.toastOnUi
 
 class AiProviderManageActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
     private var providersState by mutableStateOf<List<AiProviderConfig>>(emptyList())
     private var modelCountsState by mutableStateOf<Map<String, Int>>(emptyMap())
     private var currentProviderIdState by mutableStateOf<String?>(null)

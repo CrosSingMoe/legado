@@ -21,7 +21,7 @@ import io.legado.app.utils.QRCodeUtils
 
 class QrCodeActivity : BaseActivity<QrCodeRootBinding>(), ScanResultCallback {
 
-    override val binding = QrCodeRootBinding(this)
+    override val binding by lazy { QrCodeRootBinding(this) }
 
     private val selectQrImage = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->

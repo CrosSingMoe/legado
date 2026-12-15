@@ -34,7 +34,7 @@ class HandleFileActivity :
     VMBaseActivity<TranslucenceRootBinding, HandleFileViewModel>(),
     FilePickerDialog.CallBack {
 
-    override val binding = TranslucenceRootBinding(this)
+    override val binding by lazy { TranslucenceRootBinding(this) }
     override val viewModel by viewModels<HandleFileViewModel>()
     private var mode = 0
 

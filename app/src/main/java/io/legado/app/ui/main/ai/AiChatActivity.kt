@@ -84,7 +84,7 @@ class AiChatActivity : BaseActivity<ComposeRootBinding>(
     imageBg = false
 ) {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
 
     private val viewModel by viewModels<AiChatViewModel>()
     private val historyTimeFormat by lazy { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }

@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
 
 class BookshelfTagManageActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
     private val focusGroupId by lazy { intent.getLongExtra("groupId", BookGroup.IdAll) }
     private var groupsState by mutableStateOf<List<BookshelfTagGroupUi>>(emptyList())
     private var loadingState by mutableStateOf(true)

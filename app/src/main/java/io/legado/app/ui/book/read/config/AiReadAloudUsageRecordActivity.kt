@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
  */
 class AiReadAloudUsageRecordActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
 
     private var recordsState by mutableStateOf<List<AiReadAloudUsageRecord>>(emptyList())
     private var selectedIdsState by mutableStateOf<Set<Long>>(emptySet())

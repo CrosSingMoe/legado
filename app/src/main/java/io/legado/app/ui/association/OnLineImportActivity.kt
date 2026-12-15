@@ -27,7 +27,7 @@ class OnLineImportActivity :
     VMBaseActivity<TranslucenceRootBinding, OnLineImportViewModel>(),
     ParagraphRuleOnlineImportDialog.Callback {
 
-    override val binding = TranslucenceRootBinding(this)
+    override val binding by lazy { TranslucenceRootBinding(this) }
     override val viewModel by viewModels<OnLineImportViewModel>()
     private val onlineImportDownloader by lazy { OnlineImportDownloader(applicationContext) }
     private var pendingDownload: OnlineImportDownload? = null

@@ -43,7 +43,7 @@ import kotlin.math.max
 
 class LibraryContainerManageActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
 
     private val containersState = mutableStateOf<List<LibraryContainerConfig>>(emptyList())
     private val waitDialog by lazy { WaitDialog(this) }

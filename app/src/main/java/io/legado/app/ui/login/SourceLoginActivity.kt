@@ -10,7 +10,7 @@ import io.legado.app.utils.showDialogFragment
 
 class SourceLoginActivity : VMBaseActivity<SourceLoginRootBinding, SourceLoginViewModel>() {
 
-    override val binding = SourceLoginRootBinding(this)
+    override val binding by lazy { SourceLoginRootBinding(this) }
     override val viewModel by viewModels<SourceLoginViewModel>()
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {

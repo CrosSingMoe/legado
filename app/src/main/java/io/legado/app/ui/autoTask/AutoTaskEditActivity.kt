@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 
 class AutoTaskEditActivity : VMBaseActivity<ComposeRootBinding, AutoTaskEditViewModel>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<AutoTaskEditViewModel>()
 
     private var taskId: String? = null

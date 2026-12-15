@@ -16,14 +16,13 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.DictRule
-import io.legado.app.databinding.ActivityDictRuleBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.ui.association.ImportDictRuleDialog
 import io.legado.app.ui.association.showShibbolethDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.qrcode.QrCodeResult
-import io.legado.app.ui.widget.SelectActionBar
-import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.replaceByIndex
@@ -41,17 +40,15 @@ import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.splitNotBlank
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
-class DictRuleActivity : VMBaseActivity<ActivityDictRuleBinding, DictRuleViewModel>(),
-    SelectActionBar.CallBack {
+class DictRuleActivity : VMBaseActivity<ComposeRootBinding, DictRuleViewModel>() {
 
     override val viewModel by viewModels<DictRuleViewModel>()
-    override val binding by viewBinding(ActivityDictRuleBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
     private val importRecordKey = "dictRuleUrls"
     private val rulesState = mutableStateListOf<DictRule>()
     private val selectedNames = mutableStateOf<Set<String>>(emptySet())
@@ -90,86 +87,61 @@ class DictRuleActivity : VMBaseActivity<ActivityDictRuleBinding, DictRuleViewMod
     }
 
     private fun initComposeContent() {
-        binding.titleBar.visibility = View.GONE
-        binding.selectActionBar.visibility = View.GONE
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                AppManagementScaffold(
-                    title = getString(R.string.dict_rule),
-                    selectedCount = selectedNames.value.size,
-                    totalCount = rulesState.size,
-                    topActions = listOf(
-                        AppManagementAction(
-                            text = getString(R.string.create),
-                            iconRes = R.drawable.ic_add,
-                            onClick = { showDialogFragment<DictRuleEditDialog>() }
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.more_menu),
-                            iconRes = R.drawable.ic_more_vert,
-                            menuActions = ::pageMenuActions
-                        )
+        binding.setContent {
+            AppManagementScaffold(
+                title = getString(R.string.dict_rule),
+                selectedCount = selectedNames.value.size,
+                totalCount = rulesState.size,
+                topActions = listOf(
+                    AppManagementAction(
+                        text = getString(R.string.create),
+                        iconRes = R.drawable.ic_add,
+                        onClick = { showDialogFragment<DictRuleEditDialog>() }
                     ),
-                    bottomActions = listOf(
-                        AppManagementAction(
-                            text = getString(R.string.enable_selection),
-                            onClick = ::enableSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.disable_selection),
-                            onClick = ::disableSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.export_selection),
-                            onClick = ::exportSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.delete),
-                            danger = true,
-                            onClick = ::onClickSelectBarMainAction
-                        )
-                    ),
-                    onBack = { finish() },
-                    onSelectAll = { selectAll(true) },
-                    onInvertSelection = { revertSelection() }
-                ) {
-                    DictRuleScreen(
-                        rules = rulesState,
-                        selectedNames = selectedNames.value,
-                        isSelectMode = selectedNames.value.isNotEmpty(),
-                        onReorder = viewModel::upSortNumber,
-                        onToggleSelection = ::toggleSelection,
-                        onToggleEnabled = ::toggleEnabled,
-                        onEdit = ::editRule,
-                        onDelete = ::deleteRule
+                    AppManagementAction(
+                        text = getString(R.string.more_menu),
+                        iconRes = R.drawable.ic_more_vert,
+                        menuActions = ::pageMenuActions
                     )
-                }
+                ),
+                bottomActions = listOf(
+                    AppManagementAction(
+                        text = getString(R.string.enable_selection),
+                        onClick = ::enableSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.disable_selection),
+                        onClick = ::disableSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.export_selection),
+                        onClick = ::exportSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.delete),
+                        danger = true,
+                        onClick = ::onClickSelectBarMainAction
+                    )
+                ),
+                onBack = { finish() },
+                onSelectAll = { selectAll(true) },
+                onInvertSelection = { revertSelection() }
+            ) {
+                DictRuleScreen(
+                    rules = rulesState,
+                    selectedNames = selectedNames.value,
+                    isSelectMode = selectedNames.value.isNotEmpty(),
+                    onReorder = viewModel::upSortNumber,
+                    onToggleSelection = ::toggleSelection,
+                    onToggleEnabled = ::toggleEnabled,
+                    onEdit = ::editRule,
+                    onDelete = ::deleteRule
+                )
             }
         }
-        container.addView(cv, index)
     }
 
-    private fun initSelectActionView() {
-        binding.selectActionBar.setMainActionText(R.string.delete)
-        binding.selectActionBar.inflateMenu(R.menu.dict_rule_sel)
-        binding.selectActionBar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.menu_enable_selection -> enableSelected()
-                R.id.menu_disable_selection -> disableSelected()
-                R.id.menu_export_selection -> exportSelected()
-            }
-            true
-        }
-        binding.selectActionBar.setCallBack(this)
-    }
+
 
     private fun observeDictRuleData() {
         lifecycleScope.launch {
@@ -228,7 +200,7 @@ class DictRuleActivity : VMBaseActivity<ActivityDictRuleBinding, DictRuleViewMod
         )
     }
 
-    override fun onClickSelectBarMainAction() {
+    private fun onClickSelectBarMainAction() {
         val selected = rulesState.filter { it.name in selectedNames.value }
         viewModel.delete(*selected.toTypedArray())
     }
@@ -262,7 +234,7 @@ class DictRuleActivity : VMBaseActivity<ActivityDictRuleBinding, DictRuleViewMod
         }
     }
 
-    override fun selectAll(selectAll: Boolean) {
+    private fun selectAll(selectAll: Boolean) {
         selectedNames.value = if (selectAll) {
             rulesState.map { it.name }.toSet()
         } else {
@@ -271,7 +243,7 @@ class DictRuleActivity : VMBaseActivity<ActivityDictRuleBinding, DictRuleViewMod
         upCountView()
     }
 
-    override fun revertSelection() {
+    private fun revertSelection() {
         val allNames = rulesState.map { it.name }.toSet()
         selectedNames.value = allNames - selectedNames.value
         upCountView()
@@ -311,12 +283,8 @@ class DictRuleActivity : VMBaseActivity<ActivityDictRuleBinding, DictRuleViewMod
         )
     }
 
-    private fun upCountView() {
-        binding.selectActionBar.upCountView(
-            selectedNames.value.size,
-            rulesState.size
-        )
-    }
+    private fun upCountView() {}
+
 
     private fun showImportDialog() {
         val aCache = ACache.get(cacheDir = false)

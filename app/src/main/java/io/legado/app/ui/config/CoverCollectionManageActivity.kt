@@ -49,7 +49,7 @@ import java.io.FileOutputStream
 
 class CoverCollectionManageActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding = ComposeRootBinding(this)
+    override val binding by lazy { ComposeRootBinding(this) }
 
     private val isNightState = mutableStateOf(false)
     private val entriesState = mutableStateOf<List<CoverCollectionManager.Entry>>(emptyList())
