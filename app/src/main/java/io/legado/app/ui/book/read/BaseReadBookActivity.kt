@@ -19,7 +19,6 @@ import io.legado.app.constant.AppConst.charsets
 import io.legado.app.constant.PageAnim
 import io.legado.app.constant.PreferKey
 import io.legado.app.databinding.ActivityBookReadBinding
-import io.legado.app.databinding.DialogDownloadChoiceBinding
 import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.databinding.DialogSimulatedReadingBinding
 import io.legado.app.help.config.AppConfig
@@ -33,6 +32,7 @@ import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.model.CacheBook
 import io.legado.app.model.ReadBook
 import io.legado.app.model.localBook.epubcore.template.EpubReaderTemplateStore
+import io.legado.app.ui.book.read.config.DownloadChoiceDialog
 import io.legado.app.ui.book.read.config.BgTextConfigDialog
 import io.legado.app.ui.book.read.config.ClickActionConfigDialog
 import io.legado.app.ui.book.read.config.PaddingConfigDialog
@@ -284,24 +284,12 @@ abstract class BaseReadBookActivity :
     @SuppressLint("InflateParams", "SetTextI18n")
     fun showDownloadDialog() {
         ReadBook.book?.let { book ->
-            alert(titleResource = R.string.offline_cache) {
-                val alertBinding = DialogDownloadChoiceBinding.inflate(layoutInflater).apply {
-                    editStart.setText((book.durChapterIndex + 1).toString())
-                    editEnd.setText(book.totalChapterNum.toString())
-                }
-                customView { alertBinding.root }
-                okButton {
-                    alertBinding.run {
-                        val start = editStart.text!!.toString().let {
-                            if (it.isEmpty()) 0 else it.toInt()
-                        }
-                        val end = editEnd.text!!.toString().let {
-                            if (it.isEmpty()) book.totalChapterNum else it.toInt()
-                        }
-                        CacheBook.start(this@BaseReadBookActivity, book, start - 1, end - 1)
-                    }
-                }
-                cancelButton()
+            DownloadChoiceDialog.show(
+                activity = this@BaseReadBookActivity,
+                defaultStart = book.durChapterIndex + 1,
+                defaultEnd = book.totalChapterNum
+            ) { start, end ->
+                CacheBook.start(this@BaseReadBookActivity, book, start - 1, end - 1)
             }
         }
     }

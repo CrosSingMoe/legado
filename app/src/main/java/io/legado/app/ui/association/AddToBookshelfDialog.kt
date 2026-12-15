@@ -1,41 +1,59 @@
 package io.legado.app.ui.association
 
-import android.annotation.SuppressLint
 import android.app.Application
 import android.content.DialogInterface
 import android.os.Bundle
-import android.view.View
+import android.view.Gravity
 import android.view.ViewGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.MutableLiveData
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookSource
-import io.legado.app.databinding.DialogAddToBookshelfBinding
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.ui.book.info.BookInfoNavigator
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.GSON
 import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.fromJsonObject
-import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 /**
- * 添加书籍链接到书架，需要对应网站书源
- * ${origin}/${path}, {origin: bookSourceUrl}
- * 按以下顺序尝试匹配书源并添加网址
- * - UrlOption中的指定的书源网址bookSourceUrl
- * - 在所有启用的书源中匹配orgin
- * - 在所有启用的书源中使用详情页正则匹配${origin}/${path}, {origin: bookSourceUrl}
+ * 添加书籍链接到书架。
+ *
+ * 已迁移到 Compose：去掉 dialog_add_to_bookshelf.xml。
  */
-class AddToBookshelfDialog() : BaseDialogFragment(R.layout.dialog_add_to_bookshelf) {
+class AddToBookshelfDialog private constructor() : ComposeDialogFragment() {
 
     constructor(bookUrl: String, finishOnDismiss: Boolean = false) : this() {
         arguments = Bundle().apply {
@@ -44,13 +62,7 @@ class AddToBookshelfDialog() : BaseDialogFragment(R.layout.dialog_add_to_bookshe
         }
     }
 
-    val binding by viewBinding(DialogAddToBookshelfBinding::bind)
     val viewModel by viewModels<ViewModel>()
-
-    override fun onStart() {
-        super.onStart()
-        setLayout(0.9f, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
 
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
@@ -59,39 +71,97 @@ class AddToBookshelfDialog() : BaseDialogFragment(R.layout.dialog_add_to_bookshe
         }
     }
 
-    @SuppressLint("SetTextI18n")
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): android.view.View {
         val bookUrl = arguments?.getString("bookUrl")
         if (bookUrl.isNullOrBlank()) {
             toastOnUi("url不能为空")
-            dismiss()
-            return
+            dismissAllowingStateLoss()
+            return ComposeView(requireContext())
         }
-        appDb.bookDao.getBook(bookUrl)?.let { //已在书架时直接跳转到书籍详情页
+        appDb.bookDao.getBook(bookUrl)?.let {
             AppLog.put("${it.name} 已在书架", null, true)
             BookInfoNavigator.open(requireContext(), it)
-            dismiss()
-            return
-        }
-        viewModel.loadStateLiveData.observe(this) {
-            if (it) {
-                binding.rotateLoading.visible()
-            } else {
-                binding.rotateLoading.gone()
-            }
-        }
-        viewModel.loadErrorLiveData.observe(this) {
-            toastOnUi(it)
-            dismiss()
+            dismissAllowingStateLoss()
+            return ComposeView(requireContext())
         }
         viewModel.load(bookUrl) {
             viewModel.saveSearchBook(it) {
                 BookInfoNavigator.open(requireContext(), it)
-                dismiss()
+                dismissAllowingStateLoss()
             }
         }
-        binding.tvCancel.setOnClickListener {
-            dismiss()
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val style = rememberAppDialogStyle()
+                val palette = style.toMiuixPalette()
+                var loading by remember { mutableStateOf(true) }
+                var error by remember { mutableStateOf<String?>(null) }
+                androidx.compose.runtime.DisposableEffect(Unit) {
+                    val loadingObserver = androidx.lifecycle.Observer<Boolean> { loading = it }
+                    val errorObserver = androidx.lifecycle.Observer<String> { message ->
+                        error = message
+                        toastOnUi(message)
+                        dismissAllowingStateLoss()
+                    }
+                    viewModel.loadStateLiveData.observeForever(loadingObserver)
+                    viewModel.loadErrorLiveData.observeForever(errorObserver)
+                    onDispose {
+                        viewModel.loadStateLiveData.removeObserver(loadingObserver)
+                        viewModel.loadErrorLiveData.removeObserver(errorObserver)
+                    }
+                }
+                AppDialogFrame(
+                    title = getString(R.string.add_to_bookshelf),
+                    scrollContent = false,
+                    content = {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (loading) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                Spacer(Modifier.height(10.dp))
+                            }
+                            Text(
+                                text = error ?: "正在匹配书源…",
+                                color = style.secondaryText,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(vertical = 6.dp)
+                            )
+                        }
+                    },
+                    actions = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Spacer(Modifier.weight(1f))
+                            LegadoMiuixActionButton(
+                                text = getString(R.string.cancel),
+                                palette = palette,
+                                primary = false,
+                                onClick = { dismissAllowingStateLoss() }
+                            )
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        dialog?.window?.let { window ->
+            val attr = window.attributes
+            attr.gravity = Gravity.CENTER
+            attr.width = (resources.displayMetrics.widthPixels * 0.9f).toInt()
+            window.attributes = attr
+            window.setBackgroundDrawableResource(R.color.transparent)
         }
     }
 
@@ -103,9 +173,6 @@ class AddToBookshelfDialog() : BaseDialogFragment(R.layout.dialog_add_to_bookshe
 
         fun load(bookUrl: String, success: (book: Book) -> Unit) {
             execute {
-//                appDb.bookDao.getBook(bookUrl)?.let {
-//                    throw NoStackTraceException("${it.name} 已在书架")
-//                } //onFragmentCreated的时候已经判断
                 val baseUrl = NetworkUtils.getBaseUrl(bookUrl)
                     ?: throw NoStackTraceException("书籍地址格式不对")
                 val urlMatcher = AnalyzeUrl.paramPattern.matcher(bookUrl)
@@ -172,7 +239,5 @@ class AddToBookshelfDialog() : BaseDialogFragment(R.layout.dialog_add_to_bookshe
                 success.invoke()
             }
         }
-
     }
-
 }

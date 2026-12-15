@@ -69,7 +69,6 @@ import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.databinding.ActivityThemeManageBinding
-import io.legado.app.databinding.DialogImageBlurringBinding
 import io.legado.app.databinding.DialogThemePackageEditBinding
 import io.legado.app.databinding.ItemThemePackageOptionBinding
 import io.legado.app.constant.PreferKey
@@ -1417,26 +1416,14 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun showBlurDialog() {
-        alert(R.string.theme_image_blur) {
-            val blurBinding = DialogImageBlurringBinding.inflate(layoutInflater).apply {
-                seekBar.progress = pendingBlur
-                textViewValue.text = pendingBlur.toString()
-                seekBar.setOnSeekBarChangeListener(object : SeekBarChangeListener {
-                    override fun onProgressChanged(
-                        seekBar: android.widget.SeekBar,
-                        progress: Int,
-                        fromUser: Boolean
-                    ) {
-                        textViewValue.text = progress.toString()
-                    }
-                })
-            }
-            customView { blurBinding.root }
-            okButton {
-                pendingBlur = blurBinding.seekBar.progress.coerceIn(0, 25)
-                editDialogBinding?.let { updateImageRow(it.rowMainBackground, ThemeImageTarget.MAIN) }
-            }
-            cancelButton()
+        io.legado.app.ui.widget.compose.SliderValueDialog.show(
+            activity = this,
+            title = getString(R.string.theme_image_blur),
+            value = pendingBlur,
+            range = 0..25
+        ) { value ->
+            pendingBlur = value.coerceIn(0, 25)
+            editDialogBinding?.let { updateImageRow(it.rowMainBackground, ThemeImageTarget.MAIN) }
         }
     }
 

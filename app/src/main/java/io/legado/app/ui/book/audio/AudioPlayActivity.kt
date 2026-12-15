@@ -20,7 +20,6 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.databinding.ActivityAudioPlayBinding
-import io.legado.app.databinding.DialogDownloadChoiceBinding
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
@@ -57,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.views.onLongClick
 import java.util.Locale
+import io.legado.app.ui.book.read.config.DownloadChoiceDialog
 import io.legado.app.ui.book.audio.config.AudioSkipCredits
 import com.dirror.lyricviewx.OnPlayClickListener
 import io.legado.app.lib.theme.ThemeStore.Companion.accentColor
@@ -256,40 +256,34 @@ class AudioPlayActivity :
     }
 
     private fun showAudioCacheRangeDialog(book: Book) {
-        alert(titleResource = R.string.offline_cache) {
-            val total = book.totalChapterNum.takeIf { it > 0 } ?: AudioPlay.simulatedChapterSize
-            val alertBinding = DialogDownloadChoiceBinding.inflate(layoutInflater).apply {
-                editStart.setText((book.durChapterIndex + 1).coerceAtLeast(1).toString())
-                editEnd.setText(total.coerceAtLeast(1).toString())
-            }
-            customView { alertBinding.root }
-            okButton {
-                lifecycleScope.launch {
-                    val start = alertBinding.editStart.text?.toString()?.toIntOrNull()
-                        ?.coerceAtLeast(1) ?: 1
-                    val end = alertBinding.editEnd.text?.toString()?.toIntOrNull()
-                        ?.coerceAtLeast(start) ?: total.coerceAtLeast(start)
-                    val chapters = withContext(IO) {
-                        appDb.bookChapterDao.getChapterList(book.bookUrl, start - 1, end - 1)
+        val total = book.totalChapterNum.takeIf { it > 0 } ?: AudioPlay.simulatedChapterSize
+        DownloadChoiceDialog.show(
+            activity = this,
+            defaultStart = (book.durChapterIndex + 1).coerceAtLeast(1),
+            defaultEnd = total.coerceAtLeast(1)
+        ) { rawStart, rawEnd ->
+            lifecycleScope.launch {
+                val start = rawStart.coerceAtLeast(1)
+                val end = rawEnd.coerceAtLeast(start)
+                val chapters = withContext(IO) {
+                    appDb.bookChapterDao.getChapterList(book.bookUrl, start - 1, end - 1)
+                }
+                if (chapters.isEmpty()) {
+                    toastOnUi(R.string.chapter_list_empty)
+                    return@launch
+                }
+                kotlin.runCatching {
+                    cacheViewModel.cacheAudioChapters(book, chapters)
+                }.onSuccess { count ->
+                    if (count > 0) {
+                        toastOnUi(getString(R.string.cache_manage_audio_cache_started, count))
+                    } else {
+                        toastOnUi(R.string.cache_manage_batch_empty)
                     }
-                    if (chapters.isEmpty()) {
-                        toastOnUi(R.string.chapter_list_empty)
-                        return@launch
-                    }
-                    kotlin.runCatching {
-                        cacheViewModel.cacheAudioChapters(book, chapters)
-                    }.onSuccess { count ->
-                        if (count > 0) {
-                            toastOnUi(getString(R.string.cache_manage_audio_cache_started, count))
-                        } else {
-                            toastOnUi(R.string.cache_manage_batch_empty)
-                        }
-                    }.onFailure {
-                        toastOnUi(getString(R.string.cache_manage_cache_failed, it.localizedMessage))
-                    }
+                }.onFailure {
+                    toastOnUi(getString(R.string.cache_manage_cache_failed, it.localizedMessage))
                 }
             }
-            cancelButton()
         }
     }
 
