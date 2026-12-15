@@ -14,11 +14,49 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.script.rhino.runScriptWithContext
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.flexbox.FlexDirection
+import com.google.android.flexbox.FlexWrap
+import com.google.android.flexbox.FlexboxLayout
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
+import io.legado.app.utils.getCompatDrawable
 import io.legado.app.constant.AppLog
 import io.legado.app.data.entities.BaseSource
 import io.legado.app.data.entities.rule.RowUi
-import io.legado.app.databinding.DialogLoginBinding
 import io.legado.app.databinding.ItemFilletTextBinding
 import io.legado.app.databinding.ItemSourceEditBinding
 import io.legado.app.databinding.ItemSelectorSingleBinding
@@ -34,10 +72,8 @@ import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.sendToClip
-import io.legado.app.utils.setLayout
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.ensureActive
@@ -63,10 +99,25 @@ import io.legado.app.utils.buildMainHandler
 import io.legado.app.utils.indexOf
 import io.legado.app.utils.setSelectionSafely
 
-class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
-    SourceLoginJsExtensions.Callback {
+class SourceLoginDialog : ComposeDialogFragment(), SourceLoginJsExtensions.Callback {
 
-    private val binding by viewBinding(DialogLoginBinding::bind)
+    override val dialogWidth: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
+
+    private val flexbox: FlexboxLayout by lazy {
+        FlexboxLayout(requireContext()).apply {
+            flexDirection = FlexDirection.ROW
+            flexWrap = FlexWrap.WRAP
+            setShowDivider(FlexboxLayout.SHOW_DIVIDER_MIDDLE)
+            setDividerDrawable(requireContext().getCompatDrawable(R.drawable.shape_space_divider))
+            setPadding(3.dpToPx(), 3.dpToPx(), 3.dpToPx(), 3.dpToPx())
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+    }
+
     private val viewModel by activityViewModels<SourceLoginViewModel>()
     private var lastClickTime: Long = 0
     private var oKToClose = false
@@ -137,7 +188,7 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
             val newLoginInfo: MutableMap<String, String> = mutableMapOf()
             rowUis?.forEachIndexed { index, rowUi ->
                 val default = rowUi.default
-                when (val rowView = binding.root.findViewById<View>(index + 1000)) {
+                when (val rowView = flexbox.findViewById<View>(index + 1000)) {
                     is TextInputLayout -> {
                         val value = default ?: ""
                         newLoginInfo[rowUi.name] = value
@@ -182,7 +233,7 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
             if (index != -1) {
                 val rowUi = rowUis?.getOrNull(index) ?: return@forEach
                 val value = value ?: rowUi.default
-                when (val rowView = binding.root.findViewById<View>(index + 1000)) {
+                when (val rowView = flexbox.findViewById<View>(index + 1000)) {
                     is TextInputLayout -> {
                         val value = value ?: ""
                         loginInfo[rowUi.name] = value
@@ -220,9 +271,109 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val style = rememberAppDialogStyle()
+                val palette = style.toMiuixPalette()
+                val consume = remember { MutableInteractionSource() }
+                val source = viewModel.source
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { dismiss() }
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 560.dp)
+                            .clip(RoundedCornerShape(style.panelRadius))
+                            .background(style.surface)
+                            .clickable(consume, null) {}
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = getString(R.string.login_source, source?.getTag()),
+                                modifier = Modifier.weight(1f),
+                                color = style.primaryText,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.ok),
+                                palette = palette,
+                                primary = true,
+                                onClick = {
+                                    source?.let {
+                                        oKToClose = true
+                                        login(it)
+                                    }
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            IconButton(onClick = { showMoreMenu() }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_more_vert),
+                                    contentDescription = stringResource(R.string.more_menu),
+                                    tint = style.primaryText
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(8.dp)
+                        ) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxWidth(),
+                                factory = { flexbox }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showMoreMenu() {
+        val source = viewModel.source ?: return
+        showComposeActionListDialog(
+            title = getString(R.string.more_menu),
+            labels = listOf(
+                getString(R.string.show_login_header),
+                getString(R.string.del_login_header),
+                getString(R.string.log)
+            )
+        ) { index ->
+            when (index) {
+                0 -> alert {
+                    setTitle(R.string.login_header)
+                    source.getLoginHeader()?.let { loginHeader ->
+                        setMessage(loginHeader)
+                        positiveButton(R.string.copy_text) {
+                            appCtx.sendToClip(loginHeader)
+                        }
+                    }
+                }
+                1 -> source.removeLoginHeader()
+                2 -> showDialogFragment<AppLogDialog>()
+            }
+        }
     }
 
     suspend fun evalUiJs(jsStr: String): String? {
@@ -255,7 +406,7 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
     private fun rowUiBuilder(source: BaseSource, rowUis: List<RowUi>?, deltaUp: Boolean) {
         val loginInfo = viewModel.loginInfo
         if (!deltaUp) {
-            binding.flexbox.removeAllViews()
+            flexbox.removeAllViews()
             rowUiName.clear()
         }
         rowUis?.forEachIndexed { index, rowUi ->
@@ -268,15 +419,15 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
             if (deltaUp) {
                 val oldIndex = rowUiName.indexOf(name, index)
                 if (oldIndex == index) {
-                    binding.flexbox.getChildAt(oldIndex)?.let {
+                    flexbox.getChildAt(oldIndex)?.let {
                         it.id = index + 1000
                         return@forEachIndexed
                     }
                 } else if (oldIndex >= 0) {
-                    binding.flexbox.getChildAt(oldIndex)?.let {
-                        binding.flexbox.removeView(it)
+                    flexbox.getChildAt(oldIndex)?.let {
+                        flexbox.removeView(it)
                         rowUiName.removeAt(oldIndex)
-                        binding.flexbox.addView(it, index)
+                        flexbox.addView(it, index)
                         rowUiName.add(index, name)
                         it.id = index + 1000
                         return@forEachIndexed
@@ -294,11 +445,11 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
             when (type) {
                 Type.text -> ItemSourceEditBinding.inflate(
                     layoutInflater,
-                    binding.root,
+                    flexbox,
                     false
                 ).let {
                     val editText = it.editText
-                    binding.flexbox.addView(it.root, insertIndex)
+                    flexbox.addView(it.root, insertIndex)
                     rowUi.style().apply {
                         when (this.layout_justifySelf) {
                             "center" -> editText.gravity = Gravity.CENTER
@@ -352,11 +503,11 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
 
                 Type.password -> ItemSourceEditBinding.inflate(
                     layoutInflater,
-                    binding.root,
+                    flexbox,
                     false
                 ).let {
                     val editText = it.editText
-                    binding.flexbox.addView(it.root, insertIndex)
+                    flexbox.addView(it.root, insertIndex)
                     rowUi.style().apply {
                         when (this.layout_justifySelf) {
                             "center" -> editText.gravity = Gravity.CENTER
@@ -412,7 +563,7 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
 
                 Type.select -> ItemSelectorSingleBinding.inflate(
                     layoutInflater,
-                    binding.root,
+                    flexbox,
                     false
                 ).let {
                     if (viewName == null) {
@@ -468,7 +619,7 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
                         override fun onNothingSelected(parent: AdapterView<*>?) {
                         }
                     }
-                    binding.flexbox.addView(it.root, insertIndex)
+                    flexbox.addView(it.root, insertIndex)
                     rowUi.style().apply {
                         when (this.layout_justifySelf) {
                             "flex_start" -> selector.gravity = Gravity.START
@@ -481,10 +632,10 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
 
                 Type.button -> ItemFilletTextBinding.inflate(
                     layoutInflater,
-                    binding.root,
+                    flexbox,
                     false
                 ).let {
-                    binding.flexbox.addView(it.root, insertIndex)
+                    flexbox.addView(it.root, insertIndex)
                     rowUi.style().apply {
                         when (this.layout_justifySelf) {
                             "flex_start" -> it.textView.gravity = Gravity.START
@@ -544,12 +695,12 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
 
                 Type.toggle -> ItemFilletTextBinding.inflate(
                     layoutInflater,
-                    binding.root,
+                    flexbox,
                     false
                 ).let {
                     var newName = name
                     var left = true
-                    binding.flexbox.addView(it.root, insertIndex)
+                    flexbox.addView(it.root, insertIndex)
                     rowUi.style().apply {
                         when (this.layout_justifySelf) {
                             "flex_start" -> it.textView.gravity = Gravity.START
@@ -634,8 +785,8 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
         }
         if (deltaUp && rowUis != null) {
             val newRowUiSize = rowUis.size
-            for (i in binding.flexbox.childCount - 1 downTo newRowUiSize) {
-                binding.flexbox.removeViewAt(i)
+            for (i in flexbox.childCount - 1 downTo newRowUiSize) {
+                flexbox.removeViewAt(i)
             }
             if (rowUiName.size > newRowUiSize) {
                 rowUiName.subList(newRowUiSize, rowUiName.size).clear()
@@ -645,31 +796,10 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
 
     private fun buttonUi(source: BaseSource, rowUis: List<RowUi>?) {
         rowUiBuilder(source, rowUis, false)
-        binding.toolBar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.menu_ok -> {
-                    oKToClose = true
-                    login(source)
-                }
-
-                R.id.menu_show_login_header -> alert {
-                    setTitle(R.string.login_header)
-                    source.getLoginHeader()?.let { loginHeader ->
-                        setMessage(loginHeader)
-                        positiveButton(R.string.copy_text) {
-                            appCtx.sendToClip(loginHeader)
-                        }
-                    }
-                }
-
-                R.id.menu_del_login_header -> source.removeLoginHeader()
-                R.id.menu_log -> showDialogFragment<AppLogDialog>()
-            }
-            return@setOnMenuItemClickListener true
-        }
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         val source = viewModel.source ?: return
         loginUrl = source.getLoginJs()
         val loginUiStr = source.loginUi ?: return
@@ -692,16 +822,6 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
             rowUis = loginUi(loginUiStr)
             buttonUi(source, rowUis)
         }
-        binding.vwBg.background = UiCorner.opaqueRounded(
-            requireContext().themeCardColorOrDefault(),
-            UiCorner.panelRadius(requireContext())
-        )
-        binding.toolBar.background = requireContext().filletTopBackground(
-            requireContext().themeMutedColorOrDefault()
-        )
-        binding.toolBar.title = getString(R.string.login_source, source.getTag())
-        binding.toolBar.inflateMenu(R.menu.source_login)
-        binding.toolBar.menu.applyTint(requireContext())
     }
 
     private fun handleButtonClick(source: BaseSource, action: String?, name: String, isLongClick: Boolean) {
@@ -753,7 +873,7 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
         rowUis?.forEachIndexed { index, rowUi ->
             when (rowUi.type) {
                 Type.text, Type.password -> {
-                    val rowView = binding.root.findViewById<View>(index + 1000)
+                    val rowView = flexbox.findViewById<View>(index + 1000)
                     ItemSourceEditBinding.bind(rowView).editText.text.let {
                         loginData[rowUi.name] = it?.toString() ?: rowUi.default ?: "" //没文本的时候存空字符串,而不是删除loginInfo
                     }

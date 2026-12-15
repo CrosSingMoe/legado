@@ -10,8 +10,13 @@ import android.content.DialogInterface
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.DialogFragment
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlin.coroutines.CoroutineContext
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.setBackgroundKeepPadding
@@ -35,6 +40,12 @@ abstract class ComposeDialogFragment : DialogFragment() {
     open fun setOnDismissListener(listener: DialogInterface.OnDismissListener?) {
         onDismissListener = listener
     }
+
+    fun <T> execute(
+        scope: CoroutineScope = lifecycleScope,
+        context: CoroutineContext = Dispatchers.IO,
+        block: suspend CoroutineScope.() -> T
+    ) = Coroutine.async(scope, context) { block() }
 
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
