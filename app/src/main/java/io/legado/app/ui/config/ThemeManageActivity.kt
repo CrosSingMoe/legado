@@ -69,7 +69,6 @@ import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.databinding.ActivityThemeManageBinding
-import io.legado.app.databinding.DialogThemePackageEditBinding
 import io.legado.app.databinding.ItemThemePackageOptionBinding
 import io.legado.app.constant.PreferKey
 import io.legado.app.help.AppCloudStorage
@@ -155,7 +154,7 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     private var entriesState by mutableStateOf<List<ThemePackageManager.Entry>>(emptyList())
     private var summaryTextState by mutableStateOf("")
     private var isNightTheme by mutableStateOf(false)
-    private var editDialogBinding: DialogThemePackageEditBinding? = null
+    private var editDialogBinding: ThemePackageEditView? = null
     private var editingEntry: ThemePackageManager.Entry? = null
     private var pendingBlur = 0
     private var pendingMainBackgroundPath: String? = null
@@ -489,7 +488,7 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     private fun createEditBinding(
         current: ThemeConfig.Config,
         entry: ThemePackageManager.Entry?
-    ): DialogThemePackageEditBinding {
+    ): ThemePackageEditView {
         val configNight = current.isNightTheme
         editingConfigNight = configNight
         pendingMainBackgroundPath = current.backgroundImgPath
@@ -551,7 +550,7 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         )
         pendingUiCornerSearchFollow = current.uiCornerSearchFollow ?: themeUiCornerSearchFollow(configNight)
         pendingUiCornerReplyFollow = current.uiCornerReplyFollow ?: themeUiCornerReplyFollow(configNight)
-        return DialogThemePackageEditBinding.inflate(layoutInflater).apply {
+        return ThemePackageEditView(this).apply {
             etName.setText(current.themeName)
             setupColorRow(
                 rowPrimary,
@@ -613,7 +612,7 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
 
     private fun bindThemeEditDialogActions(
         dialog: androidx.appcompat.app.AlertDialog,
-        binding: DialogThemePackageEditBinding
+        binding: ThemePackageEditView
     ) {
         val entry = editingEntry
         binding.btnDelete.visibility =
@@ -642,7 +641,7 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         }
     }
 
-    private fun setupEditGroups(binding: DialogThemePackageEditBinding) = binding.run {
+    private fun setupEditGroups(binding: ThemePackageEditView) = binding.run {
         val tabs = listOf(
             btnColorGroup to llColorGroup,
             btnImageGroup to llImageGroup,
@@ -671,7 +670,7 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         select(0)
     }
 
-    private fun setupInterfaceRows(binding: DialogThemePackageEditBinding) = binding.run {
+    private fun setupInterfaceRows(binding: ThemePackageEditView) = binding.run {
         setupCornerScaleRow(rowCornerScale)
         setupLayoutAlphaRow(rowLayoutAlpha)
         setupDialogAlphaRow(rowDialogAlpha)
@@ -714,7 +713,7 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         )
     }
 
-    private fun applyThemeEditFonts(binding: DialogThemePackageEditBinding) {
+    private fun applyThemeEditFonts(binding: ThemePackageEditView) {
         // 弹窗背景/卡片始终跟随当前界面模式；跨模式编辑（如白天编辑夜间主题）时
         // 若再把文字染成另一模式的字体色，会出现"卡片不变、文字变夜间"的割裂，
         // 甚至浅色文字叠浅色卡片不可读。模式不一致时文字保持当前主题色，颜色值看色板行。
@@ -1406,7 +1405,7 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         }
     }
 
-    private fun saveTheme(dialogBinding: DialogThemePackageEditBinding): Boolean {
+    private fun saveTheme(dialogBinding: ThemePackageEditView): Boolean {
         val name = dialogBinding.etName.text?.toString()?.trim().orEmpty()
             .ifBlank { getString(if (isNightTheme) R.string.theme_night else R.string.theme_day) }
         val baseConfig = editingEntry?.let {

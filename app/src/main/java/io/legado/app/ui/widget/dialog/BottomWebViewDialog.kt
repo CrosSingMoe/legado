@@ -47,7 +47,6 @@ import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BaseSource
-import io.legado.app.databinding.DialogWebViewBinding
 import io.legado.app.help.book.ParagraphRuleJsExtensions
 import io.legado.app.help.WebCacheManager
 import io.legado.app.help.config.AppConfig
@@ -107,7 +106,17 @@ import java.net.URLDecoder
 import java.util.Date
 import androidx.core.graphics.createBitmap
 
-class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view), WebJsExtensions.Callback {
+class BottomWebViewDialog() : BottomSheetDialogFragment(), WebJsExtensions.Callback {
+
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val binding = BottomWebViewSheetView(requireContext())
+        currentBinding = binding
+        return binding.root
+    }
 
     private companion object {
         const val PARAGRAPH_RULE_SOURCE_PREFIX = "paragraph_rule_"
@@ -136,8 +145,8 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         }
     }
 
-    private var currentBinding: DialogWebViewBinding? = null
-    private val binding: DialogWebViewBinding
+    private var currentBinding: BottomWebViewSheetView? = null
+    private val binding: BottomWebViewSheetView
         get() = checkNotNull(currentBinding) { "Comment dialog view is not available" }
     private var cachedBottomSheet: View? = null
     private var cachedBehavior: BottomSheetBehavior<View>? = null
@@ -504,7 +513,7 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        currentBinding = DialogWebViewBinding.bind(view)
+
         // A Fragment can recreate its view without another onAttach. Each view
         // must acquire its own lease, and invalidate it before returning to a pool.
         pooledWebView = webViewSession?.acquire(requireContext()) ?: WebViewPool.acquire(requireContext())
@@ -1163,4 +1172,37 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         }
     }
 
+}
+
+class BottomWebViewSheetView(context: Context) {
+    val root: FrameLayout = FrameLayout(context)
+    val nativeSheetSurface: FrameLayout = FrameLayout(context)
+    val webViewContainer: FrameLayout = FrameLayout(context)
+    val customWebView: FrameLayout = FrameLayout(context)
+
+    init {
+        root.addView(
+            nativeSheetSurface,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ).apply { gravity = Gravity.BOTTOM }
+        )
+        nativeSheetSurface.isClickable = true
+        nativeSheetSurface.isFocusable = true
+        nativeSheetSurface.addView(
+            webViewContainer,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        root.addView(
+            customWebView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+    }
 }
