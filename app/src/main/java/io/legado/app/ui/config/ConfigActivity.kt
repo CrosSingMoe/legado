@@ -105,7 +105,7 @@ class ConfigActivity : VMBaseActivity<ViewBinding, ConfigViewModel>() {
             )
             addView(
                 FrameLayout(this@ConfigActivity).apply {
-                    id = R.id.configFrameLayout
+                    id = R.id.config_frame_layout
                 },
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -164,7 +164,7 @@ class ConfigActivity : VMBaseActivity<ViewBinding, ConfigViewModel>() {
         val configFragment = supportFragmentManager.findFragmentByTag(configTag)
             ?: fragmentClass.newInstance()
         supportFragmentManager.beginTransaction()
-            .replace(R.id.configFrameLayout, configFragment, configTag)
+            .replace(R.id.config_frame_layout, configFragment, configTag)
             .commit()
     }
 

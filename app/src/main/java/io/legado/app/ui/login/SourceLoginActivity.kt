@@ -5,14 +5,12 @@ import androidx.activity.viewModels
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.entities.BaseSource
-import io.legado.app.databinding.ActivitySourceLoginBinding
 import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 
-class SourceLoginActivity : VMBaseActivity<ActivitySourceLoginBinding, SourceLoginViewModel>() {
+class SourceLoginActivity : VMBaseActivity<SourceLoginRootBinding, SourceLoginViewModel>() {
 
-    override val binding by viewBinding(ActivitySourceLoginBinding::inflate)
+    override val binding = SourceLoginRootBinding(this)
     override val viewModel by viewModels<SourceLoginViewModel>()
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
@@ -26,11 +24,18 @@ class SourceLoginActivity : VMBaseActivity<ActivitySourceLoginBinding, SourceLog
     private fun initView(source: BaseSource) {
         if (source.loginUi.isNullOrEmpty()) {
             supportFragmentManager.beginTransaction()
-                .replace(R.id.fl_fragment, WebViewLoginFragment(), "webViewLogin")
+                .replace(R.id.source_login_container, WebViewLoginFragment(), "webViewLogin")
                 .commit()
         } else {
             showDialogFragment<SourceLoginDialog>()
         }
     }
 
+}
+class SourceLoginRootBinding(context: android.content.Context) : androidx.viewbinding.ViewBinding {
+    private val rootView = android.widget.FrameLayout(context).apply {
+        id = R.id.source_login_container
+    }
+
+    override fun getRoot() = rootView
 }

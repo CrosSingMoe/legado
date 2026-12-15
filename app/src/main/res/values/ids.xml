@@ -25,4 +25,6 @@
     <item name="book_info_useweb_source_binding" type="id" />
     <item name="book_info_rich_intro_image_getter" type="id" />
 
+    <item name="config_frame_layout" type="id" />
+    <item name="source_login_container" type="id" />
 </resources>

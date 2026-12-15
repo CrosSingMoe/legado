@@ -13,7 +13,7 @@ import io.legado.app.R
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
-import io.legado.app.databinding.ActivityTranslucenceBinding
+import io.legado.app.ui.widget.compose.TranslucenceRootBinding
 import io.legado.app.help.IntentData
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.dialogs.alert
@@ -27,15 +27,14 @@ import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.isSameOrSubFileOf
 import io.legado.app.utils.launch
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import splitties.init.appCtx
 import java.io.File
 
 class HandleFileActivity :
-    VMBaseActivity<ActivityTranslucenceBinding, HandleFileViewModel>(),
+    VMBaseActivity<TranslucenceRootBinding, HandleFileViewModel>(),
     FilePickerDialog.CallBack {
 
-    override val binding by viewBinding(ActivityTranslucenceBinding::inflate)
+    override val binding = TranslucenceRootBinding(this)
     override val viewModel by viewModels<HandleFileViewModel>()
     private var mode = 0
 

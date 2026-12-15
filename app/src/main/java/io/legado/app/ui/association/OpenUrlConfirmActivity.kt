@@ -3,14 +3,13 @@ package io.legado.app.ui.association
 import android.os.Bundle
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.SourceType
-import io.legado.app.databinding.ActivityTranslucenceBinding
+import io.legado.app.ui.widget.compose.TranslucenceRootBinding
 import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 class OpenUrlConfirmActivity :
-    BaseActivity<ActivityTranslucenceBinding>() {
+    BaseActivity<TranslucenceRootBinding>() {
 
-    override val binding by viewBinding(ActivityTranslucenceBinding::inflate)
+    override val binding = TranslucenceRootBinding(this)
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         intent.getStringExtra("uri")?.let {
