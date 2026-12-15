@@ -15,11 +15,11 @@ import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RuleSub
-import io.legado.app.databinding.ActivityRuleSubBinding
 import io.legado.app.ui.association.ImportBookSourceDialog
 import io.legado.app.ui.association.ImportReplaceRuleDialog
 import io.legado.app.ui.association.ImportRssSourceDialog
-import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.replaceByIndex
@@ -27,7 +27,6 @@ import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
@@ -38,10 +37,10 @@ import kotlinx.coroutines.withContext
 /**
  * 规则订阅管理界面
  */
-class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
+class RuleSubActivity : BaseActivity<ComposeRootBinding>(),
     RuleSubEditComposeDialog.Callback {
 
-    override val binding by viewBinding(ActivityRuleSubBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
 
     private val ruleSubsState = mutableStateListOf<RuleSub>()
     private val searchQueryState = mutableStateOf("")
@@ -65,54 +64,41 @@ class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
     }
 
     private fun initComposeContent() {
-        binding.titleBar.visibility = View.GONE
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        container.removeView(binding.tvEmptyMsg)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                val filteredItems = filterRuleSubs(searchQueryState.value)
-                AppManagementScaffold(
-                    title = getString(R.string.rule_subscription),
-                    selectedCount = 0,
-                    totalCount = filteredItems.size,
-                    searchQuery = searchQueryState.value,
-                    searchHint = getString(R.string.search),
-                    onSearchChange = { searchQueryState.value = it },
-                    topActions = listOf(
-                        AppManagementAction(
-                            text = getString(R.string.add),
-                            iconRes = R.drawable.ic_add,
-                            onClick = ::addSubscription
-                        )
-                    ),
-                    onBack = { finish() }
-                ) {
-                    RuleSubScreen(
-                        subscriptions = filteredItems,
-                        typeLabels = typeLabels,
-                        emptyMessage = if (searchQueryState.value.isBlank()) {
-                            getString(R.string.rule_sub_empty_msg)
-                        } else {
-                            getString(R.string.search_result)
-                        },
-                        dragEnabled = searchQueryState.value.isBlank(),
-                        onOpen = ::openSubscription,
-                        onEdit = ::editSubscription,
-                        ruleSubMenuActions = ::ruleSubMenuActions,
-                        onMoveBy = ::moveSubscriptionBy,
-                        onMoveFinished = ::persistSubscriptionOrder
+        binding.setContent {
+            val filteredItems = filterRuleSubs(searchQueryState.value)
+            AppManagementScaffold(
+                title = getString(R.string.rule_subscription),
+                selectedCount = 0,
+                totalCount = filteredItems.size,
+                searchQuery = searchQueryState.value,
+                searchHint = getString(R.string.search),
+                onSearchChange = { searchQueryState.value = it },
+                topActions = listOf(
+                    AppManagementAction(
+                        text = getString(R.string.add),
+                        iconRes = R.drawable.ic_add,
+                        onClick = ::addSubscription
                     )
-                }
+                ),
+                onBack = { finish() }
+            ) {
+                RuleSubScreen(
+                    subscriptions = filteredItems,
+                    typeLabels = typeLabels,
+                    emptyMessage = if (searchQueryState.value.isBlank()) {
+                        getString(R.string.rule_sub_empty_msg)
+                    } else {
+                        getString(R.string.search_result)
+                    },
+                    dragEnabled = searchQueryState.value.isBlank(),
+                    onOpen = ::openSubscription,
+                    onEdit = ::editSubscription,
+                    ruleSubMenuActions = ::ruleSubMenuActions,
+                    onMoveBy = ::moveSubscriptionBy,
+                    onMoveFinished = ::persistSubscriptionOrder
+                )
             }
         }
-        container.addView(cv, index)
     }
 
     private fun initData() {
