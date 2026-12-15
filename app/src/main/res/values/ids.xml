@@ -27,4 +27,5 @@
 
     <item name="config_frame_layout" type="id" />
     <item name="source_login_container" type="id" />
+    <item name="qr_fragment_container" type="id" />
 </resources>
