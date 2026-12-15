@@ -8,22 +8,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.FileProvider
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.constant.AppConst
-import io.legado.app.databinding.ActivityFileManageBinding
 import io.legado.app.utils.openFileUri
 import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.ui.widget.compose.ComposeConfirmDialog
 import java.io.File
 
-class FileManageActivity : io.legado.app.base.VMBaseActivity<ActivityFileManageBinding, FileManageViewModel>() {
+class FileManageActivity : io.legado.app.base.VMBaseActivity<ComposeRootBinding, FileManageViewModel>() {
 
     companion object {
         const val EXTRA_ROOT_PATH = "rootPath"
         const val EXTRA_TITLE = "title"
     }
 
-    override val binding by viewBinding(ActivityFileManageBinding::inflate)
+    override val binding = ComposeRootBinding(this)
     override val viewModel by viewModels<FileManageViewModel>()
     private val dirParent = ".."
     private val pageTitle by lazy {
@@ -48,15 +47,7 @@ class FileManageActivity : io.legado.app.base.VMBaseActivity<ActivityFileManageB
     }
 
     private fun initComposeContent() {
-        val container = binding.container
-        container.removeAllViews()
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
+        binding.setContent {
                 FileManageScreen(
                     title = pageTitle,
                     currentFiles = filesState.value,
@@ -69,9 +60,7 @@ class FileManageActivity : io.legado.app.base.VMBaseActivity<ActivityFileManageB
                     onRootBreadcrumbClick = ::onRootBreadcrumbClick,
                     onBackClick = { finish() }
                 )
-            }
         }
-        container.addView(cv)
     }
 
     private fun handleBack() {

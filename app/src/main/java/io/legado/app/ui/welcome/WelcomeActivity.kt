@@ -1,32 +1,60 @@
 package io.legado.app.ui.welcome
 
 import android.content.Intent
+import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.View
+import android.widget.ImageView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.bumptech.glide.Glide
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
-import io.legado.app.databinding.ActivityWelcomeBinding
 import io.legado.app.help.config.AppConfig
+import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.backgroundColor
+import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.main.MainActivity
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.utils.fullScreen
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefInt
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.setStatusBarColorAuto
 import io.legado.app.utils.startActivity
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import java.io.File
 
-open class WelcomeActivity : BaseActivity<ActivityWelcomeBinding>(imageBg = false) {
+/**
+ * 启动页（Compose 版）。
+ *
+ * 去掉 activity_welcome.xml：文字/图标/启动图全部由 Compose 绘制，
+ * 自定义启动图仍用 ImageView 承载以复用九宫格绘制。
+ */
+open class WelcomeActivity : BaseActivity<ComposeRootBinding>(imageBg = false) {
 
-    override val binding by viewBinding(ActivityWelcomeBinding::inflate)
+    override val binding = ComposeRootBinding(this)
 
     override fun initTheme() {
         setTheme(R.style.AppTheme_Welcome)
@@ -56,51 +84,102 @@ open class WelcomeActivity : BaseActivity<ActivityWelcomeBinding>(imageBg = fals
         val showIcon = getPrefBoolean(
             if (night) PreferKey.welcomeShowIconDark else PreferKey.welcomeShowIcon, true
         )
-
-        binding.tvLegado.visibility = if (showText) View.VISIBLE else View.GONE
-        binding.tvGzh.visibility = if (showText) View.VISIBLE else View.GONE
-        binding.ivBook.visibility = if (showIcon) View.VISIBLE else View.GONE
-
+        val imageScaleType = getPrefString(PreferKey.welcomeImageScaleType) ?: "crop"
         val file = imagePath?.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.isFile }
-        if (file != null) {
-            // 有启动图：全屏铺满，隐藏文字/图标
-            binding.tvLegado.visibility = View.GONE
-            binding.tvGzh.visibility = View.GONE
-            binding.ivBook.visibility = View.GONE
-            val root = binding.root as? android.view.ViewGroup
-            if (root != null) {
-                val scaleType = getPrefString(PreferKey.welcomeImageScaleType) ?: "crop"
-                val splashImage = android.widget.ImageView(this).apply {
-                    layoutParams = android.view.ViewGroup.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                }
-                root.addView(splashImage, 0)
-                when (scaleType) {
-                    "fit" -> {
-                        splashImage.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                        Glide.with(this).load(file).into(splashImage)
-                    }
-                    "nine_slice" -> {
-                        splashImage.scaleType = android.widget.ImageView.ScaleType.FIT_XY
-                        Glide.with(this).load(file).into(splashImage)
-                        // 九宫格：等图片加载后替换为九宫格绘制
-                        splashImage.post {
-                            val bmp = (splashImage.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
-                            if (bmp != null) {
-                                val l = getPrefString(PreferKey.welcomeNineSliceLeft)?.toFloatOrNull() ?: (1f / 3f)
-                                val r = getPrefString(PreferKey.welcomeNineSliceRight)?.toFloatOrNull() ?: (1f / 3f)
-                                val t = getPrefString(PreferKey.welcomeNineSliceTop)?.toFloatOrNull() ?: (1f / 3f)
-                                val b = getPrefString(PreferKey.welcomeNineSliceBottom)?.toFloatOrNull() ?: (1f / 3f)
-                                val m = getPrefString(PreferKey.welcomeNineSliceStretch) ?: "all"
-                                splashImage.setImageDrawable(NineSliceBitmapDrawable(bmp, l, r, t, b, m))
+        val accent = accentColor
+        val textColor = primaryTextColor
+
+        binding.setContent {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (file != null) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            ImageView(ctx).apply {
+                                layoutParams = android.view.ViewGroup.LayoutParams(
+                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                                when (imageScaleType) {
+                                    "fit" -> {
+                                        scaleType = ImageView.ScaleType.FIT_CENTER
+                                        Glide.with(ctx).load(file).into(this)
+                                    }
+
+                                    "nine_slice" -> {
+                                        scaleType = ImageView.ScaleType.FIT_XY
+                                        Glide.with(ctx).load(file).into(this)
+                                        post {
+                                            val bmp = (drawable as? BitmapDrawable)?.bitmap
+                                            if (bmp != null) {
+                                                val l = getPrefString(PreferKey.welcomeNineSliceLeft)?.toFloatOrNull() ?: (1f / 3f)
+                                                val r = getPrefString(PreferKey.welcomeNineSliceRight)?.toFloatOrNull() ?: (1f / 3f)
+                                                val t = getPrefString(PreferKey.welcomeNineSliceTop)?.toFloatOrNull() ?: (1f / 3f)
+                                                val b = getPrefString(PreferKey.welcomeNineSliceBottom)?.toFloatOrNull() ?: (1f / 3f)
+                                                val m = getPrefString(PreferKey.welcomeNineSliceStretch) ?: "all"
+                                                setImageDrawable(
+                                                    NineSliceBitmapDrawable(bmp, l, r, t, b, m)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    else -> {
+                                        scaleType = ImageView.ScaleType.CENTER_CROP
+                                        Glide.with(ctx).load(file).into(this)
+                                    }
+                                }
                             }
                         }
-                    }
-                    else -> {
-                        splashImage.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-                        Glide.with(this).load(file).into(splashImage)
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Spacer(modifier = Modifier.weight(0.32f))
+                        if (showText) {
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(6.dp)
+                                        .height(52.dp)
+                                        .background(Color(accent))
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "阅读",
+                                    color = Color(accent),
+                                    fontSize = 49.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "享受美好时光",
+                                    modifier = Modifier.padding(bottom = 8.dp),
+                                    color = Color(textColor),
+                                    fontSize = 16.sp
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(32.dp))
+                        if (showIcon) {
+                            Image(
+                                painter = painterResource(R.drawable.icon_read_book),
+                                contentDescription = getString(R.string.welcome),
+                                modifier = Modifier.size(120.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.weight(0.42f))
+                        if (showText) {
+                            Text(
+                                text = "品读万千故事",
+                                color = Color(textColor),
+                                fontSize = 16.sp,
+                                letterSpacing = 1.6.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(32.dp))
                     }
                 }
             }
@@ -132,7 +211,6 @@ open class WelcomeActivity : BaseActivity<ActivityWelcomeBinding>(imageBg = fals
         }
         finish()
     }
-
 }
 
 class Launcher1 : WelcomeActivity()
