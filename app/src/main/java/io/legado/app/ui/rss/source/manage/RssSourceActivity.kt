@@ -17,15 +17,14 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssSource
-import io.legado.app.databinding.ActivityRssSourceBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.ui.association.ImportRssSourceDialog
 import io.legado.app.ui.association.showShibbolethDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.qrcode.QrCodeResult
 import io.legado.app.ui.rss.source.edit.RssSourceEditActivity
-import io.legado.app.ui.widget.SelectActionBar
 import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.replaceByIndex
@@ -44,7 +43,6 @@ import io.legado.app.utils.showHelp
 import io.legado.app.utils.splitNotBlank
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.transaction
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -56,11 +54,10 @@ import kotlinx.coroutines.launch
 /**
  * 订阅源管理
  */
-class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceViewModel>(),
-    MenuItem.OnMenuItemClickListener,
-    SelectActionBar.CallBack {
+class RssSourceActivity : VMBaseActivity<ComposeRootBinding, RssSourceViewModel>(),
+    MenuItem.OnMenuItemClickListener {
 
-    override val binding by viewBinding(ActivityRssSourceBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<RssSourceViewModel>()
     private val importRecordKey = "rssSourceRecordKey"
     private var sourceFlowJob: Job? = null
@@ -106,18 +103,7 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
     }
 
     private fun initComposeContent() {
-        binding.titleBar.visibility = View.GONE
-        binding.selectActionBar.visibility = View.GONE
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
+        binding.setContent {
                 AppManagementScaffold(
                     title = getString(R.string.rss_source_manage),
                     selectedCount = selectedUrls.value.size,
@@ -201,9 +187,7 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
                         sourceMenuActions = ::sourceMenuActions
                     )
                 }
-            }
         }
-        container.addView(cv, index)
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -300,12 +284,6 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
         )
     }
 
-    private fun initSelectActionBar() {
-        binding.selectActionBar.setMainActionText(R.string.delete)
-        binding.selectActionBar.inflateMenu(R.menu.rss_source_sel)
-        binding.selectActionBar.setOnMenuItemClickListener(this)
-        binding.selectActionBar.setCallBack(this)
-    }
 
     private fun initGroupFlow() {
         lifecycleScope.launch {
@@ -405,7 +383,7 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
         )
     }
 
-    override fun selectAll(selectAll: Boolean) {
+    private fun selectAll(selectAll: Boolean) {
         if (selectAll) {
             selectedUrls.value = sourcesState.map { it.sourceUrl }.toSet()
         } else {
@@ -415,14 +393,14 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
         upCountView()
     }
 
-    override fun revertSelection() {
+    private fun revertSelection() {
         val allUrls = sourcesState.map { it.sourceUrl }.toSet()
         selectedUrls.value = allUrls - selectedUrls.value
         isSelectMode.value = selectedUrls.value.isNotEmpty()
         upCountView()
     }
 
-    override fun onClickSelectBarMainAction() {
+    private fun onClickSelectBarMainAction() {
         delSourceDialog()
     }
 
@@ -626,11 +604,6 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
         upCountView()
     }
 
-    private fun upCountView() {
-        binding.selectActionBar.upCountView(
-            getSelectedSources().size,
-            sourcesState.size
-        )
-    }
+    private fun upCountView() {}
 
 }

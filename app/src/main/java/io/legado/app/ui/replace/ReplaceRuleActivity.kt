@@ -19,7 +19,6 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReplaceRule
-import io.legado.app.databinding.ActivityReplaceRuleBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.coroutine.Coroutine
@@ -28,8 +27,8 @@ import io.legado.app.ui.association.showShibbolethDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.qrcode.QrCodeResult
 import io.legado.app.ui.replace.edit.ReplaceEditActivity
-import io.legado.app.ui.widget.SelectActionBar
 import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.replaceByIndex
@@ -48,7 +47,6 @@ import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.splitNotBlank
 import io.legado.app.utils.transaction
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -60,9 +58,8 @@ import kotlinx.coroutines.launch
 /**
  * 替换规则管理
  */
-class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRuleViewModel>(),
-    SelectActionBar.CallBack {
-    override val binding by viewBinding(ActivityReplaceRuleBinding::inflate)
+class ReplaceRuleActivity : VMBaseActivity<ComposeRootBinding, ReplaceRuleViewModel>() {
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<ReplaceRuleViewModel>()
     private val importRecordKey = "replaceRuleRecordKey"
     private val rulesState = mutableStateListOf<ReplaceRule>()
@@ -116,18 +113,7 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
     }
 
     private fun initComposeContent() {
-        binding.titleBar.visibility = View.GONE
-        binding.selectActionBar.visibility = View.GONE
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
+        binding.setContent {
                 AppManagementScaffold(
                     title = getString(R.string.replace_purify),
                     selectedCount = selectedIds.value.size,
@@ -202,12 +188,10 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
                         ruleMenuActions = ::ruleMenuActions
                     )
                 }
-            }
         }
-        container.addView(cv, index)
     }
 
-    override fun selectAll(selectAll: Boolean) {
+    private fun selectAll(selectAll: Boolean) {
         if (selectAll) {
             selectedIds.value = rulesState.map { it.id }.toSet()
         } else {
@@ -216,7 +200,7 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
         upCountView()
     }
 
-    override fun revertSelection() {
+    private fun revertSelection() {
         val currentRules = rulesState
         val currentSelected = selectedIds.value
         selectedIds.value = currentRules
@@ -226,7 +210,7 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
         upCountView()
     }
 
-    override fun onClickSelectBarMainAction() {
+    private fun onClickSelectBarMainAction() {
         showComposeConfirmDialog(
             title = getString(R.string.draw),
             message = getString(R.string.sure_del),
@@ -237,14 +221,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
         )
     }
 
-    private fun initSelectActionView() {
-        binding.selectActionBar.setMainActionText(R.string.delete)
-        binding.selectActionBar.inflateMenu(R.menu.replace_rule_sel)
-        binding.selectActionBar.setOnMenuItemClickListener { item ->
-            onMenuItemClick(item)
-        }
-        binding.selectActionBar.setCallBack(this)
-    }
 
     private fun observeReplaceRuleData(searchKey: String? = null) {
         dataInit = false
@@ -530,12 +506,7 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
         Coroutine.async { ContentProcessor.upReplaceRules() }
     }
 
-    private fun upCountView() {
-        binding.selectActionBar.upCountView(
-            selectedIds.value.size,
-            rulesState.size
-        )
-    }
+    private fun upCountView() {}
 
     private fun sameReplaceRuleContent(old: ReplaceRule, new: ReplaceRule): Boolean {
         return old.id == new.id &&

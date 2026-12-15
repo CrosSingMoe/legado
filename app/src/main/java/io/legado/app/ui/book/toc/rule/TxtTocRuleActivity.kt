@@ -16,14 +16,13 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.TxtTocRule
-import io.legado.app.databinding.ActivityTxtTocRuleBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.ui.association.ImportTxtTocRuleDialog
 import io.legado.app.ui.association.showShibbolethDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.qrcode.QrCodeResult
-import io.legado.app.ui.widget.SelectActionBar
 import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.replaceByIndex
@@ -41,20 +40,18 @@ import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.splitNotBlank
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
-class TxtTocRuleActivity : VMBaseActivity<ActivityTxtTocRuleBinding, TxtTocRuleViewModel>(),
-    SelectActionBar.CallBack,
+class TxtTocRuleActivity : VMBaseActivity<ComposeRootBinding, TxtTocRuleViewModel>(),
     TxtTocRuleEditComposeDialog.Callback,
     MenuItem.OnMenuItemClickListener {
 
     override val viewModel by viewModels<TxtTocRuleViewModel>()
-    override val binding by viewBinding(ActivityTxtTocRuleBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
 
     private val rulesState = mutableStateListOf<TxtTocRule>()
     private val selectedIds = mutableStateOf<Set<Long>>(emptySet())
@@ -96,18 +93,7 @@ class TxtTocRuleActivity : VMBaseActivity<ActivityTxtTocRuleBinding, TxtTocRuleV
     }
 
     private fun initComposeContent() {
-        binding.titleBar.visibility = View.GONE
-        binding.selectActionBar.visibility = View.GONE
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
+        binding.setContent {
                 AppManagementScaffold(
                     title = getString(R.string.txt_toc_rule),
                     selectedCount = selectedIds.value.size,
@@ -158,9 +144,7 @@ class TxtTocRuleActivity : VMBaseActivity<ActivityTxtTocRuleBinding, TxtTocRuleV
                         ruleMenuActions = ::ruleMenuActions
                     )
                 }
-            }
         }
-        container.addView(cv, index)
     }
 
     private fun initData() {
@@ -272,18 +256,18 @@ class TxtTocRuleActivity : VMBaseActivity<ActivityTxtTocRuleBinding, TxtTocRuleV
         viewModel.save(txtTocRule)
     }
 
-    override fun onClickSelectBarMainAction() {
+    private fun onClickSelectBarMainAction() {
         delSourceDialog()
     }
 
-    override fun revertSelection() {
+    private fun revertSelection() {
         val allIds = rulesState.map { it.id }
         val current = selectedIds.value
         selectedIds.value = allIds.filter { it !in current }.toSet()
         upCountView()
     }
 
-    override fun selectAll(selectAll: Boolean) {
+    private fun selectAll(selectAll: Boolean) {
         if (selectAll) {
             selectedIds.value = rulesState.map { it.id }.toSet()
         } else {
@@ -332,10 +316,7 @@ class TxtTocRuleActivity : VMBaseActivity<ActivityTxtTocRuleBinding, TxtTocRuleV
         )
     }
 
-    private fun upCountView() {
-        binding.selectActionBar
-            .upCountView(selectedIds.value.size, rulesState.size)
-    }
+    private fun upCountView() {}
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
         when (item.itemId) {
