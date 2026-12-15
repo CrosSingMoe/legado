@@ -48,7 +48,6 @@ import io.legado.app.constant.EventBus
 import io.legado.app.data.AppDatabase
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSourcePart
-import io.legado.app.databinding.ActivityBookSourceBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.model.CheckSource
@@ -63,8 +62,8 @@ import io.legado.app.ui.config.CheckSourceConfig
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.qrcode.QrCodeResult
-import io.legado.app.ui.widget.SelectActionBar
 import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.AppDialogFrame
@@ -97,7 +96,6 @@ import io.legado.app.utils.splitNotBlank
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.transaction
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -112,10 +110,9 @@ import kotlinx.coroutines.launch
 /**
  * 书源管理界面
  */
-class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceViewModel>(),
-    MenuItem.OnMenuItemClickListener,
-    SelectActionBar.CallBack {
-    override val binding by viewBinding(ActivityBookSourceBinding::inflate)
+class BookSourceActivity : VMBaseActivity<ComposeRootBinding, BookSourceViewModel>(),
+    MenuItem.OnMenuItemClickListener {
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<BookSourceViewModel>()
     private val importRecordKey = "bookSourceRecordKey"
     private var sourceFlowJob: Job? = null
@@ -180,18 +177,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     }
 
     private fun initComposeContent() {
-        binding.titleBar.visibility = View.GONE
-        binding.selectActionBar.visibility = View.GONE
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
+        binding.setContent {
                 AppManagementScaffold(
                     title = getString(R.string.book_source_manage),
                     selectedCount = selectedUrls.value.size,
@@ -305,9 +291,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                         sourceMenuActions = ::sourceMenuActions
                     )
                 }
-            }
         }
-        container.addView(cv, index)
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -679,7 +663,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         }
     }
 
-    override fun selectAll(selectAll: Boolean) {
+    private fun selectAll(selectAll: Boolean) {
         if (selectAll) {
             selectedUrls.value = sourcesState.map { it.bookSourceUrl }.toSet()
         } else {
@@ -689,14 +673,14 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         upCountView()
     }
 
-    override fun revertSelection() {
+    private fun revertSelection() {
         val allUrls = sourcesState.map { it.bookSourceUrl }.toSet()
         selectedUrls.value = allUrls - selectedUrls.value
         isSelectMode.value = selectedUrls.value.isNotEmpty()
         upCountView()
     }
 
-    override fun onClickSelectBarMainAction() {
+    private fun onClickSelectBarMainAction() {
         showComposeConfirmDialog(
             title = getString(R.string.draw),
             message = getString(R.string.sure_del),
@@ -712,12 +696,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         )
     }
 
-    private fun initSelectActionBar() {
-        binding.selectActionBar.setMainActionText(R.string.delete)
-        binding.selectActionBar.inflateMenu(R.menu.book_source_sel)
-        binding.selectActionBar.setOnMenuItemClickListener(this)
-        binding.selectActionBar.setCallBack(this)
-    }
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
         when (item.itemId) {
@@ -957,10 +935,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         }
     }
 
-    private fun upCountView() {
-        binding.selectActionBar
-            .upCountView(getSelectedSources().size, sourcesState.size)
-    }
+    private fun upCountView() {}
 
     private fun getSelectedSources(): List<BookSourcePart> {
         val urls = selectedUrls.value
