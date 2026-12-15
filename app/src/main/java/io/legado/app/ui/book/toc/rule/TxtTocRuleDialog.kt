@@ -3,56 +3,81 @@ package io.legado.app.ui.book.toc.rule
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Bundle
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.Toolbar
-import androidx.core.os.bundleOf
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
-import io.legado.app.ui.widget.compose.showComposeSuggestionTextInputDialog
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.base.adapter.ItemViewHolder
-import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.TxtTocRule
-import io.legado.app.databinding.DialogTocRegexBinding
-import io.legado.app.databinding.ItemTocRegexBinding
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.lib.theme.primaryColor
+import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.model.localBook.TextFile
 import io.legado.app.ui.association.ImportTxtTocRuleDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.qrcode.QrCodeResult
-import io.legado.app.ui.widget.recycler.ItemTouchCallback
-import io.legado.app.ui.widget.recycler.VerticalDivider
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeSuggestionTextInputDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.ACache
-import io.legado.app.utils.applyTint
 import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.launch
-import io.legado.app.utils.setLayout
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.splitNotBlank
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.launch
 
 /**
- * txt目录规则
+ * TXT 目录规则列表弹窗（Compose 版）。
+ *
+ * 取代 dialog_toc_regex.xml：列表改用 LazyColumn，长按拖动排序，开关/编辑/删除 Compose 化。
  */
-class TxtTocRuleDialog() : BaseDialogFragment(R.layout.dialog_toc_regex),
-    Toolbar.OnMenuItemClickListener,
-    TxtTocRuleEditDialog.Callback {
+class TxtTocRuleDialog() : ComposeDialogFragment(), TxtTocRuleEditDialog.Callback {
 
     constructor(tocRegex: String?) : this() {
         arguments = Bundle().apply {
@@ -60,12 +85,15 @@ class TxtTocRuleDialog() : BaseDialogFragment(R.layout.dialog_toc_regex),
         }
     }
 
+    override val widthFraction: Float get() = 0.9f
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
+
     private val importTocRuleKey = "tocRuleUrl"
     private val viewModel: TxtTocRuleViewModel by viewModels()
-    private val binding by viewBinding(DialogTocRegexBinding::bind)
-    private val adapter by lazy { TocRegexAdapter(requireContext()) }
-    var selectedName: String? = null
+    private val rules = mutableStateListOf<TxtTocRule>()
+    private var selectedName by mutableStateOf<String?>(null)
     private var durRegex: String? = null
+
     private val qrCodeResult = registerForActivityResult(QrCodeResult()) {
         it ?: return@registerForActivityResult
         showDialogFragment(ImportTxtTocRuleDialog(it))
@@ -76,62 +104,126 @@ class TxtTocRuleDialog() : BaseDialogFragment(R.layout.dialog_toc_regex),
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(0.9f, 0.8f)
-    }
-
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
         durRegex = arguments?.getString("tocRegex")
-        binding.toolBar.setTitle(R.string.txt_toc_rule)
-        binding.toolBar.inflateMenu(R.menu.txt_toc_rule)
-        binding.toolBar.menu.applyTint(requireContext())
-        binding.toolBar.setOnMenuItemClickListener(this)
-        initView()
-        initData()
-    }
-
-    private fun initView() = binding.run {
-        recyclerView.addItemDecoration(VerticalDivider(requireContext()))
-        recyclerView.adapter = adapter
-        val itemTouchCallback = ItemTouchCallback(adapter)
-        itemTouchCallback.isCanDrag = true
-        ItemTouchHelper(itemTouchCallback).attachToRecyclerView(recyclerView)
-        tvCancel.setOnClickListener {
-            dismissAllowingStateLoss()
-        }
-        tvOk.setOnClickListener {
-            adapter.getItems().forEach { tocRule ->
-                if (selectedName == tocRule.name) {
-                    val callBack = activity as? CallBack
-                    callBack?.onTocRegexDialogResult(tocRule.rule + TextFile.spaceChars + tocRule.replacement)
-                    dismissAllowingStateLoss()
-                    return@setOnClickListener
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val style = rememberAppDialogStyle()
+                val palette = style.toMiuixPalette()
+                LaunchedEffect(Unit) {
+                    appDb.txtTocRuleDao.observeAll().catch {
+                        AppLog.put("TXT目录规则对话框获取数据失败\n${it.localizedMessage}", it)
+                    }.flowOn(IO).conflate().collect { tocRules ->
+                        initSelectedName(tocRules)
+                        rules.clear()
+                        rules.addAll(tocRules)
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(style.surface)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.txt_toc_rule),
+                            modifier = Modifier.weight(1f),
+                            color = style.primaryText,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        LegadoMiuixActionButton(
+                            text = stringResource(R.string.import_str),
+                            palette = palette,
+                            onClick = { showImportMenu() }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        LegadoMiuixActionButton(
+                            text = stringResource(R.string.add),
+                            palette = palette,
+                            primary = true,
+                            onClick = { showDialogFragment(TxtTocRuleEditDialog()) }
+                        )
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        itemsIndexed(rules, key = { _, rule -> rule.id }) { index, rule ->
+                            TocRuleRow(
+                                rule = rule,
+                                selected = rule.name == selectedName,
+                                style = style,
+                                palette = palette,
+                                onSelect = { selectedName = rule.name },
+                                onToggle = { enabled ->
+                                    rule.enable = enabled
+                                    viewModel.update(rule)
+                                },
+                                onEdit = { showDialogFragment(TxtTocRuleEditDialog(rule.id)) },
+                                onDelete = { confirmDelete(rule) },
+                                onDrag = { dragY, rowHeightPx ->
+                                    val currentIndex = rules.indexOfFirst { it.id == rule.id }
+                                    if (currentIndex < 0) return@TocRuleRow
+                                    if (dragY > 0 && currentIndex < rules.lastIndex) {
+                                        val item = rules.removeAt(currentIndex)
+                                        rules.add(currentIndex + 1, item)
+                                        viewModel.upOrder(rules.toList())
+                                    } else if (dragY < 0 && currentIndex > 0) {
+                                        val item = rules.removeAt(currentIndex)
+                                        rules.add(currentIndex - 1, item)
+                                        viewModel.upOrder(rules.toList())
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        LegadoMiuixActionButton(
+                            text = stringResource(R.string.cancel),
+                            palette = palette,
+                            onClick = { dismissAllowingStateLoss() }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        LegadoMiuixActionButton(
+                            text = stringResource(R.string.ok),
+                            palette = palette,
+                            primary = true,
+                            onClick = {
+                                rules.forEach { tocRule ->
+                                    if (selectedName == tocRule.name) {
+                                        (activity as? CallBack)?.onTocRegexDialogResult(
+                                            tocRule.rule + TextFile.spaceChars + tocRule.replacement
+                                        )
+                                        dismissAllowingStateLoss()
+                                        return@LegadoMiuixActionButton
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
-    }
-
-    private fun initData() {
-        lifecycleScope.launch {
-            appDb.txtTocRuleDao.observeAll().catch {
-                AppLog.put("TXT目录规则对话框获取数据失败\n${it.localizedMessage}", it)
-            }.flowOn(IO).conflate().collect { tocRules ->
-                initSelectedName(tocRules)
-                adapter.setItems(tocRules, adapter.diffItemCallBack)
-            }
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        adapter.upResumed(true)
-    }
-
-    override fun onPause() {
-        adapter.upResumed(false)
-        super.onPause()
     }
 
     private fun initSelectedName(tocRules: List<TxtTocRule>) {
@@ -148,20 +240,39 @@ class TxtTocRuleDialog() : BaseDialogFragment(R.layout.dialog_toc_regex),
         }
     }
 
-    override fun onMenuItemClick(item: MenuItem?): Boolean {
-        when (item?.itemId) {
-            R.id.menu_add -> showDialogFragment(TxtTocRuleEditDialog())
-            R.id.menu_import_local -> importDoc.launch {
-                mode = HandleFileContract.FILE
-                allowExtensions = arrayOf("txt", "json")
+    private fun showImportMenu() {
+        showComposeActionListDialog(
+            title = getString(R.string.import_str),
+            labels = listOf(
+                getString(R.string.import_local),
+                getString(R.string.import_on_line),
+                getString(R.string.import_by_qr_code),
+                getString(R.string.import_default_rule),
+                getString(R.string.help)
+            )
+        ) { index ->
+            when (index) {
+                0 -> importDoc.launch {
+                    mode = HandleFileContract.FILE
+                    allowExtensions = arrayOf("txt", "json")
+                }
+                1 -> showImportDialog()
+                2 -> qrCodeResult.launch()
+                3 -> viewModel.importDefault()
+                4 -> showHelp("txtTocRuleHelp")
             }
-
-            R.id.menu_import_onLine -> showImportDialog()
-            R.id.menu_import_qr -> qrCodeResult.launch()
-            R.id.menu_import_default -> viewModel.importDefault()
-            R.id.menu_help -> showHelp("txtTocRuleHelp")
         }
-        return false
+    }
+
+    private fun confirmDelete(item: TxtTocRule) {
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del) + "\n" + item.name,
+            dangerPositive = true,
+            onPositive = {
+                viewModel.del(item)
+            }
+        )
     }
 
     override fun saveTxtTocRule(txtTocRule: TxtTocRule) {
@@ -198,133 +309,98 @@ class TxtTocRuleDialog() : BaseDialogFragment(R.layout.dialog_toc_regex),
         }
     }
 
-    inner class TocRegexAdapter(context: Context) :
-        RecyclerAdapter<TxtTocRule, ItemTocRegexBinding>(context),
-        ItemTouchCallback.Callback {
-
-        val diffItemCallBack = object : DiffUtil.ItemCallback<TxtTocRule>() {
-
-            override fun areItemsTheSame(oldItem: TxtTocRule, newItem: TxtTocRule): Boolean {
-                return oldItem.id == newItem.id
-            }
-
-            override fun areContentsTheSame(oldItem: TxtTocRule, newItem: TxtTocRule): Boolean {
-                if (oldItem.name != newItem.name) {
-                    return false
-                }
-                if (oldItem.enable != newItem.enable) {
-                    return false
-                }
-                if (oldItem.example != newItem.example) {
-                    return false
-                }
-                return true
-            }
-
-            override fun getChangePayload(oldItem: TxtTocRule, newItem: TxtTocRule): Any? {
-                val payload = Bundle()
-                if (oldItem.name != newItem.name) {
-                    payload.putBoolean("upName", true)
-                }
-                if (oldItem.enable != newItem.enable) {
-                    payload.putBoolean("enabled", newItem.enable)
-                }
-                if (oldItem.example != newItem.example) {
-                    payload.putBoolean("upExample", true)
-                }
-                if (payload.isEmpty) {
-                    return null
-                }
-                return payload
-            }
-        }
-
-        override fun getViewBinding(parent: ViewGroup): ItemTocRegexBinding {
-            return ItemTocRegexBinding.inflate(inflater, parent, false)
-        }
-
-        override fun convert(
-            holder: ItemViewHolder,
-            binding: ItemTocRegexBinding,
-            item: TxtTocRule,
-            payloads: MutableList<Any>
-        ) {
-            binding.apply {
-                if (payloads.isEmpty()) {
-                    root.setBackgroundColor(context.backgroundColor)
-                    rbRegexName.text = item.name
-                    titleExample.text = item.example
-                    rbRegexName.isChecked = item.name == selectedName
-                    swtEnabled.isChecked = item.enable
-                } else {
-                    for (i in payloads.indices) {
-                        val bundle = payloads[i] as Bundle
-                        bundle.keySet().forEach {
-                            when (it) {
-                                "upName" -> rbRegexName.text = item.name
-                                "upExample" -> titleExample.text = item.example
-                                "enabled" -> swtEnabled.isChecked = item.enable
-                                "upSelect" -> rbRegexName.isChecked = item.name == selectedName
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        override fun registerListener(holder: ItemViewHolder, binding: ItemTocRegexBinding) {
-            binding.apply {
-                rbRegexName.setOnUserCheckedChangeListener { isChecked ->
-                    if (isChecked) {
-                        selectedName = getItem(holder.layoutPosition)?.name
-                        updateItems(0, itemCount - 1, bundleOf("upSelect" to null))
-                    }
-                }
-                swtEnabled.setOnUserCheckedChangeListener { isChecked ->
-                    getItem(holder.layoutPosition)?.let {
-                        it.enable = isChecked
-                        viewModel.update(it)
-                    }
-                }
-                ivEdit.setOnClickListener {
-                    showDialogFragment(TxtTocRuleEditDialog(getItem(holder.layoutPosition)?.id))
-                }
-                ivDelete.setOnClickListener {
-                    getItem(holder.layoutPosition)?.let { item ->
-                        alert(R.string.draw) {
-                            setMessage(getString(R.string.sure_del) + "\n" + item.name)
-                            noButton()
-                            yesButton {
-                                viewModel.del(item)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        private var isMoved = false
-
-        override fun swap(srcPosition: Int, targetPosition: Int): Boolean {
-            swapItem(srcPosition, targetPosition)
-            isMoved = true
-            return super.swap(srcPosition, targetPosition)
-        }
-
-        override fun onClearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
-            super.onClearView(recyclerView, viewHolder)
-            if (isMoved) {
-                for ((index, item) in getItems().withIndex()) {
-                    item.serialNumber = index + 1
-                }
-                viewModel.update(*getItems().toTypedArray())
-            }
-            isMoved = false
-        }
-    }
-
     interface CallBack {
         fun onTocRegexDialogResult(tocRegex: String) {}
     }
+}
 
+@Composable
+private fun TocRuleRow(
+    rule: TxtTocRule,
+    selected: Boolean,
+    style: io.legado.app.ui.widget.compose.AppDialogStyle,
+    palette: io.legado.app.ui.widget.compose.LegadoMiuixPalette,
+    onSelect: () -> Unit,
+    onToggle: (Boolean) -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onDrag: (dragY: Float, rowHeightPx: Float) -> Unit
+) {
+    val density = LocalDensity.current
+    val rowHeightPx = with(density) { 72.dp.toPx() }
+    var dragAccumulated by remember(rule.id) { mutableStateOf(0f) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(rule.id) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { dragAccumulated = 0f },
+                    onDragEnd = { dragAccumulated = 0f },
+                    onDragCancel = { dragAccumulated = 0f },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        dragAccumulated += dragAmount.y
+                        if (dragAccumulated > rowHeightPx) {
+                            onDrag(1f, rowHeightPx)
+                            dragAccumulated -= rowHeightPx
+                        } else if (dragAccumulated < -rowHeightPx) {
+                            onDrag(-1f, rowHeightPx)
+                            dragAccumulated += rowHeightPx
+                        }
+                    }
+                )
+            }
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(
+                selected = selected,
+                onClick = onSelect,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = style.accent,
+                    unselectedColor = style.secondaryText
+                )
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = rule.name,
+                    color = style.primaryText,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!rule.example.isNullOrBlank()) {
+                    Text(
+                        text = rule.example.orEmpty(),
+                        color = style.secondaryText,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            LegadoMiuixSwitch(
+                checked = rule.enable,
+                onCheckedChange = onToggle,
+                palette = palette
+            )
+            IconButton(onClick = onEdit) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_edit),
+                    contentDescription = stringResource(R.string.edit),
+                    tint = style.primaryText
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_clear_all),
+                    contentDescription = stringResource(R.string.delete),
+                    tint = style.primaryText
+                )
+            }
+        }
+    }
 }

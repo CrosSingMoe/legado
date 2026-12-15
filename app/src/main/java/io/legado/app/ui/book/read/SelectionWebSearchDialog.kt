@@ -1,21 +1,16 @@
 package io.legado.app.ui.book.read
 
 import android.annotation.SuppressLint
-import android.app.Dialog
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.Outline
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
-import android.view.inputmethod.EditorInfo
 import android.webkit.WebChromeClient
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
@@ -24,35 +19,68 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.appcompat.widget.PopupMenu
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.R
 import io.legado.app.constant.AppLog
-import io.legado.app.databinding.DialogSelectionWebSearchBinding
 import io.legado.app.help.http.okHttpClient
 import io.legado.app.help.http.text
 import io.legado.app.help.webView.PooledWebView
 import io.legado.app.help.webView.WebViewPool
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.book.read.config.ReaderSheetStyle
-import io.legado.app.utils.ColorUtils
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.dpToPx
-import io.legado.app.utils.gone
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.net.URL
 
-class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_selection_web_search) {
+/**
+ * 划词搜索 WebView 弹窗（Compose 版）。
+ *
+ * 取代 dialog_selection_web_search.xml：搜索栏 / 引擎选择 / 进度条 Compose 化，
+ * WebView 通过 AndroidView 复用 WebViewPool。
+ */
+class SelectionWebSearchDialog private constructor() : ComposeDialogFragment() {
 
     constructor(query: String) : this() {
         arguments = Bundle().apply {
@@ -60,17 +88,25 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
         }
     }
 
-    private val binding by viewBinding(DialogSelectionWebSearchBinding::bind)
+    override val dialogGravity: Int = Gravity.BOTTOM
+    override val dialogWindowAnimations: Int = R.style.AnimDialogBottom
+    override val dialogWidth: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
+
     private lateinit var pooledWebView: PooledWebView
     private lateinit var webView: WebView
     private var currentEngineId: String = ""
     private var currentQuery: String = ""
-    private var behavior: BottomSheetBehavior<View>? = null
     private var clearHistoryOnNextFinish = false
     private var currentSearchEngine: ContentSelectConfig.SearchEngine? = null
     private var currentSearchRootHost: String? = null
     private var webViewUserAgent: String = ""
     private var pendingShowAfterLoad = false
+
+    private var queryText by mutableStateOf("")
+    private var engines by mutableStateOf<List<ContentSelectConfig.SearchEngine>>(emptyList())
+    private var progress by mutableIntStateOf(0)
+    private var showProgress by mutableStateOf(false)
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -78,65 +114,138 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
         webView = pooledWebView.realWebView
     }
 
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val dialog = super.onCreateDialog(savedInstanceState)
-        dialog.setOnKeyListener { _, keyCode, event ->
-            if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-                handleBack()
-                true
-            } else {
-                false
-            }
-        }
-        return dialog
-    }
-
     override fun onStart() {
         super.onStart()
-        dialog?.window?.setDimAmount(0.32f)
-        val sheet = dialog?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            ?: return
-        val height = (resources.displayMetrics.heightPixels * 0.9f).toInt()
-        sheet.layoutParams = sheet.layoutParams.apply {
-            this.height = height
-            this.width = ViewGroup.LayoutParams.MATCH_PARENT
+        dialog?.window?.let { window ->
+            val height = (resources.displayMetrics.heightPixels * 0.9f).toInt()
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, height)
+            window.setDimAmount(0.32f)
+            window.attributes = window.attributes.apply { gravity = Gravity.BOTTOM }
         }
-        applySheetHostStyle(sheet)
-        behavior = BottomSheetBehavior.from(sheet).apply {
-            state = BottomSheetBehavior.STATE_EXPANDED
-            skipCollapsed = true
-            isHideable = true
-            peekHeight = height
-        }
-        updateSheetDragState()
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val sheetPalette = ReaderSheetStyle.resolve(requireContext())
+                val textColor = Color(sheetPalette.textColor)
+                val style = rememberAppDialogStyle()
+                val palette = style.toMiuixPalette()
+                val shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(sheetPalette.surface), shape)
+                        .border(1.dp, Color(sheetPalette.stroke), shape)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { handleBack() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_arrow_back),
+                                contentDescription = stringResource(R.string.back),
+                                tint = textColor
+                            )
+                        }
+                        OutlinedTextField(
+                            value = queryText,
+                            onValueChange = { queryText = it },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.search),
+                                    color = Color(sheetPalette.secondaryTextColor)
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = { loadSearch(queryText) }
+                            ),
+                            shape = RoundedCornerShape(style.actionRadius),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = textColor,
+                                unfocusedTextColor = textColor,
+                                focusedContainerColor = Color(sheetPalette.panel),
+                                unfocusedContainerColor = Color(sheetPalette.panel),
+                                cursorColor = Color(sheetPalette.accentColor),
+                                focusedBorderColor = Color(sheetPalette.accentColor).copy(alpha = 0.55f),
+                                unfocusedBorderColor = Color(sheetPalette.stroke),
+                                focusedPlaceholderColor = Color(sheetPalette.secondaryTextColor),
+                                unfocusedPlaceholderColor = Color(sheetPalette.secondaryTextColor)
+                            )
+                        )
+                        IconButton(onClick = { showMoreMenu() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_more_vert),
+                                contentDescription = stringResource(R.string.more_menu),
+                                tint = textColor
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        engines.forEach { engine ->
+                            EngineChip(
+                                name = engine.name,
+                                selected = engine.id == currentEngineId,
+                                palette = sheetPalette
+                            ) {
+                                currentEngineId = engine.id
+                                ContentSelectConfig.selectSearchEngine(requireContext(), engine.id)
+                                loadSearch(queryText)
+                            }
+                        }
+                    }
+                    if (showProgress) {
+                        LinearProgressIndicator(
+                            progress = { progress / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp),
+                            color = Color(sheetPalette.accentColor),
+                            trackColor = Color(sheetPalette.stroke).copy(alpha = 0.35f)
+                        )
+                    }
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { webView }
+                    )
+                }
+            }
+        }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding.root.applyUiBodyTypefaceDeep(requireContext().uiTypeface())
-        applyStyle()
-        binding.webViewContainer.addView(
-            webView,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
         prepareWebView()
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 pendingShowAfterLoad = true
                 hideWebViewWhileLoading()
-                binding.progressBar.visible()
-                binding.progressBar.progress = 8
+                showProgress = true
+                progress = 8
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
-                binding.progressBar.gone()
+                showProgress = false
                 injectHideCssRepeated()
                 showWebViewAfterCss()
-                updateSheetDragState()
                 if (clearHistoryOnNextFinish) {
                     clearHistoryOnNextFinish = false
                     webView.post { webView.clearHistory() }
@@ -149,7 +258,7 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
-                    binding.progressBar.gone()
+                    showProgress = false
                     AppLog.putDebug(
                         "Selection web search load error " +
                             "url=${request.url} " +
@@ -185,23 +294,21 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                binding.progressBar.progress = newProgress
+                progress = newProgress
                 if (newProgress >= 100) {
-                    binding.progressBar.gone()
+                    showProgress = false
                     showWebViewAfterCss()
                 } else {
                     pendingShowAfterLoad = true
                     hideWebViewWhileLoading()
-                    binding.progressBar.visible()
+                    showProgress = true
                 }
             }
         }
         currentQuery = arguments?.getString("query").orEmpty().trim()
-        binding.editQuery.setText(currentQuery)
-        binding.editQuery.setSelection(binding.editQuery.text?.length ?: 0)
+        queryText = currentQuery
         currentEngineId = ContentSelectConfig.currentSearchEngine(requireContext()).id
         renderEngines()
-        bindActions()
         loadSearch(currentQuery)
     }
 
@@ -210,7 +317,7 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
         webView.run {
             stopLoading()
             clearHistory()
-            setBackgroundColor(Color.TRANSPARENT)
+            setBackgroundColor(AndroidColor.TRANSPARENT)
             visibility = View.VISIBLE
             alpha = 0f
             isNestedScrollingEnabled = true
@@ -227,17 +334,12 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
                 userAgentString = WebSettings.getDefaultUserAgent(requireContext())
             }
             webViewUserAgent = settings.userAgentString
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                setOnScrollChangeListener { _, _, _, _, _ ->
-                    updateSheetDragState()
-                }
-            }
             setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN,
                     MotionEvent.ACTION_MOVE,
                     MotionEvent.ACTION_UP,
-                    MotionEvent.ACTION_CANCEL -> updateSheetDragState()
+                    MotionEvent.ACTION_CANCEL -> Unit
                 }
                 false
             }
@@ -246,141 +348,34 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
         }
     }
 
-    private fun applyStyle() = binding.run {
-        val palette = ReaderSheetStyle.resolve(requireContext())
-        sheetSurface.background = topSheetDrawable(
-            palette.surface,
-            palette.stroke,
-            UiCorner.panelRadius(requireContext())
-        )
-        val iconTint = palette.textColor
-        btnBack.setColorFilter(iconTint)
-        btnMore.setColorFilter(iconTint)
-        editQuery.setTextColor(palette.textColor)
-        editQuery.setHintTextColor(palette.secondaryTextColor)
-        progressBar.progressTintList = ColorStateList.valueOf(palette.accentColor)
-        progressBar.progressBackgroundTintList = ColorStateList.valueOf(ColorUtils.adjustAlpha(palette.stroke, 0.35f))
-    }
-
-    private fun applySheetHostStyle(sheet: View) {
-        val radius = UiCorner.panelRadius(requireContext())
-        sheet.backgroundTintList = null
-        sheet.background = topSheetDrawable(Color.TRANSPARENT, null, radius)
-        sheet.clipToOutline = radius > 0f
-        setTopRoundOutline(sheet, radius)
-        binding.sheetSurface.clipToPadding = false
-        binding.sheetSurface.clipToOutline = radius > 0f
-        setTopRoundOutline(binding.sheetSurface, radius)
-    }
-
-    private fun topSheetDrawable(
-        fillColor: Int,
-        strokeColor: Int?,
-        radius: Float
-    ): GradientDrawable {
-        return GradientDrawable().apply {
-            cornerRadii = floatArrayOf(
-                radius, radius,
-                radius, radius,
-                0f, 0f,
-                0f, 0f
-            )
-            setColor(fillColor)
-            strokeColor?.let { setStroke(1.dpToPx(), it) }
-        }
-    }
-
-    private fun setTopRoundOutline(view: View, radius: Float) {
-        if (radius <= 0f) {
-            view.outlineProvider = null
-            return
-        }
-        view.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height + radius.toInt(), radius)
-            }
-        }
-    }
-
-    private fun bindActions() = binding.run {
-        btnBack.setOnClickListener { handleBack() }
-        btnMore.setOnClickListener { showMoreMenu() }
-        editQuery.setOnEditorActionListener { _, actionId, event ->
-            val enterUp = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_UP
-            if (actionId == EditorInfo.IME_ACTION_SEARCH || enterUp) {
-                loadSearch(editQuery.text?.toString().orEmpty())
-                true
-            } else {
-                false
-            }
-        }
-    }
-
     private fun showMoreMenu() {
-        PopupMenu(requireContext(), binding.btnMore, Gravity.NO_GRAVITY).apply {
-            menu.add(0, MENU_REFRESH, 0, R.string.refresh)
-            menu.add(0, MENU_EDIT, 1, R.string.edit)
-            setOnMenuItemClickListener {
-                when (it.itemId) {
-                    MENU_REFRESH -> webView.reload()
-                    MENU_EDIT -> showEngineManageDialog()
-                }
-                true
+        showComposeActionListDialog(
+            title = getString(R.string.more_menu),
+            labels = listOf(
+                getString(R.string.refresh),
+                getString(R.string.edit)
+            )
+        ) { index ->
+            when (index) {
+                0 -> webView.reload()
+                1 -> showEngineManageDialog()
             }
-            show()
         }
     }
 
     private fun showEngineManageDialog() {
         SelectionSearchEngineManageDialog {
-            val engines = ContentSelectConfig.searchEngines(requireContext())
-            if (engines.none { it.id == currentEngineId }) {
-                currentEngineId = engines.first().id
+            val list = ContentSelectConfig.searchEngines(requireContext())
+            if (list.none { it.id == currentEngineId }) {
+                currentEngineId = list.first().id
             }
             renderEngines()
             currentQuery.takeIf { it.isNotBlank() }?.let { loadSearch(it) }
         }.show(parentFragmentManager, "selectionSearchEngineManage")
     }
 
-    private fun renderEngines() = binding.engineContainer.run {
-        removeAllViews()
-        val engines = ContentSelectConfig.searchEngines(requireContext())
-        engines.forEach { engine ->
-            addView(createEngineChip(engine))
-        }
-    }
-
-    private fun createEngineChip(engine: ContentSelectConfig.SearchEngine): TextView {
-        val palette = ReaderSheetStyle.resolve(requireContext())
-        val selected = engine.id == currentEngineId
-        return TextView(requireContext()).apply {
-            text = engine.name
-            textSize = 13f
-            typeface = requireContext().uiTypeface()
-            gravity = Gravity.CENTER
-            maxLines = 1
-            includeFontPadding = false
-            setTextColor(if (selected) palette.accentColor else palette.secondaryTextColor)
-            val fill = if (selected) palette.panelStrong else palette.panel
-            background = UiCorner.actionSelector(
-                fill,
-                palette.panel,
-                UiCorner.actionRadius(requireContext())
-            )
-            setPadding(14.dpToPx(), 8.dpToPx(), 14.dpToPx(), 8.dpToPx())
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginEnd = 8.dpToPx()
-            }
-            setOnClickListener {
-                currentEngineId = engine.id
-                ContentSelectConfig.selectSearchEngine(requireContext(), engine.id)
-                renderEngines()
-                loadSearch(binding.editQuery.text?.toString().orEmpty())
-            }
-        }
+    private fun renderEngines() {
+        engines = ContentSelectConfig.searchEngines(requireContext())
     }
 
     private fun loadSearch(rawQuery: String) {
@@ -390,9 +385,8 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
             return
         }
         currentQuery = query
-        if (binding.editQuery.text?.toString() != query) {
-            binding.editQuery.setText(query)
-            binding.editQuery.setSelection(query.length)
+        if (queryText != query) {
+            queryText = query
         }
         val engine = ContentSelectConfig.searchEngines(requireContext())
             .firstOrNull { it.id == currentEngineId }
@@ -421,10 +415,6 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
                 webView.alpha = 1f
             }
         }, 80L)
-    }
-
-    private fun updateSheetDragState() {
-        behavior?.isDraggable = !::webView.isInitialized || !webView.canScrollVertically(-1)
     }
 
     private fun injectHideCssRepeated() {
@@ -603,23 +593,49 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
     }
 
     override fun onDestroyView() {
-        behavior = null
         clearHistoryOnNextFinish = false
         pendingShowAfterLoad = false
         currentSearchEngine = null
         currentSearchRootHost = null
-        webView.setOnTouchListener(null)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            webView.setOnScrollChangeListener(null)
+        if (::webView.isInitialized) {
+            webView.setOnTouchListener(null)
+            webView.stopLoading()
+            (webView.parent as? ViewGroup)?.removeView(webView)
         }
-        webView.stopLoading()
-        binding.webViewContainer.removeView(webView)
-        WebViewPool.release(pooledWebView)
+        if (::pooledWebView.isInitialized) {
+            WebViewPool.release(pooledWebView)
+        }
         super.onDestroyView()
     }
 
     private companion object {
         const val MENU_REFRESH = 1
         const val MENU_EDIT = 2
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun EngineChip(
+    name: String,
+    selected: Boolean,
+    palette: ReaderSheetStyle.Palette,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(
+                Color(if (selected) palette.panelStrong else palette.panel)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = name,
+            color = Color(if (selected) palette.accentColor else palette.secondaryTextColor),
+            fontSize = 13.sp,
+            maxLines = 1
+        )
     }
 }
