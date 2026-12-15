@@ -81,3 +81,25 @@
 
 ### 后续
 按上文 Phase 1~4 继续，每步要求：迁移一个完整组件 → 编译通过 → 本地提交。
+### Phase 1 · 弹窗迁移 ✅ 全部完成（dialog_*.xml 清零）
+
+`app/src/main/res/layout/dialog_*.xml` 从 28 个降到 **0 个**。
+
+迁移方式分三档：
+1. **纯 Compose 重写**（表单/列表型）：DictDialog、ContentEditDialog、SettingsDialog、SelectSectionExportDialog、ImageAlphaBlurDialog、SimulatedReadingDialog、TxtTocRuleEditDialog、TxtTocRuleDialog、ChangeCoverDialog、UrlOptionDialog、SelectionSearchEngineManageDialog、AiImagePreviewDialog、ReadSelectionImageDialog 等
+2. **Compose 外壳 + AndroidView/RecyclerView**（保留复杂列表与交互）：ChangeBookSourceDialog、ChangeChapterSourceDialog、CacheChapterDialog、SourceLoginDialog、FilePickerDialog、SelectionWebSearchDialog、ReadAloudDialog、PhotoDialog、CodeDialog、KeyboardAssistsConfig、ServersDialog、EffectiveReplacesDialog、ReadRecordDialog，统一由 ComposeRecyclerDialogFragment 提供标题/底栏/空态
+3. **代码构建容器**（体量过大、逻辑与 XML 深度耦合）：ThemePackageEditView（主题编辑表单）、BottomWebViewSheetView（网页浮层容器）——XML 已删，内部仍为 View，后续可继续 Compose 表单化
+
+新增基础设施：
+- ComposeRecyclerDialogFragment — 列表型弹窗 Compose 外壳（标题/副标题/顶部动作/底部按钮/RecyclerView 插槽）
+- ComposeDialogFragment.execute — 对齐 BaseDialogFragment 的协程辅助
+- ComposeTextInputDialog 增加 onCancel / onDismissAction
+- ComposeDialogAdapters 增加 FragmentActivity 版 showComposeTextInputDialog / showComposeSuggestionTextInputDialog，并统一把 onPositive 放到末位以支持尾随 lambda
+
+顺带清理不再使用的 item 布局与适配器：item_font.xml/FontAdapter、item_toc_regex、item_cover/CoverAdapter、item_path_picker、item_file_picker。
+
+### 后续
+- Phase 2 剩余：MyFragment、ConfigActivity 外壳（activity_config 等）去 XML
+- Phase 3：管理类 Activity 逐个 Compose 化（书籍/书源/规则等管理页）
+- Phase 4：AboutActivity、ReadRecordActivity、ReadStyleDialog
+- 可继续：ThemePackageEditView / BottomWebViewSheetView 内部表单 Compose 化，替换临时 View 构造
