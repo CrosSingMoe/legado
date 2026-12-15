@@ -12,11 +12,10 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityCoverCollectionDetailBinding
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.help.config.CoverCollectionManager
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.launch
 
 /**
@@ -25,9 +24,9 @@ import kotlinx.coroutines.launch
  * 已迁移到 Compose（Phase 0 基础设施验证）：
  * 去掉 RecyclerView + Adapter，内容由 [CoverCollectionDetailScreen] 渲染。
  */
-class CoverCollectionDetailActivity : BaseActivity<ActivityCoverCollectionDetailBinding>() {
+class CoverCollectionDetailActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding by viewBinding(ActivityCoverCollectionDetailBinding::inflate)
+    override val binding = ComposeRootBinding(this)
 
     private var isNight = false
     private var collectionId: String? = null
@@ -56,27 +55,15 @@ class CoverCollectionDetailActivity : BaseActivity<ActivityCoverCollectionDetail
     }
 
     private fun initComposeContent() {
-        binding.titleBar.visibility = View.GONE
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        val composeView = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+        binding.setContent {
+            CoverCollectionDetailScreen(
+                title = titleState.value,
+                images = imagesState.value,
+                onBack = ::finish,
+                onImport = { importImages.launch("image/*") },
+                onDelete = ::confirmDeleteImage
             )
-            setContent {
-                CoverCollectionDetailScreen(
-                    title = titleState.value,
-                    images = imagesState.value,
-                    onBack = ::finish,
-                    onImport = { importImages.launch("image/*") },
-                    onDelete = ::confirmDeleteImage
-                )
-            }
         }
-        container.addView(composeView, index)
     }
 
     private fun loadCollection() {

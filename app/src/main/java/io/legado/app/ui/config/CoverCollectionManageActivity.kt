@@ -11,7 +11,25 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityCoverCollectionManageBinding
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.config.CoverCollectionManager
 import io.legado.app.lib.cloud.CloudStorageType
@@ -23,16 +41,15 @@ import io.legado.app.utils.externalFiles
 import io.legado.app.utils.getFile
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
-class CoverCollectionManageActivity : BaseActivity<ActivityCoverCollectionManageBinding>() {
+class CoverCollectionManageActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding by viewBinding(ActivityCoverCollectionManageBinding::inflate)
+    override val binding = ComposeRootBinding(this)
 
     private val isNightState = mutableStateOf(false)
     private val entriesState = mutableStateOf<List<CoverCollectionManager.Entry>>(emptyList())
@@ -51,18 +68,41 @@ class CoverCollectionManageActivity : BaseActivity<ActivityCoverCollectionManage
     }
 
     private fun initComposeContent() {
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        // Remove TabBar, RecyclerView, and AddButton (keep TitleBar at index 0)
-        while (container.childCount > 1) {
-            container.removeViewAt(1)
-        }
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
+        binding.setContent {
+            val palette = rememberAppManagementPalette()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.settings.page)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { finish() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.back),
+                            tint = palette.settings.primaryText
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.cover_collection_manage),
+                        modifier = Modifier.weight(1f),
+                        color = palette.settings.primaryText,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    IconButton(onClick = { showContainerSelector() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_outline_cloud_24),
+                            contentDescription = stringResource(R.string.s3_bucket),
+                            tint = palette.settings.primaryText
+                        )
+                    }
+                }
                 CoverCollectionManageScreen(
                     isNight = isNightState.value,
                     entries = entriesState.value,
@@ -76,7 +116,6 @@ class CoverCollectionManageActivity : BaseActivity<ActivityCoverCollectionManage
                 )
             }
         }
-        container.addView(cv)
     }
 
     override fun onResume() {
