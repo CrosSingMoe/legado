@@ -13,19 +13,18 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
+import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.constant.EventBus
-import io.legado.app.databinding.ActivityAiImageProviderEditBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.code.CodeEditActivity
 import io.legado.app.ui.main.ai.AiImageProviderConfig
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
-class AiImageProviderEditActivity : BaseActivity<ActivityAiImageProviderEditBinding>() {
+class AiImageProviderEditActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding by viewBinding(ActivityAiImageProviderEditBinding::inflate)
+    override val binding = ComposeRootBinding(this)
     private var providerId: String? = null
 
     // Compose state
@@ -64,22 +63,7 @@ class AiImageProviderEditActivity : BaseActivity<ActivityAiImageProviderEditBind
     }
 
     private fun initComposeContent() {
-        val container = binding.root as? ViewGroup ?: return
-        val titleBar = binding.titleBar
-        val index = container.indexOfChild(titleBar)
-        // Remove all children after the title bar (the ScrollView and save button)
-        while (container.childCount > index + 1) {
-            container.removeViewAt(index + 1)
-        }
-        // Also remove the title bar itself since Compose handles the top bar
-        container.removeView(titleBar)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
+        binding.setContent {
                 val isOpenAi = providerType == AiImageProviderConfig.TYPE_OPENAI
                 AiImageProviderEditScreen(
                     name = nameText,
@@ -127,9 +111,7 @@ class AiImageProviderEditActivity : BaseActivity<ActivityAiImageProviderEditBind
                     onSave = { save() },
                     onBack = { finish() }
                 )
-            }
         }
-        container.addView(cv)
     }
 
     private fun bind(provider: AiImageProviderConfig?) {
