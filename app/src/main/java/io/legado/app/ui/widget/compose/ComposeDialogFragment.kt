@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.app.Dialog
+import android.content.DialogInterface
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.DialogFragment
@@ -28,6 +29,17 @@ abstract class ComposeDialogFragment : DialogFragment() {
     protected open val maxWidthDp: Int? get() = dialogSize?.maxWidthDp
     protected open val dialogGravity: Int = Gravity.CENTER
     protected open val dialogWindowAnimations: Int = R.style.AnimDialogCenter
+
+    private var onDismissListener: DialogInterface.OnDismissListener? = null
+
+    open fun setOnDismissListener(listener: DialogInterface.OnDismissListener?) {
+        onDismissListener = listener
+    }
+
+    override fun onDismiss(dialog: DialogInterface) {
+        super.onDismiss(dialog)
+        onDismissListener?.onDismiss(dialog)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

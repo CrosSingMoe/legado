@@ -88,7 +88,7 @@ class TextDialog() : ComposeDialogFragment() {
     private var autoClose: Boolean = false
     private var onDismissListener: DialogInterface.OnDismissListener? = null
 
-    fun setOnDismissListener(listener: DialogInterface.OnDismissListener?) {
+    override fun setOnDismissListener(listener: DialogInterface.OnDismissListener?) {
         this.onDismissListener = listener
     }
 
