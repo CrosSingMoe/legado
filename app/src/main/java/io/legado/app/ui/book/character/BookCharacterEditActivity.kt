@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.base.BaseActivity
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
@@ -28,7 +29,6 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiGeneratedImage
 import io.legado.app.data.entities.AiImageGroup
 import io.legado.app.data.entities.BookCharacter
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.databinding.ItemAiGeneratedImageBinding
 import io.legado.app.help.ai.AiImageGalleryManager
 import io.legado.app.help.ai.AiImageGalleryManager.GalleryFilter
@@ -196,19 +196,15 @@ class BookCharacterEditActivity : BaseActivity<ViewBinding>(
     }
 
     private fun showOnlineAvatarDialog() {
-        val dialogBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = "输入在线图片链接"
-            editView.setText(draft.avatar.takeIf { it.startsWith("http", ignoreCase = true) }.orEmpty())
-        }
-        alert("在线头像") {
-            customView { dialogBinding.root }
-            okButton {
-                val value = dialogBinding.editView.text?.toString()?.trim().orEmpty()
-                if (value.isNotBlank()) {
-                    draft = draft.copy(avatar = value)
-                }
+        showComposeTextInputDialog(
+            title = "在线头像",
+            hint = "输入在线图片链接",
+            initialValue = draft.avatar.takeIf { it.startsWith("http", ignoreCase = true) }.orEmpty()
+        ) { text ->
+            val value = text.trim()
+            if (value.isNotBlank()) {
+                draft = draft.copy(avatar = value)
             }
-            cancelButton()
         }
     }
 
@@ -340,18 +336,15 @@ class BookCharacterEditActivity : BaseActivity<ViewBinding>(
             toastOnUi("未配置生图供应商")
             return
         }
-        val dialogBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = "输入角色头像提示词"
-            editView.minLines = 5
-            editView.setText(buildAvatarPrompt())
-        }
-        alert("生成角色头像") {
-            customView { dialogBinding.root }
-            okButton {
-                val prompt = dialogBinding.editView.text?.toString()?.trim().orEmpty()
-                if (prompt.isNotBlank()) generateAvatar(prompt)
-            }
-            cancelButton()
+        showComposeTextInputDialog(
+            title = "生成角色头像",
+            hint = "输入角色头像提示词",
+            initialValue = buildAvatarPrompt(),
+            minLines = 5,
+            maxLines = 10
+        ) { text ->
+            val prompt = text.trim()
+            if (prompt.isNotBlank()) generateAvatar(prompt)
         }
     }
 

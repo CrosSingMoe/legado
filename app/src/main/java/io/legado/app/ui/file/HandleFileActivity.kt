@@ -10,10 +10,10 @@ import androidx.activity.viewModels
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.databinding.ActivityTranslucenceBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.IntentData
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.dialogs.alert
@@ -190,72 +190,79 @@ class HandleFileActivity :
 
     private fun showInputDirectoryDialog() {
         var selectionSubmitted = false
-        val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = getString(R.string.enter_directory_path)
-        }
-
-        alert(getString(R.string.manual_input)) {
-            customView { alertBinding.root }
-            okButton {
-                val inputPath = alertBinding.editView.text.toString()
-                if (inputPath.isBlank()) {
-                    toastOnUi(getString(R.string.empty_directory_input))
-                    return@okButton
+        showComposeTextInputDialog(
+            title = getString(R.string.manual_input),
+            hint = getString(R.string.enter_directory_path),
+            validateInput = { inputPath ->
+                when {
+                    inputPath.isBlank() -> {
+                        toastOnUi(getString(R.string.empty_directory_input))
+                        false
+                    }
+                    else -> {
+                        val file = File(inputPath)
+                        if (file.exists() &&
+                            file.isDirectory &&
+                            isExternalStorage(file) &&
+                            file.checkWrite()
+                        ) {
+                            true
+                        } else {
+                            toastOnUi(getString(R.string.invalid_directory))
+                            false
+                        }
+                    }
                 }
-                val file = File(inputPath)
-                if (file.exists() &&
-                    file.isDirectory &&
-                    isExternalStorage(file) &&
-                    file.checkWrite()
-                ) {
-                    selectionSubmitted = true
-                    onResult(Intent().setData(Uri.fromFile(file)))
-                } else {
-                    toastOnUi(getString(R.string.invalid_directory))
-                }
-            }
-            onDismiss {
+            },
+            onPositive = { inputPath ->
+                selectionSubmitted = true
+                onResult(Intent().setData(Uri.fromFile(File(inputPath))))
+            },
+            onDismissAction = {
                 // Confirming dismisses the input dialog too. An export must stay
                 // alive until its asynchronous save has completed or reported an error.
                 if (!selectionSubmitted) finish()
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun showInputImgSrcDialog() {
-        val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = getString(R.string.enter_img_src_path)
-        }
-
-        alert(getString(R.string.manual_input)) {
-            customView { alertBinding.root }
-            okButton {
-                val inputPath = alertBinding.editView.text.toString()
-                if (inputPath.isBlank()) {
-                    toastOnUi(getString(R.string.empty_img_src_input))
-                    return@okButton
+        showComposeTextInputDialog(
+            title = getString(R.string.manual_input),
+            hint = getString(R.string.enter_img_src_path),
+            validateInput = { inputPath ->
+                when {
+                    inputPath.isBlank() -> {
+                        toastOnUi(getString(R.string.empty_img_src_input))
+                        false
+                    }
+                    inputPath.startsWith("http", true) -> true
+                    else -> {
+                        val file = File(inputPath)
+                        if (file.exists() &&
+                            file.isFile &&
+                            isExternalStorage(file) &&
+                            file.canRead()
+                        ) {
+                            true
+                        } else {
+                            toastOnUi(getString(R.string.invalid_file_path))
+                            false
+                        }
+                    }
                 }
+            },
+            onPositive = { inputPath ->
                 if (inputPath.startsWith("http", true)) {
                     onResult(Intent().setData(inputPath.toUri()))
-                    return@okButton
-                }
-                val file = File(inputPath)
-                if (file.exists() &&
-                    file.isFile &&
-                    isExternalStorage(file) &&
-                    file.canRead()
-                ) {
-                    onResult(Intent().setData(Uri.fromFile(file)))
                 } else {
-                    toastOnUi(getString(R.string.invalid_file_path))
+                    onResult(Intent().setData(Uri.fromFile(File(inputPath))))
                 }
-            }
-            onDismiss {
+            },
+            onDismissAction = {
                 finish()
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun isExternalStorage(path: File): Boolean {

@@ -171,8 +171,10 @@ fun Fragment.showComposeTextInputDialog(
     minLines: Int = if (readOnly) 2 else 1,
     maxLines: Int = if (readOnly) 6 else 4,
     validateInput: ((String) -> Boolean)? = null,
-    onPositive: (String) -> Unit,
-    onNeutral: (() -> Unit)? = null
+    onNeutral: (() -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
+    onDismissAction: (() -> Unit)? = null,
+    onPositive: (String) -> Unit
 ) {
     showDialogFragment(
         ComposeTextInputDialog.create(
@@ -188,7 +190,43 @@ fun Fragment.showComposeTextInputDialog(
             maxLines = maxLines,
             validateInput = validateInput,
             onPositive = onPositive,
-            onNeutral = onNeutral
+            onNeutral = onNeutral,
+            onCancel = onCancel,
+            onDismissAction = onDismissAction
+        )
+    )
+}
+
+fun Fragment.showComposeSuggestionTextInputDialog(
+    title: CharSequence,
+    hint: CharSequence = "",
+    initialValue: CharSequence = "",
+    suggestions: List<CharSequence> = emptyList(),
+    message: CharSequence? = null,
+    deletable: Boolean = false,
+    positiveText: CharSequence = getString(android.R.string.ok),
+    negativeText: CharSequence = getString(android.R.string.cancel),
+    neutralText: CharSequence? = null,
+    validateInput: ((String) -> Boolean)? = null,
+    onNeutral: (() -> Unit)? = null,
+    onSuggestionDeleted: ((String) -> Unit)? = null,
+    onPositive: (String) -> Unit
+) {
+    showDialogFragment(
+        ComposeSuggestionTextInputDialog.create(
+            title = title.toString(),
+            hint = hint.toString(),
+            initialValue = initialValue.toString(),
+            suggestions = suggestions.map { it.toString() },
+            message = message?.toString(),
+            deletable = deletable,
+            positiveText = positiveText.toString(),
+            negativeText = negativeText.toString(),
+            neutralText = neutralText?.toString(),
+            validateInput = validateInput,
+            onPositive = onPositive,
+            onNeutral = onNeutral,
+            onSuggestionDeleted = onSuggestionDeleted
         )
     )
 }
@@ -419,8 +457,10 @@ fun AppCompatActivity.showComposeTextInputDialog(
     minLines: Int = if (readOnly) 2 else 1,
     maxLines: Int = if (readOnly) 6 else 4,
     validateInput: ((String) -> Boolean)? = null,
-    onPositive: (String) -> Unit,
-    onNeutral: (() -> Unit)? = null
+    onNeutral: (() -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
+    onDismissAction: (() -> Unit)? = null,
+    onPositive: (String) -> Unit
 ) {
     showDialogFragment(
         ComposeTextInputDialog.create(
@@ -436,7 +476,9 @@ fun AppCompatActivity.showComposeTextInputDialog(
             maxLines = maxLines,
             validateInput = validateInput,
             onPositive = onPositive,
-            onNeutral = onNeutral
+            onNeutral = onNeutral,
+            onCancel = onCancel,
+            onDismissAction = onDismissAction
         )
     )
 }
@@ -452,9 +494,9 @@ fun AppCompatActivity.showComposeSuggestionTextInputDialog(
     negativeText: CharSequence = getString(android.R.string.cancel),
     neutralText: CharSequence? = null,
     validateInput: ((String) -> Boolean)? = null,
-    onPositive: (String) -> Unit,
     onNeutral: (() -> Unit)? = null,
-    onSuggestionDeleted: ((String) -> Unit)? = null
+    onSuggestionDeleted: ((String) -> Unit)? = null,
+    onPositive: (String) -> Unit
 ) {
     showDialogFragment(
         ComposeSuggestionTextInputDialog.create(
@@ -557,6 +599,74 @@ fun AppCompatActivity.showComposeNumberPickerDialog(
             onCustom = onCustom
         )
     )
+}
+
+fun androidx.fragment.app.FragmentActivity.showComposeTextInputDialog(
+    title: CharSequence,
+    hint: CharSequence = "",
+    initialValue: CharSequence = "",
+    message: CharSequence? = null,
+    readOnly: Boolean = false,
+    positiveText: CharSequence = getString(android.R.string.ok),
+    negativeText: CharSequence = getString(android.R.string.cancel),
+    neutralText: CharSequence? = null,
+    minLines: Int = if (readOnly) 2 else 1,
+    maxLines: Int = if (readOnly) 6 else 4,
+    validateInput: ((String) -> Boolean)? = null,
+    onNeutral: (() -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
+    onDismissAction: (() -> Unit)? = null,
+    onPositive: (String) -> Unit
+) {
+    ComposeTextInputDialog.create(
+        title = title.toString(),
+        hint = hint.toString(),
+        initialValue = initialValue.toString(),
+        message = message?.toString(),
+        readOnly = readOnly,
+        positiveText = positiveText.toString(),
+        negativeText = negativeText.toString(),
+        neutralText = neutralText?.toString(),
+        minLines = minLines,
+        maxLines = maxLines,
+        validateInput = validateInput,
+        onPositive = onPositive,
+        onNeutral = onNeutral,
+        onCancel = onCancel,
+        onDismissAction = onDismissAction
+    ).show(supportFragmentManager, "ComposeTextInputDialog")
+}
+
+fun androidx.fragment.app.FragmentActivity.showComposeSuggestionTextInputDialog(
+    title: CharSequence,
+    hint: CharSequence = "",
+    initialValue: CharSequence = "",
+    suggestions: List<CharSequence> = emptyList(),
+    message: CharSequence? = null,
+    deletable: Boolean = false,
+    positiveText: CharSequence = getString(android.R.string.ok),
+    negativeText: CharSequence = getString(android.R.string.cancel),
+    neutralText: CharSequence? = null,
+    validateInput: ((String) -> Boolean)? = null,
+    onNeutral: (() -> Unit)? = null,
+    onSuggestionDeleted: ((String) -> Unit)? = null,
+    onPositive: (String) -> Unit
+) {
+    ComposeSuggestionTextInputDialog.create(
+        title = title.toString(),
+        hint = hint.toString(),
+        initialValue = initialValue.toString(),
+        suggestions = suggestions.map { it.toString() },
+        message = message?.toString(),
+        deletable = deletable,
+        positiveText = positiveText.toString(),
+        negativeText = negativeText.toString(),
+        neutralText = neutralText?.toString(),
+        validateInput = validateInput,
+        onPositive = onPositive,
+        onNeutral = onNeutral,
+        onSuggestionDeleted = onSuggestionDeleted
+    ).show(supportFragmentManager, "ComposeSuggestionTextInputDialog")
 }
 
 private tailrec fun Context.findAppCompatActivity(): AppCompatActivity? {

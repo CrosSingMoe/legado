@@ -16,10 +16,10 @@ import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.databinding.DialogFileChooserBinding
 import io.legado.app.databinding.ItemFilePickerBinding
 import io.legado.app.databinding.ItemPathPickerBinding
@@ -138,20 +138,19 @@ class FilePickerDialog : BaseDialogFragment(R.layout.dialog_file_chooser),
 
     override fun onMenuItemClick(item: MenuItem?): Boolean {
         when (item?.itemId) {
-            R.id.menu_create -> alert(R.string.create_folder) {
-                val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                    editView.hint = "文件夹名"
-                }
-                customView { alertBinding.root }
-                okButton {
-                    val text = alertBinding.editView.text?.toString()
-                    if (text.isNullOrBlank()) {
+            R.id.menu_create -> showComposeTextInputDialog(
+                title = getString(R.string.create_folder),
+                hint = "文件夹名",
+                validateInput = { text ->
+                    if (text.isBlank()) {
                         toastOnUi("文件夹名不能为空")
+                        false
                     } else {
-                        viewModel.createFolder(text.trim())
+                        true
                     }
                 }
-                cancelButton()
+            ) { text ->
+                viewModel.createFolder(text.trim())
             }
         }
         return true

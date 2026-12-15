@@ -53,6 +53,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.navigation.NavigationBarView
 import io.legado.app.BuildConfig
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppConst.appInfo
 import io.legado.app.constant.EventBus
@@ -60,7 +61,6 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.databinding.ActivityMainBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfig
@@ -2211,23 +2211,20 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             block.resume(null)
             return@sc
         }
-        alert(R.string.set_local_password, R.string.set_local_password_summary) {
-            val editTextBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.hint = "password"
-            }
-            customView {
-                editTextBinding.root
-            }
-            onDismiss {
+        showComposeTextInputDialog(
+            title = getString(R.string.set_local_password),
+            message = getString(R.string.set_local_password_summary),
+            hint = "password",
+            onPositive = { value ->
+                LocalConfig.password = value
+            },
+            onCancel = {
+                LocalConfig.password = ""
+            },
+            onDismissAction = {
                 block.resume(null)
             }
-            okButton {
-                LocalConfig.password = editTextBinding.editView.text.toString()
-            }
-            cancelButton {
-                LocalConfig.password = ""
-            }
-        }
+        )
     }
 
     private fun notifyAppCrash() {

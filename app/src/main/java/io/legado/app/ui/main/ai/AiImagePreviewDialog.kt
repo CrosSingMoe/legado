@@ -6,10 +6,10 @@ import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.data.entities.AiGeneratedImage
 import io.legado.app.databinding.DialogAiImagePreviewBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.ai.AiImageGalleryManager
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.lib.dialogs.alert
@@ -117,38 +117,29 @@ class AiImagePreviewDialog() : BaseDialogFragment(R.layout.dialog_ai_image_previ
     }
 
     private fun createGroup(onCreated: (String) -> Unit) {
-        val dialogBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = getString(R.string.ai_image_new_group)
-        }
-        alert(titleResource = R.string.ai_image_new_group) {
-            customView { dialogBinding.root }
-            okButton {
-                val name = dialogBinding.editView.text?.toString()?.trim().orEmpty()
-                if (name.isNotBlank()) {
-                    onCreated(AiImageGalleryManager.createGroup(name).id)
-                }
+        showComposeTextInputDialog(
+            title = getString(R.string.ai_image_new_group),
+            hint = getString(R.string.ai_image_new_group)
+        ) { text ->
+            val name = text.trim()
+            if (name.isNotBlank()) {
+                onCreated(AiImageGalleryManager.createGroup(name).id)
             }
-            cancelButton()
         }
     }
 
     private fun renameImage() {
         val target = image ?: return
         if (!target.favorite) return
-        val dialogBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.setText(target.name)
-            editView.setSelection(editView.text?.length ?: 0)
-        }
-        alert(titleResource = R.string.ai_image_rename) {
-            customView { dialogBinding.root }
-            okButton {
-                val name = dialogBinding.editView.text?.toString()?.trim().orEmpty()
-                if (name.isNotBlank()) {
-                    AiImageGalleryManager.renameImage(target.id, name)
-                    reload()
-                }
+        showComposeTextInputDialog(
+            title = getString(R.string.ai_image_rename),
+            initialValue = target.name
+        ) { text ->
+            val name = text.trim()
+            if (name.isNotBlank()) {
+                AiImageGalleryManager.renameImage(target.id, name)
+                reload()
             }
-            cancelButton()
         }
     }
 

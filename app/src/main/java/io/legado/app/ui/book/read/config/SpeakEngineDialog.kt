@@ -49,12 +49,12 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeSuggestionTextInputDialog
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.HttpTTS
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.readaloud.speech.SpeechRoute
@@ -269,25 +269,21 @@ class SpeakEngineDialog : BaseDialogFragment(0), SpeakEngineDialogActions {
             ?.splitNotBlank(",")
             ?.toMutableList()
             ?: mutableListOf()
-        alert(R.string.import_on_line) {
-            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.hint = "url"
-                editView.setFilterValues(cacheUrls)
-                editView.delCallBack = {
-                    cacheUrls.remove(it)
-                    aCache.put(ttsUrlKey, cacheUrls.joinToString(","))
-                }
+        showComposeSuggestionTextInputDialog(
+            title = getString(R.string.import_on_line),
+            hint = "url",
+            suggestions = cacheUrls,
+            deletable = true,
+            onSuggestionDeleted = { url ->
+                cacheUrls.remove(url)
+                aCache.put(ttsUrlKey, cacheUrls.joinToString(","))
             }
-            customView { alertBinding.root }
-            okButton {
-                alertBinding.editView.text?.toString()?.let { url ->
-                    if (url.isAbsUrl() && !cacheUrls.contains(url)) {
-                        cacheUrls.add(0, url)
-                        aCache.put(ttsUrlKey, cacheUrls.joinToString(","))
-                    }
-                    showDialogFragment(ImportHttpTtsDialog(url))
-                }
+        ) { url ->
+            if (url.isAbsUrl() && !cacheUrls.contains(url)) {
+                cacheUrls.add(0, url)
+                aCache.put(ttsUrlKey, cacheUrls.joinToString(","))
             }
+            showDialogFragment(ImportHttpTtsDialog(url))
         }
     }
 

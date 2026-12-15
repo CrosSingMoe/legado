@@ -19,7 +19,6 @@ import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.KeyboardAssist
-import io.legado.app.databinding.DialogMultipleEditTextBinding
 import io.legado.app.databinding.DialogRecyclerViewBinding
 import io.legado.app.databinding.Item1lineTextAndDelBinding
 import io.legado.app.help.config.AppConfig
@@ -28,6 +27,7 @@ import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
 import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.uiTypeface
+import io.legado.app.ui.widget.compose.showComposeTextFormDialog
 import io.legado.app.ui.widget.number.NumberPickerDialog
 import io.legado.app.ui.widget.recycler.ItemTouchCallback
 import io.legado.app.ui.widget.recycler.VerticalDivider
@@ -113,32 +113,26 @@ class KeyboardAssistsConfig(private val callBack: CallBack) : BaseDialogFragment
     }
 
     private fun editKey(keyboardAssist: KeyboardAssist?) {
-        alert {
-            setTitle("辅助按键")
-            val alertBinding = DialogMultipleEditTextBinding.inflate(layoutInflater).apply {
-                layout1.hint = "key"
-                edit1.setText(keyboardAssist?.key)
-                layout2.hint = "value"
-                layout2.visible()
-                edit2.setText(keyboardAssist?.value)
-                root.applyUiBodyTypefaceDeep(requireContext().uiTypeface())
-            }
-            setCustomView(alertBinding.root)
-            cancelButton()
-            okButton {
-                lifecycleScope.launch(IO) {
-                    val newKeyboardAssist = KeyboardAssist(
-                        key = alertBinding.edit1.text.toString(),
-                        value = alertBinding.edit2.text.toString()
-                    )
-                    if (keyboardAssist == null) {
-                        newKeyboardAssist.serialNo = appDb.keyboardAssistsDao.maxSerialNo + 1
-                        appDb.keyboardAssistsDao.insert(newKeyboardAssist)
-                    } else {
-                        newKeyboardAssist.serialNo = keyboardAssist.serialNo
-                        appDb.keyboardAssistsDao.delete(keyboardAssist)
-                        appDb.keyboardAssistsDao.insert(newKeyboardAssist)
-                    }
+        showComposeTextFormDialog(
+            title = "辅助按键",
+            labels = listOf("key", "value"),
+            initialValues = listOf(
+                keyboardAssist?.key.orEmpty(),
+                keyboardAssist?.value.orEmpty()
+            )
+        ) { values ->
+            lifecycleScope.launch(IO) {
+                val newKeyboardAssist = KeyboardAssist(
+                    key = values.getOrNull(0).orEmpty(),
+                    value = values.getOrNull(1).orEmpty()
+                )
+                if (keyboardAssist == null) {
+                    newKeyboardAssist.serialNo = appDb.keyboardAssistsDao.maxSerialNo + 1
+                    appDb.keyboardAssistsDao.insert(newKeyboardAssist)
+                } else {
+                    newKeyboardAssist.serialNo = keyboardAssist.serialNo
+                    appDb.keyboardAssistsDao.delete(keyboardAssist)
+                    appDb.keyboardAssistsDao.insert(newKeyboardAssist)
                 }
             }
         }

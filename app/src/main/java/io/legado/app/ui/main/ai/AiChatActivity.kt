@@ -48,11 +48,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.base.BaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookCharacter
 import io.legado.app.ui.widget.compose.ComposeRootBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.ai.AiImageGalleryManager
 import io.legado.app.help.book.characterBookKey
 import io.legado.app.help.character.BookCharacterProfileMeta
@@ -469,26 +469,23 @@ class AiChatActivity : BaseActivity<ComposeRootBinding>(
     }
 
     private fun showDefaultCompanionPromptDialog(companion: AiChatCompanionConfig) {
-        val binding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.setSingleLine(false)
-            editView.minLines = 8
-            editView.inputType = InputType.TYPE_CLASS_TEXT or
-                    InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                    InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            editView.setText(companion.prompt)
-        }
-        alert(title = "${companion.name} · 人格") {
-            customView { binding.root }
-            okButton {
-                val prompt = binding.editView.text?.toString().orEmpty().trim()
-                if (prompt.isBlank()) {
+        showComposeTextInputDialog(
+            title = "${companion.name} · 人格",
+            initialValue = companion.prompt,
+            minLines = 8,
+            maxLines = 12,
+            validateInput = { text ->
+                if (text.trim().isBlank()) {
                     toastOnUi("提示词不能为空")
+                    false
                 } else {
-                    AppConfig.upsertAiChatCompanion(companion.copy(prompt = prompt))
-                    refreshToken.intValue += 1
+                    true
                 }
             }
-            cancelButton()
+        ) { text ->
+            val prompt = text.trim()
+            AppConfig.upsertAiChatCompanion(companion.copy(prompt = prompt))
+            refreshToken.intValue += 1
         }
     }
 

@@ -16,12 +16,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReadMenuCustomButton
 import io.legado.app.databinding.ActivityThemeManageBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.databinding.ItemThemePackageBinding
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
@@ -351,16 +351,12 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun showImportButtonUrlDialog() {
-        alert(R.string.import_on_line) {
-            val dialogBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.hint = "https://..."
-            }
-            customView { dialogBinding.root }
-            okButton {
-                val url = dialogBinding.editView.text?.toString().orEmpty().trim()
-                if (url.isNotEmpty()) importButtonsFromUrl(url)
-            }
-            cancelButton()
+        showComposeTextInputDialog(
+            title = getString(R.string.import_on_line),
+            hint = "https://..."
+        ) { text ->
+            val url = text.trim()
+            if (url.isNotEmpty()) importButtonsFromUrl(url)
         }
     }
 

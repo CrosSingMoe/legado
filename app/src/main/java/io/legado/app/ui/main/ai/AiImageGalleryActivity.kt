@@ -10,13 +10,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.SimpleItemAnimator
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.base.BaseActivity
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.entities.AiGeneratedImage
 import io.legado.app.data.entities.AiImageGroup
 import io.legado.app.databinding.ActivityAiImageGalleryBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.databinding.ItemAiGeneratedImageBinding
 import io.legado.app.help.ai.AiImageGalleryManager
 import io.legado.app.help.ai.AiImageGalleryManager.GalleryFilter
@@ -218,19 +218,15 @@ class AiImageGalleryActivity : BaseActivity<ActivityAiImageGalleryBinding>() {
     }
 
     private fun showCreateGroupDialog(ids: List<String>) {
-        val dialogBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = getString(R.string.ai_image_new_group)
-        }
-        alert(getString(R.string.ai_image_new_group)) {
-            customView { dialogBinding.root }
-            okButton {
-                val name = dialogBinding.editView.text?.toString()?.trim().orEmpty()
-                if (name.isNotBlank()) {
-                    val groupId = AiImageGalleryManager.createGroup(name).id
-                    moveSelectedToGroup(ids, groupId)
-                }
+        showComposeTextInputDialog(
+            title = getString(R.string.ai_image_new_group),
+            hint = getString(R.string.ai_image_new_group)
+        ) { text ->
+            val name = text.trim()
+            if (name.isNotBlank()) {
+                val groupId = AiImageGalleryManager.createGroup(name).id
+                moveSelectedToGroup(ids, groupId)
             }
-            cancelButton()
         }
     }
 

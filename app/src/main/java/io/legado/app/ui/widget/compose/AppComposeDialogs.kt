@@ -338,6 +338,13 @@ class ComposeTextInputDialog : ComposeDialogFragment() {
     private var validateInput: ((String) -> Boolean)? = null
     private var onPositive: ((String) -> Unit)? = null
     private var onNeutral: (() -> Unit)? = null
+    private var onCancel: (() -> Unit)? = null
+    private var onDismissAction: (() -> Unit)? = null
+
+    override fun onDismiss(dialog: DialogInterface) {
+        super.onDismiss(dialog)
+        onDismissAction?.invoke()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -399,7 +406,10 @@ class ComposeTextInputDialog : ComposeDialogFragment() {
                         LegadoMiuixActionButton(
                             text = negativeText,
                             palette = palette,
-                            onClick = { dismissAllowingStateLoss() },
+                            onClick = {
+                                onCancel?.invoke()
+                                dismissAllowingStateLoss()
+                            },
                             cornerRadius = style.actionRadius
                         )
                         onPositive?.let { positiveCallback ->
@@ -410,8 +420,8 @@ class ComposeTextInputDialog : ComposeDialogFragment() {
                                 onClick = {
                                     val current = text
                                     if (validateInput?.invoke(current) != false) {
-                                        dismissAllowingStateLoss()
                                         positiveCallback.invoke(current)
+                                        dismissAllowingStateLoss()
                                     }
                                 },
                                 primary = true,
@@ -438,7 +448,9 @@ class ComposeTextInputDialog : ComposeDialogFragment() {
             maxLines: Int = if (readOnly) 6 else 4,
             validateInput: ((String) -> Boolean)? = null,
             onPositive: (String) -> Unit,
-            onNeutral: (() -> Unit)? = null
+            onNeutral: (() -> Unit)? = null,
+            onCancel: (() -> Unit)? = null,
+            onDismissAction: (() -> Unit)? = null
         ): ComposeTextInputDialog {
             return ComposeTextInputDialog().apply {
                 arguments = Bundle().apply {
@@ -456,6 +468,8 @@ class ComposeTextInputDialog : ComposeDialogFragment() {
                 this.validateInput = validateInput
                 this.onPositive = onPositive
                 this.onNeutral = onNeutral
+                this.onCancel = onCancel
+                this.onDismissAction = onDismissAction
             }
         }
 

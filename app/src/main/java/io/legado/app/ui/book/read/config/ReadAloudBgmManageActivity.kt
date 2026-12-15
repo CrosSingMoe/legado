@@ -17,12 +17,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.base.BaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReadAloudBgmGroup
 import io.legado.app.data.entities.ReadAloudBgmTrack
 import io.legado.app.databinding.ActivityThemeManageBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.readaloud.ReadAloudConfigChangeNotifier
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
@@ -408,39 +408,38 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun showGroupEditor(group: ReadAloudBgmGroup? = null) {
-        val binding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = "分组名称"
-            editView.setText(group?.name.orEmpty())
-            editView.setSelection(editView.text?.length ?: 0)
-        }
-        alert(if (group == null) "新增分组" else "编辑分组") {
-            customView { binding.root }
-            okButton {
-                val name = binding.editView.text?.toString()?.trim().orEmpty()
-                if (name.isBlank()) {
+        showComposeTextInputDialog(
+            title = if (group == null) "新增分组" else "编辑分组",
+            hint = "分组名称",
+            initialValue = group?.name.orEmpty(),
+            validateInput = { text ->
+                if (text.trim().isBlank()) {
                     toastOnUi("分组名称不能为空")
-                    return@okButton
-                }
-                lifecycleScope.launch(Dispatchers.IO) {
-                    val now = System.currentTimeMillis()
-                    if (group == null) {
-                        appDb.readAloudBgmDao.insertGroup(
-                            ReadAloudBgmGroup(
-                                name = name,
-                                assetType = currentAssetType,
-                                sortOrder = (appDb.readAloudBgmDao.maxGroupOrderByType(currentAssetType) ?: 0) + 1,
-                                createdAt = now,
-                                updatedAt = now
-                            )
-                        )
-                    } else {
-                        appDb.readAloudBgmDao.updateGroup(group.copy(name = name, updatedAt = now))
-                    }
-                    notifyAudioChanged()
-                    launch(Dispatchers.Main) { load() }
+                    false
+                } else {
+                    true
                 }
             }
-            cancelButton()
+        ) { text ->
+            val name = text.trim()
+            lifecycleScope.launch(Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                if (group == null) {
+                    appDb.readAloudBgmDao.insertGroup(
+                        ReadAloudBgmGroup(
+                            name = name,
+                            assetType = currentAssetType,
+                            sortOrder = (appDb.readAloudBgmDao.maxGroupOrderByType(currentAssetType) ?: 0) + 1,
+                            createdAt = now,
+                            updatedAt = now
+                        )
+                    )
+                } else {
+                    appDb.readAloudBgmDao.updateGroup(group.copy(name = name, updatedAt = now))
+                }
+                notifyAudioChanged()
+                launch(Dispatchers.Main) { load() }
+            }
         }
     }
 
@@ -808,27 +807,22 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun showTagsEditor(track: ReadAloudBgmTrack) {
-        val binding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = "标签用逗号分隔，例如 紧张,日常,战斗"
-            editView.setText(track.tags)
-            editView.setSelection(editView.text?.length ?: 0)
-        }
-        alert("编辑标签") {
-            customView { binding.root }
-            okButton {
-                val tags = binding.editView.text?.toString().orEmpty()
-                    .split(',', '，')
-                    .map { it.trim() }
-                    .filter { it.isNotBlank() }
-                    .distinct()
-                    .joinToString(",")
-                lifecycleScope.launch(Dispatchers.IO) {
-                    appDb.readAloudBgmDao.updateTrack(track.copy(tags = tags, updatedAt = System.currentTimeMillis()))
-                    notifyAudioChanged()
-                    launch(Dispatchers.Main) { load() }
-                }
+        showComposeTextInputDialog(
+            title = "编辑标签",
+            hint = "标签用逗号分隔，例如 紧张,日常,战斗",
+            initialValue = track.tags
+        ) { text ->
+            val tags = text
+                .split(',', '，')
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .joinToString(",")
+            lifecycleScope.launch(Dispatchers.IO) {
+                appDb.readAloudBgmDao.updateTrack(track.copy(tags = tags, updatedAt = System.currentTimeMillis()))
+                notifyAudioChanged()
+                launch(Dispatchers.Main) { load() }
             }
-            cancelButton()
         }
     }
 

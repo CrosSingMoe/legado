@@ -1315,64 +1315,43 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun showBgImageSettingsDialog(target: ThemeImageTarget) {
-        val binding = io.legado.app.databinding.DialogImageAlphaBlurBinding.inflate(layoutInflater)
         val (alpha, blur) = when (target) {
             ThemeImageTarget.MAIN -> pendingMainBgAlpha to pendingBlur
             ThemeImageTarget.BOOK_INFO -> pendingBookInfoBgAlpha to pendingBookInfoBgBlur
             ThemeImageTarget.PANEL -> pendingPanelBgAlpha to pendingPanelBgBlur
         }
-        binding.seekBarAlpha.progress = alpha.coerceIn(0, 100)
-        binding.seekBarBlur.progress = blur.coerceIn(0, 25)
-        binding.tvAlphaValue.text = "$alpha%"
-        binding.tvBlurValue.text = blur.toString()
-        binding.seekBarAlpha.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
-                binding.tvAlphaValue.text = "$progress%"
-            }
-            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
-            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
-        })
-        binding.seekBarBlur.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
-                binding.tvBlurValue.text = progress.toString()
-            }
-            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
-            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
-        })
-        alert(
+        val title = when (target) {
+            ThemeImageTarget.MAIN -> "主界面背景图片设置"
+            ThemeImageTarget.BOOK_INFO -> "详情页背景图片设置"
+            ThemeImageTarget.PANEL -> "卡片壁纸图片设置"
+        }
+        ImageAlphaBlurDialog.show(
+            activity = this,
+            title = title,
+            alpha = alpha,
+            blur = blur
+        ) { newAlpha, newBlur ->
             when (target) {
-                ThemeImageTarget.MAIN -> "主界面背景图片设置"
-                ThemeImageTarget.BOOK_INFO -> "详情页背景图片设置"
-                ThemeImageTarget.PANEL -> "卡片壁纸图片设置"
+                ThemeImageTarget.MAIN -> {
+                    pendingMainBgAlpha = newAlpha
+                    pendingBlur = newBlur
+                }
+                ThemeImageTarget.BOOK_INFO -> {
+                    pendingBookInfoBgAlpha = newAlpha
+                    pendingBookInfoBgBlur = newBlur
+                }
+                ThemeImageTarget.PANEL -> {
+                    pendingPanelBgAlpha = newAlpha
+                    pendingPanelBgBlur = newBlur
+                }
             }
-        ) {
-            customView { binding.root }
-            okButton {
-                val newAlpha = binding.seekBarAlpha.progress.coerceIn(0, 100)
-                val newBlur = binding.seekBarBlur.progress.coerceIn(0, 25)
+            editDialogBinding?.let { b ->
                 when (target) {
-                    ThemeImageTarget.MAIN -> {
-                        pendingMainBgAlpha = newAlpha
-                        pendingBlur = newBlur
-                    }
-                    ThemeImageTarget.BOOK_INFO -> {
-                        pendingBookInfoBgAlpha = newAlpha
-                        pendingBookInfoBgBlur = newBlur
-                    }
-                    ThemeImageTarget.PANEL -> {
-                        pendingPanelBgAlpha = newAlpha
-                        pendingPanelBgBlur = newBlur
-                    }
-                }
-                editDialogBinding?.let { b ->
-                    when (target) {
-                        ThemeImageTarget.MAIN -> updateBgImageSettingsRow(b.rowMainBackgroundSettings, target)
-                        ThemeImageTarget.BOOK_INFO -> updateBgImageSettingsRow(b.rowBookInfoBackgroundSettings, target)
-                        ThemeImageTarget.PANEL -> updateBgImageSettingsRow(b.rowPanelBackgroundSettings, target)
-                    }
+                    ThemeImageTarget.MAIN -> updateBgImageSettingsRow(b.rowMainBackgroundSettings, target)
+                    ThemeImageTarget.BOOK_INFO -> updateBgImageSettingsRow(b.rowBookInfoBackgroundSettings, target)
+                    ThemeImageTarget.PANEL -> updateBgImageSettingsRow(b.rowPanelBackgroundSettings, target)
                 }
             }
-            cancelButton()
         }
     }
 
