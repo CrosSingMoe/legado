@@ -1,44 +1,83 @@
 package io.legado.app.ui.book.cache
 
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.SearchView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.os.bundleOf
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.databinding.DialogCacheChaptersBinding
 import io.legado.app.help.book.isAudio
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.gone
-import io.legado.app.utils.setLayout
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class CacheChapterDialog :
-    BaseDialogFragment(R.layout.dialog_cache_chapters),
-    CacheChapterAdapter.Callback {
+/**
+ * 章节缓存管理弹窗（Compose 外壳版）。
+ *
+ * 取代 dialog_cache_chapters.xml：搜索栏 / 筛选 / 选择栏 Compose 化，列表沿用 CacheChapterAdapter。
+ */
+class CacheChapterDialog : ComposeDialogFragment(), CacheChapterAdapter.Callback {
 
-    private val binding by viewBinding(DialogCacheChaptersBinding::bind)
+    override val dialogWidth: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
+
     private val viewModel by activityViewModels<CacheManageViewModel>()
     private val adapter by lazy { CacheChapterAdapter(requireContext(), this) }
-    private val searchView: SearchView by lazy {
-        binding.toolBar.findViewById(R.id.search_view)
+    private val recycler: RecyclerView by lazy {
+        RecyclerView(requireContext()).apply {
+            layoutManager = LinearLayoutManager(requireContext())
+        }
     }
     private val book: Book by lazy {
         requireArguments().getParcelable<Book>("book")!!
@@ -46,43 +85,221 @@ class CacheChapterDialog :
     private var chapterLoadJob: Job? = null
     private var filter = CacheChapterFilter.ALL
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(1f, ViewGroup.LayoutParams.MATCH_PARENT)
-    }
+    private var searchMode by mutableStateOf(false)
+    private var query by mutableStateOf("")
+    private var loading by mutableStateOf(false)
+    private var emptyText by mutableStateOf<String?>(null)
+    private var selectionMode by mutableStateOf(false)
+    private var selectedCount by mutableIntStateOf(0)
+    private var currentFilter by mutableStateOf(CacheChapterFilter.ALL)
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        initView()
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        recycler.adapter = adapter
         loadChapters()
     }
 
-    private fun initView() = binding.run {
-        toolBar.setBackgroundColor(primaryColor)
-        toolBar.title = getString(R.string.cache_manage_chapters)
-        recyclerView.layoutManager = LinearLayoutManager(requireContext())
-        recyclerView.adapter = adapter
-        searchView.applyTint(primaryTextColor)
-        searchView.isSubmitButtonEnabled = true
-        searchView.queryHint = getString(R.string.cache_manage_search_chapter)
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean = false
-
-            override fun onQueryTextChange(newText: String?): Boolean {
-                loadChapters(newText)
-                return false
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val style = rememberAppDialogStyle()
+                val palette = style.toMiuixPalette()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(style.surface)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { dismissAllowingStateLoss() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_arrow_back),
+                                contentDescription = stringResource(R.string.back),
+                                tint = style.primaryText
+                            )
+                        }
+                        if (searchMode) {
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = {
+                                    query = it
+                                    loadChapters(it)
+                                },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                placeholder = {
+                                    Text(
+                                        text = stringResource(R.string.cache_manage_search_chapter),
+                                        color = style.secondaryText
+                                    )
+                                },
+                                shape = RoundedCornerShape(style.actionRadius),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = style.primaryText,
+                                    unfocusedTextColor = style.primaryText,
+                                    focusedContainerColor = style.fieldSurface,
+                                    unfocusedContainerColor = style.fieldSurface,
+                                    cursorColor = style.accent,
+                                    focusedBorderColor = style.accent.copy(alpha = 0.55f),
+                                    unfocusedBorderColor = style.stroke,
+                                    focusedPlaceholderColor = style.secondaryText,
+                                    unfocusedPlaceholderColor = style.secondaryText
+                                )
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.cache_manage_chapters),
+                                modifier = Modifier.weight(1f),
+                                color = style.primaryText,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(onClick = {
+                            if (searchMode) {
+                                searchMode = false
+                                query = ""
+                                loadChapters()
+                            } else {
+                                searchMode = true
+                            }
+                        }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_screen),
+                                contentDescription = stringResource(R.string.search),
+                                tint = style.primaryText
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterButton(
+                            text = stringResource(R.string.cache_manage_all_chapters),
+                            selected = currentFilter == CacheChapterFilter.ALL,
+                            style = style,
+                            modifier = Modifier.weight(1f),
+                            onClick = { switchFilter(CacheChapterFilter.ALL) }
+                        )
+                        FilterButton(
+                            text = stringResource(R.string.cache_manage_cached),
+                            selected = currentFilter == CacheChapterFilter.CACHED,
+                            style = style,
+                            modifier = Modifier.weight(1f),
+                            onClick = { switchFilter(CacheChapterFilter.CACHED) }
+                        )
+                        FilterButton(
+                            text = stringResource(R.string.cache_manage_not_cached),
+                            selected = currentFilter == CacheChapterFilter.UNCACHED,
+                            style = style,
+                            modifier = Modifier.weight(1f),
+                            onClick = { switchFilter(CacheChapterFilter.UNCACHED) }
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.cache_manage_long_press_hint),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        color = style.secondaryText,
+                        fontSize = 12.sp
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { recycler }
+                        )
+                        if (loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(36.dp),
+                                color = style.accent
+                            )
+                        }
+                        val message = emptyText
+                        if (!loading && message != null) {
+                            Text(
+                                text = message,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(16.dp),
+                                color = style.secondaryText,
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
+                    if (selectionMode) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.cache_manage_selected_count,
+                                    selectedCount
+                                ),
+                                modifier = Modifier.weight(1f),
+                                color = style.primaryText,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.select_all),
+                                palette = palette,
+                                onClick = {
+                                    adapter.selectAllVisible()
+                                    updateSelectionBar()
+                                },
+                                minWidth = 52.dp,
+                                minHeight = 32.dp,
+                                insidePadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.cache_manage_cache_selected),
+                                palette = palette,
+                                onClick = { cacheSelectedChapters() },
+                                modifier = Modifier.alpha(if (selectedCount > 0) 1f else 0.45f),
+                                minWidth = 52.dp,
+                                minHeight = 32.dp,
+                                insidePadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.delete),
+                                palette = palette,
+                                onClick = { deleteSelectedChapters() },
+                                modifier = Modifier.alpha(if (selectedCount > 0) 1f else 0.45f),
+                                danger = true,
+                                minWidth = 52.dp,
+                                minHeight = 32.dp,
+                                insidePadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
             }
-        })
-        btnFilterAll.setOnClickListener { switchFilter(CacheChapterFilter.ALL) }
-        btnFilterCached.setOnClickListener { switchFilter(CacheChapterFilter.CACHED) }
-        btnFilterUncached.setOnClickListener { switchFilter(CacheChapterFilter.UNCACHED) }
-        btnSelectAll.setOnClickListener {
-            adapter.selectAllVisible()
-            updateSelectionBar()
         }
-        btnCacheSelected.setOnClickListener { cacheSelectedChapters() }
-        btnDeleteSelected.setOnClickListener { deleteSelectedChapters() }
-        updateFilterButtons()
-        updateSelectionBar()
     }
 
     override fun onChapterClick(item: CacheChapterItem) {
@@ -105,36 +322,15 @@ class CacheChapterDialog :
     private fun switchFilter(newFilter: CacheChapterFilter) {
         if (filter == newFilter) return
         filter = newFilter
+        currentFilter = newFilter
         adapter.setSelectionMode(false)
-        updateFilterButtons()
         updateSelectionBar()
-        loadChapters(searchView.query?.toString())
+        loadChapters(query)
     }
 
-    private fun updateFilterButtons() = binding.run {
-        listOf(
-            btnFilterAll to CacheChapterFilter.ALL,
-            btnFilterCached to CacheChapterFilter.CACHED,
-            btnFilterUncached to CacheChapterFilter.UNCACHED
-        ).forEach { (button, itemFilter) ->
-            button.setTextColor(if (filter == itemFilter) accentColor else primaryTextColor)
-        }
-    }
-
-    private fun updateSelectionBar() = binding.run {
-        val selectedCount = adapter.getSelectedItems().size
-        if (adapter.selectionMode) {
-            selectionBar.visible()
-            tvHint.gone()
-            tvSelectionCount.text = getString(R.string.cache_manage_selected_count, selectedCount)
-            btnCacheSelected.isEnabled = selectedCount > 0
-            btnDeleteSelected.isEnabled = selectedCount > 0
-            btnCacheSelected.alpha = if (selectedCount > 0) 1f else 0.45f
-            btnDeleteSelected.alpha = if (selectedCount > 0) 1f else 0.45f
-        } else {
-            selectionBar.gone()
-            tvHint.visible()
-        }
+    private fun updateSelectionBar() {
+        selectionMode = adapter.selectionMode
+        selectedCount = adapter.getSelectedItems().size
     }
 
     private fun loadChapters(key: String? = null) {
@@ -142,7 +338,7 @@ class CacheChapterDialog :
         val searchKey = key?.trim()
         val shouldDebounce = !searchKey.isNullOrBlank()
         if (!shouldDebounce) {
-            binding.rotateLoading.visible()
+            loading = true
         }
         lateinit var job: Job
         job = lifecycleScope.launch(start = CoroutineStart.LAZY) {
@@ -150,28 +346,24 @@ class CacheChapterDialog :
                 if (shouldDebounce) {
                     delay(SEARCH_DEBOUNCE_MS)
                     if (chapterLoadJob !== job) return@launch
-                    binding.rotateLoading.visible()
+                    loading = true
                 }
                 val items = viewModel.getChapterItems(book, searchKey, filter)
                 if (chapterLoadJob !== job) return@launch
                 adapter.setItems(items)
-                binding.tvMsg.run {
-                    if (items.isEmpty()) {
-                        setText(R.string.chapter_list_empty)
-                        visible()
-                    } else {
-                        gone()
-                    }
+                emptyText = if (items.isEmpty()) {
+                    getString(R.string.chapter_list_empty)
+                } else {
+                    null
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (chapterLoadJob !== job) return@launch
-                binding.tvMsg.text = e.localizedMessage
-                binding.tvMsg.visible()
+                emptyText = e.localizedMessage
             } finally {
                 if (chapterLoadJob === job) {
-                    binding.rotateLoading.gone()
+                    loading = false
                 }
             }
         }
@@ -200,7 +392,7 @@ class CacheChapterDialog :
                     toastOnUi(getString(R.string.cache_manage_audio_cache_started, count))
                     dismissAllowingStateLoss()
                 } else {
-                    loadChapters(searchView.query?.toString())
+                    loadChapters(query)
                     toastOnUi(getString(R.string.cache_manage_cache_selected_done, count))
                 }
             }.onFailure {
@@ -215,12 +407,12 @@ class CacheChapterDialog :
             toastOnUi(R.string.cache_manage_batch_empty)
             return
         }
-        alert(
-            getString(R.string.delete),
-            getString(R.string.cache_manage_delete_selected_confirm, items.size)
-        ) {
-            yesButton {
-                binding.rotateLoading.visible()
+        showComposeConfirmDialog(
+            title = getString(R.string.delete),
+            message = getString(R.string.cache_manage_delete_selected_confirm, items.size),
+            dangerPositive = true,
+            onPositive = {
+                loading = true
                 lifecycleScope.launch {
                     kotlin.runCatching {
                         viewModel.deleteChapterCaches(book, items.map { it.chapter })
@@ -228,10 +420,10 @@ class CacheChapterDialog :
                         callback?.onCacheChanged()
                         adapter.setSelectionMode(false)
                         updateSelectionBar()
-                        loadChapters(searchView.query?.toString())
+                        loadChapters(query)
                         toastOnUi(R.string.delete_success)
                     }.onFailure {
-                        binding.rotateLoading.gone()
+                        loading = false
                         toastOnUi(
                             getString(
                                 R.string.cache_manage_delete_chapter_failed,
@@ -241,8 +433,7 @@ class CacheChapterDialog :
                     }
                 }
             }
-            noButton()
-        }
+        )
     }
 
     private val callback: Callback?
@@ -260,6 +451,34 @@ class CacheChapterDialog :
             return CacheChapterDialog().apply {
                 arguments = bundleOf("book" to book)
             }
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun FilterButton(
+    text: String,
+    selected: Boolean,
+    style: io.legado.app.ui.widget.compose.AppDialogStyle,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    androidx.compose.material3.Surface(
+        modifier = modifier
+            .height(34.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(style.actionRadius),
+        color = style.fieldSurface,
+        contentColor = style.primaryText
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = text,
+                color = if (selected) style.accent else style.primaryText,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
