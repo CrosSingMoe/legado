@@ -3,23 +3,35 @@ package io.legado.app.ui.main.my
 import android.content.SharedPreferences
 import android.content.res.XmlResourceParser
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.SearchView
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import io.legado.app.R
 import io.legado.app.base.BaseFragment
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
-import io.legado.app.databinding.FragmentMyConfigBinding
 import io.legado.app.help.config.ThemeConfig
-import io.legado.app.lib.theme.TopBarSearchStyle
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.model.AutoTask
 import io.legado.app.service.WebService
 import io.legado.app.ui.about.AboutActivity
@@ -49,11 +61,10 @@ import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.LogUtils
 import org.xmlpull.v1.XmlPullParser
 
-class MyFragment() : BaseFragment(R.layout.fragment_my_config),
+class MyFragment() : BaseFragment(0),
     MainFragmentInterface,
     SharedPreferences.OnSharedPreferenceChangeListener {
 
@@ -65,10 +76,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config),
 
     override val position: Int? get() = arguments?.getInt("position")
 
-    private val binding by viewBinding(FragmentMyConfigBinding::bind)
-    private val settingsSearchView by lazy(LazyThreadSafetyMode.NONE) {
-        binding.root.findViewById<SearchView>(R.id.search_view)
-    }
+
     private val searchQueryState = mutableStateOf("")
     private val themeModeState = mutableStateOf("0")
     private val webServiceState = mutableStateOf(
@@ -81,12 +89,78 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config),
     private val themeOptions by lazy(LazyThreadSafetyMode.NONE) { buildThemeOptions() }
     private val subSearchItems by lazy(LazyThreadSafetyMode.NONE) { buildSubSearchItems() }
 
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val palette = rememberAppSettingPalette()
+                val query = searchQueryState.value
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 8.dp, top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.my),
+                            modifier = Modifier.weight(1f),
+                            color = palette.primaryText,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        IconButton(onClick = { showHelp("appHelp") }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_help),
+                                contentDescription = stringResource(R.string.help),
+                                tint = palette.primaryText
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { searchQueryState.value = it.trim() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.search)) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = palette.primaryText,
+                            unfocusedTextColor = palette.primaryText,
+                            focusedContainerColor = palette.page,
+                            unfocusedContainerColor = palette.page,
+                            cursorColor = palette.accent,
+                            focusedBorderColor = palette.accent,
+                            unfocusedBorderColor = palette.divider
+                        )
+                    )
+                    MySettingsScreen(
+                        sections = sections,
+                        subSearchItems = subSearchItems,
+                        searchQuery = query,
+                        themeModeLabel = currentThemeModeLabel(),
+                        webServiceState = webServiceState.value,
+                        autoTaskServiceState = autoTaskServiceState.value,
+                        onThemeModeClick = ::showThemeModeActions,
+                        onWebServiceCheckedChange = ::setWebServiceEnabled,
+                        onWebServiceClick = ::handleWebServiceClick,
+                        onAutoTaskServiceCheckedChange = ::setAutoTaskServiceEnabled,
+                        onAutoTaskServiceClick = ::handleAutoTaskServiceClick,
+                        onRowClick = ::handleRowClick
+                    )
+                }
+            }
+        }
+    }
+
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        setSupportToolbar(binding.titleBar.toolbar)
         requireContext().putPrefBoolean(PreferKey.webService, WebService.isRun)
-        initSearchView()
-        applySearchBarStyle()
-        installComposeContent()
         updateSettingsState()
     }
 
@@ -110,15 +184,6 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config),
         super.onPause()
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu) {
-        menuInflater.inflate(R.menu.main_my, menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem) {
-        when (item.itemId) {
-            R.id.menu_help -> showHelp("appHelp")
-        }
-    }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         when (key) {
@@ -141,60 +206,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config),
         }
     }
 
-    private fun installComposeContent() {
-        binding.preFragment.removeAllViews()
-        val composeView = ComposeView(requireContext()).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                MySettingsScreen(
-                    sections = sections,
-                    subSearchItems = subSearchItems,
-                    searchQuery = searchQueryState.value,
-                    themeModeLabel = currentThemeModeLabel(),
-                    webServiceState = webServiceState.value,
-                    autoTaskServiceState = autoTaskServiceState.value,
-                    onThemeModeClick = ::showThemeModeActions,
-                    onWebServiceCheckedChange = ::setWebServiceEnabled,
-                    onWebServiceClick = ::handleWebServiceClick,
-                    onAutoTaskServiceCheckedChange = ::setAutoTaskServiceEnabled,
-                    onAutoTaskServiceClick = ::handleAutoTaskServiceClick,
-                    onRowClick = ::handleRowClick
-                )
-            }
-        }
-        binding.preFragment.addView(composeView)
-    }
 
-    private fun initSearchView() {
-        settingsSearchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                applySearchQuery(query)
-                return true
-            }
-
-            override fun onQueryTextChange(newText: String?): Boolean {
-                applySearchQuery(newText)
-                return true
-            }
-        })
-        settingsSearchView.setOnCloseListener {
-            applySearchQuery("")
-            false
-        }
-    }
-
-    private fun applySearchQuery(query: String?) {
-        searchQueryState.value = query?.trim().orEmpty()
-    }
-
-    private fun applySearchBarStyle() {
-        settingsSearchView.applyUiBodyTypefaceDeep(requireContext().uiTypeface())
-        TopBarSearchStyle.apply(settingsSearchView)
-    }
 
     private fun updateSettingsState() {
         themeModeState.value = requireContext().getPrefString(PreferKey.themeMode, "0") ?: "0"
