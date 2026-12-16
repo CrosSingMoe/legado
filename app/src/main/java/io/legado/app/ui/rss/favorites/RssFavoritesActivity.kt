@@ -3,9 +3,32 @@
 package io.legado.app.ui.rss.favorites
 
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.view.SubMenu
+import android.view.ViewGroup
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentStatePagerAdapter
 import androidx.lifecycle.lifecycleScope
@@ -14,58 +37,67 @@ import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
-import io.legado.app.databinding.ActivityRssFavoritesBinding
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.utils.gone
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import kotlinx.coroutines.Dispatchers.IO
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
 /**
- * 收藏夹
+ * 收藏夹（Compose 顶栏 + TabRow，内容仍是 ViewPager）。
+ *
+ * 取代 activity_rss_favorites.xml。
  */
-class RssFavoritesActivity : BaseActivity<ActivityRssFavoritesBinding>() {
+class RssFavoritesActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding by viewBinding(ActivityRssFavoritesBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
     private val adapter by lazy { TabFragmentPageAdapter() }
     private var groupList = mutableListOf<String>()
-    private var groupsMenu: SubMenu? = null
     private var currentGroup = ""
 
+    private var selectedTab by mutableIntStateOf(0)
+    private var tabsVisible by mutableStateOf(false)
+    private val tabTitles = mutableStateListOf<String>()
+
+    private val viewPager: ViewPager by lazy {
+        ViewPager(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+    }
+
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        initComposeContent()
         initView()
         upFragments()
     }
 
     override fun onResume() {
         super.onResume()
-        //从ReadRssActivity退出时，判断是否需要重新定位tabLayout选中项
+        // 从 ReadRssActivity 退出时，判断是否需要重新定位选中页
         if (currentGroup.isNotEmpty() && groupList.isNotEmpty()) {
             var item = groupList.indexOf(currentGroup)
-            val currentItem = binding.viewPager.currentItem
-            //如果坐标没有变化，则结束
+            val currentItem = viewPager.currentItem
             if (item == currentItem) {
                 return
             }
             if (item == -1) {
                 item = currentItem
             }
-            lifecycleScope.launch {
-                delay(100)
-                binding.tabLayout.getTabAt(item)?.select()
-            }
+            viewPager.setCurrentItem(item, false)
+            selectedTab = item
         }
     }
 
     private fun initView() {
-        binding.viewPager.adapter = adapter
-        binding.viewPager.addOnPageChangeListener(object : ViewPager.OnPageChangeListener {
+        viewPager.adapter = adapter
+        viewPager.addOnPageChangeListener(object : ViewPager.OnPageChangeListener {
             override fun onPageScrolled(
                 position: Int,
                 positionOffset: Float,
@@ -74,40 +106,116 @@ class RssFavoritesActivity : BaseActivity<ActivityRssFavoritesBinding>() {
             }
 
             override fun onPageSelected(position: Int) {
-                currentGroup = groupList[position]
+                selectedTab = position
+                currentGroup = groupList.getOrElse(position) { "" }
             }
 
             override fun onPageScrollStateChanged(state: Int) {}
-
         })
-        binding.tabLayout.setupWithViewPager(binding.viewPager)
-        binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.rss_favorites, menu)
-        groupsMenu = menu.findItem(R.id.menu_group)?.subMenu
-        upGroupsMenu()
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    private fun upGroupsMenu() = groupsMenu?.let { subMenu ->
-        subMenu.removeGroup(R.id.menu_group)
-        groupList.forEachIndexed { index, it ->
-            subMenu.add(R.id.menu_group, Menu.NONE, index, it)
-        }
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.groupId == R.id.menu_group) {
-            binding.viewPager.setCurrentItem(item.order)
-        } else {
-            when (item.itemId) {
-                R.id.menu_del_group -> deleteGroup()
-                R.id.menu_del_all -> deleteAll()
+    private fun initComposeContent() {
+        binding.setContent {
+            val palette = rememberAppManagementPalette()
+            val settings = palette.settings
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(settings.page)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { finish() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.back),
+                            tint = settings.primaryText
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.favorites),
+                        modifier = Modifier.weight(1f),
+                        color = settings.primaryText,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    IconButton(onClick = { showMoreMenu() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_more_vert),
+                            contentDescription = stringResource(R.string.more_menu),
+                            tint = settings.primaryText
+                        )
+                    }
+                }
+                if (tabsVisible && tabTitles.isNotEmpty()) {
+                    TabRow(
+                        selectedTabIndex = selectedTab.coerceIn(0, tabTitles.lastIndex),
+                        containerColor = settings.page,
+                        contentColor = settings.accent
+                    ) {
+                        tabTitles.forEachIndexed { index, title ->
+                            Tab(
+                                selected = index == selectedTab,
+                                onClick = { viewPager.setCurrentItem(index, true) },
+                                text = {
+                                    Text(
+                                        text = title,
+                                        color = if (index == selectedTab) {
+                                            settings.accent
+                                        } else {
+                                            settings.secondaryText
+                                        },
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    factory = { viewPager }
+                )
             }
         }
-        return super.onCompatOptionsItemSelected(item)
+    }
+
+    private fun showMoreMenu() {
+        showComposeActionListDialog(
+            title = getString(R.string.favorites),
+            labels = listOf(
+                getString(R.string.group),
+                getString(R.string.delete_select_group),
+                getString(R.string.delete_all)
+            )
+        ) { index ->
+            when (index) {
+                0 -> showGroupPicker()
+                1 -> deleteGroup()
+                2 -> deleteAll()
+            }
+        }
+    }
+
+    private fun showGroupPicker() {
+        if (groupList.isEmpty()) return
+        showComposeActionListDialog(
+            title = getString(R.string.group),
+            labels = groupList.toList()
+        ) { index ->
+            viewPager.setCurrentItem(index, true)
+            selectedTab = index
+        }
     }
 
     private fun upFragments() {
@@ -117,13 +225,11 @@ class RssFavoritesActivity : BaseActivity<ActivityRssFavoritesBinding>() {
             }.distinctUntilChanged().flowOn(IO).collect {
                 groupList.clear()
                 groupList.addAll(it)
-                if (groupList.size == 1) {
-                    binding.tabLayout.gone()
-                } else {
-                    binding.tabLayout.visible()
-                }
-                if (groupsMenu != null) {
-                    upGroupsMenu()
+                tabTitles.clear()
+                tabTitles.addAll(it)
+                tabsVisible = groupList.size > 1
+                if (selectedTab > groupList.lastIndex) {
+                    selectedTab = groupList.lastIndex.coerceAtLeast(0)
                 }
                 adapter.notifyDataSetChanged()
             }
@@ -134,30 +240,23 @@ class RssFavoritesActivity : BaseActivity<ActivityRssFavoritesBinding>() {
         if (groupList.isEmpty()) {
             return
         }
-        alert(R.string.draw) {
-            val item = binding.viewPager.currentItem
-            val group = groupList[item]
-            setMessage(
-                getString(R.string.sure_del) + "\n<" + group + ">" + getString(R.string.group)
-            )
-            noButton()
-            yesButton {
-                appDb.rssStarDao.deleteByGroup(group)
-            }
-        }
+        val group = groupList.getOrElse(viewPager.currentItem) { return }
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del) + "\n<" + group + ">" + getString(R.string.group),
+            dangerPositive = true,
+            onPositive = { appDb.rssStarDao.deleteByGroup(group) }
+        )
     }
 
     private fun deleteAll() {
-        alert(R.string.draw) {
-            setMessage(
-                getString(R.string.sure_del) + "\n<" + getString(R.string.all) + ">"
-                        + getString(R.string.favorite)
-            )
-            noButton()
-            yesButton {
-                appDb.rssStarDao.deleteAll()
-            }
-        }
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del) + "\n<" + getString(R.string.all) + ">" +
+                getString(R.string.favorite),
+            dangerPositive = true,
+            onPositive = { appDb.rssStarDao.deleteAll() }
+        )
     }
 
     private inner class TabFragmentPageAdapter :
@@ -179,6 +278,5 @@ class RssFavoritesActivity : BaseActivity<ActivityRssFavoritesBinding>() {
         override fun getCount(): Int {
             return groupList.size
         }
-
     }
 }
