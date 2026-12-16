@@ -152,3 +152,17 @@
 - activity_rss_read.xml（RSS 阅读：Compose 顶栏/进度/全屏/收藏/朗读，WebView 走 AndroidView）
 
 剩余 activity_*.xml：25 个，集中在表单页（书源/RSS 源/替换/段落/高亮编辑、主题管理、代码编辑）、阅读器家族（阅读/漫画/音频/视频/阅读记录）、书籍详情/搜索、调试页。
+### 段评（本章说）规则 · 第一版
+
+数据层：
+- ReviewRule 扩展为 阅读T 结构：enabled + 段评统计（reviewSummaryUrl/summaryListRule/summaryParagraphIndexRule/summaryParagraphDataRule/summaryCountRule）+ 段评详情（reviewDetailUrl/nextPageUrl/detail* 八项）+ 子评论（reply* 六项），旧字段保留兼容。
+- BookSource 的 ReviewRule TypeConverter 从占位（永远 null/"null"）改为真实 JSON 序列化/反序列化，ruleReview 现在能落库。
+
+UI：
+- 新增独立页 ReviewRuleEditActivity（Compose）：
+  - 顶部胶囊快捷导航：段评统计URL / 段评统计列表 / 段落索引 / 段评数量，点击滚动到对应子项
+  - 分组：启用开关、段评统计（5 项）、段评详情（8 项）、子评论（6 项），底部规则说明
+  - 保存写回 BookSource 并通过 result 把最新 ReviewRule 回传编辑页，避免内存覆盖
+- BookSourceEditActivity 菜单新增「段评规则」，先保存书源再进入段评页，返回后同步内存中的 ruleReview。
+
+下一步（阅读侧）：按 ruleReview 抓取统计/详情，正文渲染段评气泡 + 详情弹窗（参考 阅读T 的 ReviewDetailDialog / JsSourceReview）。
