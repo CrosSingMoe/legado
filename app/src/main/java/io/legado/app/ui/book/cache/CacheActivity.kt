@@ -21,7 +21,6 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookGroup
-import io.legado.app.databinding.ActivityCacheBookBinding
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.SelectItem
@@ -49,7 +48,6 @@ import io.legado.app.utils.setIconCompat
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startService
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
@@ -60,21 +58,50 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import kotlin.math.max
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 
 /**
  * cache/download 缓存界面
  */
-class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>(),
+class CacheActivity : VMBaseActivity<ComposeRootBinding, CacheViewModel>(),
     MenuItem.OnMenuItemClickListener,
     CacheAdapter.CallBack {
 
-    override val binding by viewBinding(ActivityCacheBookBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<CacheViewModel>()
 
     private val exportBookPathKey = "exportBookPath"
     private val exportTypes = arrayListOf("txt", "epub")
     private val layoutManager by lazy { LinearLayoutManager(this) }
     private val adapter by lazy { CacheAdapter(this, this) }
+    private val recyclerView by lazy {
+        androidx.recyclerview.widget.RecyclerView(this)
+    }
+    private var subtitleState by mutableStateOf("")
     private var booksFlowJob: Job? = null
     private var menu: Menu? = null
     private var modernMenuPopup: ModernActionPopup.Handle? = null
@@ -110,14 +137,127 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         groupId = intent.getLongExtra("groupId", -1)
         lifecycleScope.launch {
-            binding.titleBar.subtitle = withContext(IO) {
+            subtitleState = withContext(IO) {
                 appDb.bookGroupDao.getByID(groupId)?.groupName
                     ?: getString(R.string.no_group)
             }
         }
+        initComposeContent()
         initRecyclerView()
         initGroupData()
         initBookData()
+    }
+
+    private fun initComposeContent() {
+        binding.setContent {
+            val palette = rememberAppManagementPalette()
+            val settings = palette.settings
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(settings.page)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { finish() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.back),
+                            tint = settings.primaryText
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.offline_cache),
+                            color = settings.primaryText,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = subtitleState,
+                            color = settings.secondaryText,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = { showMoreMenu() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_more_vert),
+                            contentDescription = stringResource(R.string.more_menu),
+                            tint = settings.primaryText
+                        )
+                    }
+                }
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    factory = { recyclerView }
+                )
+            }
+        }
+    }
+
+    private fun showMoreMenu() {
+        val check = "鉁?"
+        val labels = listOf(
+            getString(R.string.menu_download_after),
+            getString(R.string.menu_download_all),
+            getString(R.string.export_all),
+            (if (AppConfig.exportUseReplace) check else "") + getString(R.string.replace_purify),
+            (if (AppConfig.enableCustomExport) check else "") + getString(R.string.custom_export_section),
+            (if (AppConfig.exportNoChapterName) check else "") + getString(R.string.export_no_chapter_name),
+            (if (AppConfig.exportToWebDav) check else "") + getString(R.string.export_to_web_dav),
+            (if (AppConfig.exportPictureFile) check else "") + getString(R.string.export_pics_file),
+            (if (AppConfig.parallelExportBook) check else "") + getString(R.string.parallel_export_book),
+            getString(R.string.export_folder),
+            getString(R.string.export_file_name),
+            "${getString(R.string.export_type)}(${getTypeName()})",
+            "${getString(R.string.export_charset)}(${AppConfig.exportCharset})",
+            getString(R.string.group),
+            getString(R.string.log)
+        )
+        showComposeActionListDialog(
+            title = getString(R.string.offline_cache),
+            labels = labels
+        ) { index ->
+            when (index) {
+                0 -> performMenuAction(R.id.menu_download_after)
+                1 -> performMenuAction(R.id.menu_download_all)
+                2 -> performMenuAction(R.id.menu_export_all)
+                3 -> performMenuAction(R.id.menu_enable_replace)
+                4 -> performMenuAction(R.id.menu_enable_custom_export)
+                5 -> performMenuAction(R.id.menu_export_no_chapter_name)
+                6 -> performMenuAction(R.id.menu_export_web_dav)
+                7 -> performMenuAction(R.id.menu_export_pics_file)
+                8 -> performMenuAction(R.id.menu_parallel_export)
+                9 -> performMenuAction(R.id.menu_export_folder)
+                10 -> performMenuAction(R.id.menu_export_file_name)
+                11 -> performMenuAction(R.id.menu_export_type)
+                12 -> performMenuAction(R.id.menu_export_charset)
+                13 -> showGroupPicker()
+                14 -> performMenuAction(R.id.menu_log)
+            }
+        }
+    }
+
+    private fun showGroupPicker() {
+        showComposeChoiceListDialog(
+            title = getString(R.string.group),
+            labels = groupList.map { it.groupName }
+        ) { index ->
+            val group = groupList.getOrNull(index) ?: return@showComposeChoiceListDialog
+            subtitleState = group.groupName
+            groupId = appDb.bookGroupDao.getByName(group.groupName)?.groupId ?: 0
+            initBookData()
+        }
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -167,7 +307,12 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
      * 菜单按下回调
      */
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
+        performMenuAction(item.itemId)
+        return super.onCompatOptionsItemSelected(item)
+    }
+
+    private fun performMenuAction(itemId: Int) {
+        when (itemId) {
             R.id.menu_download,
             R.id.menu_download_after -> {
                 if (!CacheBook.isRun) sureCacheBook {
@@ -200,28 +345,18 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
             }
 
             R.id.menu_export_all -> exportAll()
-            R.id.menu_enable_replace -> AppConfig.exportUseReplace = !item.isChecked
-            // 更改菜单状态[enableCustomExport]
-            R.id.menu_enable_custom_export -> AppConfig.enableCustomExport = !item.isChecked
-            R.id.menu_export_no_chapter_name -> AppConfig.exportNoChapterName = !item.isChecked
-            R.id.menu_export_web_dav -> AppConfig.exportToWebDav = !item.isChecked
-            R.id.menu_export_pics_file -> AppConfig.exportPictureFile = !item.isChecked
-            R.id.menu_parallel_export -> AppConfig.parallelExportBook = !item.isChecked
-            R.id.menu_export_folder -> {
-                selectExportFolder(-1)
-            }
-
+            R.id.menu_enable_replace -> AppConfig.exportUseReplace = !AppConfig.exportUseReplace
+            R.id.menu_enable_custom_export -> AppConfig.enableCustomExport = !AppConfig.enableCustomExport
+            R.id.menu_export_no_chapter_name -> AppConfig.exportNoChapterName = !AppConfig.exportNoChapterName
+            R.id.menu_export_web_dav -> AppConfig.exportToWebDav = !AppConfig.exportToWebDav
+            R.id.menu_export_pics_file -> AppConfig.exportPictureFile = !AppConfig.exportPictureFile
+            R.id.menu_parallel_export -> AppConfig.parallelExportBook = !AppConfig.parallelExportBook
+            R.id.menu_export_folder -> selectExportFolder(-1)
             R.id.menu_export_file_name -> alertExportFileName()
             R.id.menu_export_type -> showExportTypeConfig()
             R.id.menu_export_charset -> showCharsetConfig()
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
-            else -> if (item.groupId == R.id.menu_group) {
-                binding.titleBar.subtitle = item.title
-                groupId = appDb.bookGroupDao.getByName(item.title.toString())?.groupId ?: 0
-                initBookData()
-            }
         }
-        return super.onCompatOptionsItemSelected(item)
     }
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
@@ -229,9 +364,9 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
     }
 
     private fun initRecyclerView() {
-        binding.recyclerView.layoutManager = layoutManager
-        binding.recyclerView.adapter = adapter
-        binding.recyclerView.applyNavigationBarPadding()
+        recyclerView.layoutManager = layoutManager
+        recyclerView.adapter = adapter
+        recyclerView.applyNavigationBarPadding()
     }
 
     private fun initBookData() {
