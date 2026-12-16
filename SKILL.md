@@ -138,3 +138,17 @@
   表现为 `Unable to instantiate activity ComponentInfo{...}`。lazy 后首次访问发生在 `onCreate` 的 `setContentView(binding.root)`，主题已就绪。
 
 剩余 activity_*.xml：33 个（书籍信息/阅读器/书源编辑/RSS 编辑/音视频/调试页等 View 深度耦合页面）。
+### Phase 3 · 列表页/WebView 页去 XML（续）
+
+本轮去外壳的 activity（9 个）：
+- activity_about.xml（关于页：Compose 顶栏 + 摘要卡片 + FragmentContainerView）
+- activity_explore_show.xml（发现列表：Compose 顶栏 + 页码选择，屏幕已有 Compose 列表）
+- activity_cache_manage.xml（缓存管理：Compose 顶栏/搜索/三模式 Tab/批量栏）
+- activity_cache_book.xml（缓存列表：Compose 顶栏/副标题 + 动作列表菜单）
+- activity_highlight_rule_manage.xml（高亮规则管理：Compose 搜索/摘要/空态/添加按钮）
+- activity_rss_search.xml（RSS 搜索：Compose 搜索框 + FragmentContainerView）
+- activity_rss_favorites.xml（RSS 收藏：Compose 顶栏 + TabRow 驱动 ViewPager）
+- activity_web_view.xml（网页浏览：Compose 顶栏/进度/全屏，WebView 走 AndroidView）
+- activity_rss_read.xml（RSS 阅读：Compose 顶栏/进度/全屏/收藏/朗读，WebView 走 AndroidView）
+
+剩余 activity_*.xml：25 个，集中在表单页（书源/RSS 源/替换/段落/高亮编辑、主题管理、代码编辑）、阅读器家族（阅读/漫画/音频/视频/阅读记录）、书籍详情/搜索、调试页。
