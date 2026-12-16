@@ -24,7 +24,6 @@ import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppConst
 import io.legado.app.constant.AppConst.imagePathKey
-import io.legado.app.databinding.ActivityWebViewBinding
 import io.legado.app.help.http.CookieStore
 import io.legado.app.help.source.SourceVerificationHelp
 import io.legado.app.lib.dialogs.SelectItem
@@ -42,7 +41,6 @@ import io.legado.app.utils.openUrl
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toggleSystemBar
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
@@ -65,8 +63,38 @@ import java.net.URLDecoder
 import androidx.core.graphics.createBitmap
 import io.legado.app.help.WebCacheManager
 import io.legado.app.help.webView.WebJsExtensions.Companion.nameCache
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import android.view.ViewGroup
 
-class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
+class WebViewActivity : VMBaseActivity<ComposeRootBinding, WebViewModel>() {
     companion object {
         // 是否输出日志
         var sessionShowWebLog = false
@@ -76,7 +104,7 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
     private lateinit var pooledWebView: PooledWebView
     private lateinit var currentWebView: WebView
 
-    override val binding by viewBinding(ActivityWebViewBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<WebViewModel>()
     private var customWebViewCallback: WebChromeClient.CustomViewCallback? = null
     private var webPic: String? = null
@@ -85,6 +113,27 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
     private var isfullscreen = false
     private var wasScreenOff = false
     private var needClearHistory = true
+    private val webViewContainer by lazy {
+        android.widget.FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+    }
+    private val customWebView by lazy {
+        android.widget.FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+    }
+    private var titleState by mutableStateOf("")
+    private var subtitleState by mutableStateOf("")
+    private var chromeVisible by mutableStateOf(true)
+    private var progressState by mutableIntStateOf(0)
+    private var showProgress by mutableStateOf(false)
     private var waitingFirstPageVisible = false
     private var firstPageVisibleToken = 0
     private val saveImage = registerForActivityResult(HandleFileContract()) {
@@ -99,15 +148,16 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        initComposeContent()
         pooledWebView = WebViewPool.acquire(this)
         currentWebView = pooledWebView.realWebView
-        binding.webViewContainer.addView(currentWebView)
+        webViewContainer.addView(currentWebView)
         currentWebView.alpha = 0f
         currentWebView.post {
             currentWebView.clearHistory()
         }
-        binding.titleBar.title = intent.getStringExtra("title") ?: getString(R.string.loading)
-        binding.titleBar.subtitle = intent.getStringExtra("sourceName")
+        titleState = intent.getStringExtra("title") ?: getString(R.string.loading)
+        subtitleState = intent.getStringExtra("sourceName").orEmpty()
         viewModel.initData(intent) {
             val url = viewModel.baseUrl
             val headerMap = viewModel.headerMap
@@ -129,7 +179,7 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
         }
         currentWebView.clearHistory()
         onBackPressedDispatcher.addCallback(this) {
-            if (binding.customWebView.size > 0) { //网页全屏
+            if (customWebView.childCount > 0) { //网页全屏
                 customWebViewCallback?.onCustomViewHidden()
                 return@addCallback
             }
@@ -174,6 +224,159 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
             finish()
         }
     }
+    private fun initComposeContent() {
+        binding.setContent {
+            val palette = rememberAppManagementPalette()
+            val settings = palette.settings
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(settings.page)
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (chromeVisible) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { finish() }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_arrow_back),
+                                    contentDescription = stringResource(R.string.back),
+                                    tint = settings.primaryText
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = titleState,
+                                    color = settings.primaryText,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (subtitleState.isNotBlank()) {
+                                    Text(
+                                        text = subtitleState,
+                                        color = settings.secondaryText,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { refresh() }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_refresh_black_24dp),
+                                    contentDescription = stringResource(R.string.refresh),
+                                    tint = settings.primaryText
+                                )
+                            }
+                            IconButton(onClick = { performMenuAction(R.id.menu_ok) }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_check),
+                                    contentDescription = stringResource(R.string.ok),
+                                    tint = settings.primaryText
+                                )
+                            }
+                            IconButton(onClick = { showMoreMenu() }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_more_vert),
+                                    contentDescription = stringResource(R.string.more_menu),
+                                    tint = settings.primaryText
+                                )
+                            }
+                        }
+                    }
+                    if (showProgress) {
+                        LinearProgressIndicator(
+                            progress = { progressState / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp),
+                            color = settings.accent
+                        )
+                    }
+                    AndroidView(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        factory = { webViewContainer }
+                    )
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { customWebView }
+                )
+            }
+        }
+    }
+
+    private fun showMoreMenu() {
+        val hasSource = viewModel.sourceOrigin.isNotEmpty()
+        val labels = buildList {
+            add(getString(R.string.refresh))
+            add(getString(R.string.open_in_browser))
+            add(getString(R.string.copy_url))
+            add(getString(R.string.full_screen))
+            add(getString(R.string.show_web_log))
+            if (hasSource) {
+                add(getString(R.string.disable_source))
+                add(getString(R.string.delete_source))
+            }
+        }
+        showComposeActionListDialog(
+            title = getString(R.string.more_menu),
+            labels = labels
+        ) { index ->
+            when (index) {
+                0 -> performMenuAction(R.id.menu_web_refresh)
+                1 -> performMenuAction(R.id.menu_open_in_browser)
+                2 -> performMenuAction(R.id.menu_copy_url)
+                3 -> performMenuAction(R.id.menu_full_screen)
+                4 -> {
+                    sessionShowWebLog = !sessionShowWebLog
+                }
+                5 -> performMenuAction(R.id.menu_disable_source)
+                6 -> performMenuAction(R.id.menu_delete_source)
+            }
+        }
+    }
+
+    private fun performMenuAction(itemId: Int) {
+        when (itemId) {
+            R.id.menu_web_refresh -> refresh()
+            R.id.menu_open_in_browser -> openUrl(viewModel.baseUrl)
+            R.id.menu_copy_url -> sendToClip(viewModel.baseUrl)
+            R.id.menu_ok -> {
+                if (viewModel.sourceVerificationEnable) {
+                    viewModel.saveVerificationResult(currentWebView) {
+                        finish()
+                    }
+                } else {
+                    finish()
+                }
+            }
+
+            R.id.menu_full_screen -> toggleFullScreen()
+            R.id.menu_disable_source -> viewModel.disableSource {
+                finish()
+            }
+
+            R.id.menu_delete_source -> showComposeConfirmDialog(
+                title = getString(R.string.draw),
+                message = getString(R.string.sure_del) + "\n" + viewModel.sourceName,
+                dangerPositive = true,
+                onPositive = {
+                    viewModel.deleteSource {
+                        finish()
+                    }
+                }
+            )
+        }
+    }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.web_view, menu)
@@ -190,61 +393,20 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_web_refresh -> refresh()
-            R.id.menu_open_in_browser -> openUrl(viewModel.baseUrl)
-            R.id.menu_copy_url -> sendToClip(viewModel.baseUrl)
-            R.id.menu_ok -> {
-                if (viewModel.sourceVerificationEnable) {
-                    viewModel.saveVerificationResult(currentWebView) {
-                        finish()
-                    }
-                } else {
-                    finish()
-                }
-            }
-
-            R.id.menu_full_screen -> toggleFullScreen()
-            R.id.menu_show_web_log -> {
-                sessionShowWebLog = !sessionShowWebLog
-                item.isChecked = sessionShowWebLog
-            }
-            R.id.menu_disable_source -> {
-                viewModel.disableSource {
-                    finish()
-                }
-            }
-
-            R.id.menu_delete_source -> {
-                alert(R.string.draw) {
-                    setMessage(getString(R.string.sure_del) + "\n" + viewModel.sourceName)
-                    noButton()
-                    yesButton {
-                        viewModel.deleteSource {
-                            finish()
-                        }
-                    }
-                }
-            }
-        }
+        performMenuAction(item.itemId)
         return super.onCompatOptionsItemSelected(item)
     }
 
     //实现starBrowser调起页面全屏
     private fun toggleFullScreen() {
         isFullScreen = !isFullScreen
+        chromeVisible = !isFullScreen
         toggleSystemBar(!isFullScreen)
-        if (isFullScreen) {
-            supportActionBar?.hide()
-        } else {
-            supportActionBar?.show()
-        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun initWebView(url: String, headerMap: HashMap<String, String>) {
         hideWebViewUntilReady()
-        binding.progressBar.fontColor = accentColor
         currentWebView.webChromeClient = CustomWebChromeClient()
         // 添加 JavaScript 接口
         currentWebView.addJavascriptInterface(JSInterface(this), nameBasic)
@@ -429,14 +591,14 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
 
         override fun onProgressChanged(view: WebView?, newProgress: Int) {
             super.onProgressChanged(view, newProgress)
-            binding.progressBar.setDurProgress(newProgress)
-            binding.progressBar.gone(newProgress == 100)
+            progressState = newProgress; showProgress = newProgress < 100
+            showProgress = newProgress < 100
         }
 
         override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
             isfullscreen = true
-            binding.llView.invisible()
-            binding.customWebView.addView(view)
+            chromeVisible = false
+            customWebView.addView(view)
             customWebViewCallback = callback
             keepScreenOn(true)
             toggleSystemBar(false)
@@ -444,8 +606,8 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
 
         override fun onHideCustomView() {
             isfullscreen = false
-            binding.customWebView.removeAllViews()
-            binding.llView.visible()
+            customWebView.removeAllViews()
+            chromeVisible = true
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             keepScreenOn(false)
             toggleSystemBar(true)
@@ -514,9 +676,9 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
             }
             view?.title?.let { title ->
                 if (title != url && title != view.url && title.isNotBlank()) {
-                    binding.titleBar.title = title
+                    titleState = title
                 } else {
-                    binding.titleBar.title = intent.getStringExtra("title")
+                    titleState = intent.getStringExtra("title").orEmpty()
                 }
                 view.evaluateJavascript("!!window._cf_chl_opt") {
                     if (it == "true") {
