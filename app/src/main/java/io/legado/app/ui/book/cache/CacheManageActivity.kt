@@ -16,7 +16,6 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.databinding.ActivityCacheManageBinding
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.lib.cloud.CloudStorageType
 import io.legado.app.lib.cloud.S3ContainerScope
@@ -33,7 +32,6 @@ import io.legado.app.utils.applyTint
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,9 +39,42 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 
 class CacheManageActivity :
-    VMBaseActivity<ActivityCacheManageBinding, CacheManageViewModel>(),
+    VMBaseActivity<ComposeRootBinding, CacheManageViewModel>(),
     CacheManageAdapter.Callback,
     CacheChapterDialog.Callback {
 
@@ -51,8 +82,21 @@ class CacheManageActivity :
         const val EXTRA_INITIAL_SEARCH_KEY = "initialSearchKey"
     }
 
-    override val binding by viewBinding(ActivityCacheManageBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<CacheManageViewModel>()
+    private val recyclerView by lazy {
+        androidx.recyclerview.widget.RecyclerView(this)
+    }
+    private var modeState by mutableStateOf(CacheManageMode.BOOK)
+    private var tabSelectedState by mutableStateOf(CacheManageMode.BOOK)
+    private var summaryState by mutableStateOf("")
+    private var loadingState by mutableStateOf(false)
+    private var emptyState by mutableStateOf<String?>(null)
+    private var searchVisible by mutableStateOf(false)
+    private var searchQueryState by mutableStateOf("")
+    private var sortLabelState by mutableStateOf("")
+    private var cloudLabelState by mutableStateOf("")
+    private var cloudVisible by mutableStateOf(false)
 
     private val adapter by lazy { CacheManageAdapter(this, this) }
     private var audioTaskReloadJob: Job? = null
@@ -82,28 +126,197 @@ class CacheManageActivity :
         invalidateOptionsMenu()
     }
 
-    private fun initView() = binding.run {
-        tabBar.background = UiCorner.opaqueRounded(
-            themeMutedColorOrDefault(),
-            UiCorner.panelRadius(this@CacheManageActivity)
-        )
-        listOf(btnBooks, btnAudio, btnManga).forEach {
-            it.background = UiCorner.actionSelector(
-                Color.TRANSPARENT,
-                themeCardColorOrDefault(),
-                UiCorner.actionRadius(this@CacheManageActivity)
-            )
-        }
-        recyclerView.layoutManager = LinearLayoutManager(this@CacheManageActivity)
+    private fun initView() {
+        recyclerView.layoutManager = LinearLayoutManager(this)
         recyclerView.adapter = adapter
         (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-        btnBooks.setOnClickListener { switchMode(CacheManageMode.BOOK) }
-        btnAudio.setOnClickListener { switchMode(CacheManageMode.AUDIO) }
-        btnManga.setOnClickListener { switchMode(CacheManageMode.MANGA) }
-        btnUploadAll.setOnClickListener { uploadAll() }
-        btnDeleteAll.setOnClickListener { deleteAll() }
-        updateTabs(CacheManageMode.BOOK)
-        updateSortButton()
+        sortLabelState = getString(R.string.cache_manage_sort_current, getString(sortMode.titleRes))
+        initComposeContent()
+    }
+
+    private fun initComposeContent() {
+        binding.setContent {
+            val palette = rememberAppManagementPalette()
+            val settings = palette.settings
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(settings.page)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { finish() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.back),
+                            tint = settings.primaryText
+                        )
+                    }
+                    if (searchVisible) {
+                        OutlinedTextField(
+                            value = searchQueryState,
+                            onValueChange = {
+                                searchQueryState = it
+                                updateSearchKey(it)
+                            },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            placeholder = {
+                                Text(
+                                    text = getString(R.string.cache_manage_search_book),
+                                    color = settings.secondaryText
+                                )
+                            },
+                            shape = RoundedCornerShape(settings.panelRadiusPx),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = settings.primaryText,
+                                unfocusedTextColor = settings.primaryText,
+                                focusedContainerColor = androidx.compose.ui.graphics.Color(settings.row),
+                                unfocusedContainerColor = androidx.compose.ui.graphics.Color(settings.row),
+                                cursorColor = settings.accent,
+                                focusedBorderColor = settings.accent,
+                                unfocusedBorderColor = settings.divider
+                            )
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.cache_manage_title),
+                            modifier = Modifier.weight(1f),
+                            color = settings.primaryText,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = {
+                        if (searchVisible) {
+                            searchVisible = false
+                            searchQueryState = ""
+                            updateSearchKey("")
+                        } else {
+                            searchVisible = true
+                        }
+                    }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_search),
+                            contentDescription = getString(R.string.cache_manage_search_book),
+                            tint = settings.primaryText
+                        )
+                    }
+                    IconButton(onClick = {
+                        sortLabelState = getString(R.string.cache_manage_sort_current, getString(sortMode.titleRes))
+                        showSortSelector()
+                    }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_baseline_sort_24),
+                            contentDescription = sortLabelState,
+                            tint = settings.primaryText
+                        )
+                    }
+                    if (cloudVisible) {
+                        IconButton(onClick = { showContainerSelector() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_outline_cloud_24),
+                                contentDescription = cloudLabelState,
+                                tint = settings.primaryText
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .background(androidx.compose.ui.graphics.Color(settings.row), RoundedCornerShape(settings.panelRadiusPx))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ModeTab(
+                        text = stringResource(R.string.cache_manage_books),
+                        selected = tabSelectedState == CacheManageMode.BOOK,
+                        accent = settings.accent,
+                        primary = settings.primaryText,
+                        modifier = Modifier.weight(1f)
+                    ) { switchMode(CacheManageMode.BOOK) }
+                    ModeTab(
+                        text = stringResource(R.string.cache_manage_audio),
+                        selected = tabSelectedState == CacheManageMode.AUDIO,
+                        accent = settings.accent,
+                        primary = settings.primaryText,
+                        modifier = Modifier.weight(1f)
+                    ) { switchMode(CacheManageMode.AUDIO) }
+                    ModeTab(
+                        text = stringResource(R.string.cache_manage_manga),
+                        selected = tabSelectedState == CacheManageMode.MANGA,
+                        accent = settings.accent,
+                        primary = settings.primaryText,
+                        modifier = Modifier.weight(1f)
+                    ) { switchMode(CacheManageMode.MANGA) }
+                }
+                if (summaryState.isNotBlank()) {
+                    Text(
+                        text = summaryState,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                        color = settings.secondaryText,
+                        fontSize = 13.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 16.dp)
+                ) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { recyclerView }
+                    )
+                    if (loadingState) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(36.dp),
+                            color = settings.accent
+                        )
+                    }
+                    val empty = emptyState
+                    if (!loadingState && empty != null) {
+                        Text(
+                            text = empty,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(24.dp),
+                            color = settings.secondaryText,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    LegadoMiuixActionButton(
+                        text = stringResource(R.string.cache_manage_upload_all),
+                        palette = palette.miuix,
+                        onClick = { uploadAll() },
+                        modifier = Modifier.weight(1f)
+                    )
+                    LegadoMiuixActionButton(
+                        text = stringResource(R.string.cache_manage_delete_all),
+                        palette = palette.miuix,
+                        onClick = { deleteAll() },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -174,19 +387,31 @@ class CacheManageActivity :
     }
 
     private fun updateContainerMenu() {
+
         val containers = AppCloudStorage.listContainers().filter { it.enabled }
-        val item = containerMenuItem ?: return
+
         if (AppCloudStorage.type != CloudStorageType.S3) {
+
             cloudContainerId = containers.firstOrNull()?.id
-            item.isVisible = false
+
+            cloudVisible = false
+
             return
+
         }
+
         cloudContainerId = AppCloudStorage.selectedContainer(S3ContainerScope.CACHE)?.id
+
             ?: containers.firstOrNull()?.id
-        item.isVisible = true
-        item.title = containers.firstOrNull { it.id == cloudContainerId }
+
+        cloudVisible = true
+
+        cloudLabelState = containers.firstOrNull { it.id == cloudContainerId }
+
             ?.let(AppCloudStorage::containerDisplayLabel)
+
             ?: getString(R.string.s3_bucket)
+
     }
 
     private fun showContainerSelector() {
@@ -217,14 +442,14 @@ class CacheManageActivity :
             applyFilters()
         }
         viewModel.summaryLiveData.observe(this) { summary ->
-            binding.tvSummary.text = getString(
+            summaryState = getString(
                 R.string.cache_manage_summary_state,
                 summary.bookCount,
                 summary.cachedChapterCount
             )
         }
         viewModel.loadingLiveData.observe(this) { loading ->
-            if (loading) binding.rotateLoading.visible() else binding.rotateLoading.gone()
+            loadingState = loading
         }
     }
 
@@ -247,7 +472,8 @@ class CacheManageActivity :
     }
 
     private fun updateSortButton() {
-        sortMenuItem?.title = getString(R.string.cache_manage_sort_current, getString(sortMode.titleRes))
+        sortLabelState =
+            getString(R.string.cache_manage_sort_current, getString(sortMode.titleRes))
     }
 
     private fun applyFilters() {
@@ -257,13 +483,10 @@ class CacheManageActivity :
             .sortedWith(sortMode.comparator())
             .toList()
         adapter.setItems(items)
-        binding.tvEmpty.run {
-            if (items.isEmpty()) {
-                text = getString(R.string.cache_manage_empty, getString(viewModel.mode.titleRes))
-                visible()
-            } else {
-                gone()
-            }
+        emptyState = if (items.isEmpty()) {
+            getString(R.string.cache_manage_empty, getString(viewModel.mode.titleRes))
+        } else {
+            null
         }
     }
 
@@ -346,13 +569,9 @@ class CacheManageActivity :
         viewModel.load(mode)
     }
 
-    private fun updateTabs(mode: CacheManageMode) = binding.run {
-        btnBooks.isSelected = mode == CacheManageMode.BOOK
-        btnAudio.isSelected = mode == CacheManageMode.AUDIO
-        btnManga.isSelected = mode == CacheManageMode.MANGA
-        btnBooks.setTextColor(if (mode == CacheManageMode.BOOK) accentColor else primaryTextColor)
-        btnAudio.setTextColor(if (mode == CacheManageMode.AUDIO) accentColor else primaryTextColor)
-        btnManga.setTextColor(if (mode == CacheManageMode.MANGA) accentColor else primaryTextColor)
+    private fun updateTabs(mode: CacheManageMode) {
+        tabSelectedState = mode
+        modeState = mode
     }
 
     override fun openChapters(item: CacheBookItem) {
@@ -665,5 +884,35 @@ private fun CacheDeleteTarget.canDelete(item: CacheBookItem): Boolean {
         CacheDeleteTarget.LOCAL -> item.localCachedCount > 0
         CacheDeleteTarget.REMOTE -> item.hasRemoteCache()
         CacheDeleteTarget.BOTH -> item.localCachedCount > 0 || item.hasRemoteCache()
+    }
+}
+
+
+
+@androidx.compose.runtime.Composable
+private fun ModeTab(
+    text: String,
+    selected: Boolean,
+    accent: androidx.compose.ui.graphics.Color,
+    primary: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    androidx.compose.material3.Surface(
+        modifier = modifier
+            .height(34.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(6.dp),
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = if (selected) accent else primary
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = text,
+                color = if (selected) accent else primary,
+                fontSize = 14.sp,
+                maxLines = 1
+            )
+        }
     }
 }
