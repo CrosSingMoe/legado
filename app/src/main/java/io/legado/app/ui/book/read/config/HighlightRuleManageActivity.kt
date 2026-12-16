@@ -19,7 +19,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityHighlightRuleManageBinding
 import io.legado.app.databinding.ItemThemePackageBinding
 import io.legado.app.help.book.highlight.HighlightImport
 import io.legado.app.help.book.highlight.HighlightMatcher
@@ -43,18 +42,53 @@ import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
 
 /** Uses the same cards, action buttons and drag ordering as paragraph-rule management. */
-class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBinding>() {
-    override val binding by viewBinding(ActivityHighlightRuleManageBinding::inflate)
+class HighlightRuleManageActivity : BaseActivity<ComposeRootBinding>() {
+    override val binding by lazy { ComposeRootBinding(this) }
     private val adapter = RuleAdapter()
+    private val recyclerView by lazy {
+        androidx.recyclerview.widget.RecyclerView(this)
+    }
+    private var searchQueryState by mutableStateOf("")
+    private var summaryState by mutableStateOf("")
+    private var emptyState by mutableStateOf<String?>(null)
+    private var addEnabledState by mutableStateOf(false)
     private var allRules: List<HighlightRule> = emptyList()
     private var query = ""
     private var bookUrl: String? = null
@@ -82,7 +116,6 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
                 dragging = true
                 orderChanged = false
                 cancelLoad()
-                binding.searchView.clearFocus()
                 updateControls()
             }
         }
@@ -107,43 +140,151 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         bookUrl = intent.getStringExtra("bookUrl") ?: ReadBook.book?.bookUrl
         query = savedInstanceState?.getString("query").orEmpty()
-        binding.run {
-            titleBar.title = getString(R.string.highlight_rule_manage)
-            searchView.maxWidth = Int.MAX_VALUE
-            searchView.findViewById<TextView>(androidx.appcompat.R.id.search_src_text).filters =
-                arrayOf(InputFilter.LengthFilter(512))
-            searchView.setQuery(query, false)
-            searchView.clearFocus()
-            searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-                override fun onQueryTextSubmit(value: String?): Boolean {
-                    searchView.clearFocus()
-                    return true
-                }
-                override fun onQueryTextChange(value: String?): Boolean {
-                    query = value.orEmpty()
-                    if (!dragging && !busy) {
-                        renderRules()
-                        recyclerView.scrollToPosition(0)
-                    }
-                    return true
-                }
-            })
-            btnAdd.text = getString(R.string.add)
-            btnAdd.background = UiCorner.actionSelector(themeCardColorOrDefault(), themeMutedColorOrDefault(),
-                UiCorner.actionRadius(this@HighlightRuleManageActivity))
-            btnAdd.setOnClickListener { addActions() }
-            tvSummary.applyUiLabelStyle(this@HighlightRuleManageActivity)
-            tvSummary.setTextColor(secondaryTextColor)
-            tvEmpty.applyUiLabelStyle(this@HighlightRuleManageActivity)
-            tvEmpty.setTextColor(secondaryTextColor)
-            recyclerView.layoutManager = LinearLayoutManager(this@HighlightRuleManageActivity)
-            recyclerView.adapter = adapter
-            (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-            ItemTouchHelper(dragCallback).attachToRecyclerView(recyclerView)
-            root.applyUiBodyTypefaceDeep(this@HighlightRuleManageActivity.uiTypeface())
-        }
+        searchQueryState = query
+        recyclerView.layoutManager = LinearLayoutManager(this)
+        recyclerView.adapter = adapter
+        (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+        ItemTouchHelper(dragCallback).attachToRecyclerView(recyclerView)
+        initComposeContent()
         updateControls()
         if (savedInstanceState == null) intent.data?.let(::importUri)
+    }
+
+    private fun initComposeContent() {
+        binding.setContent {
+            val palette = rememberAppManagementPalette()
+            val settings = palette.settings
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(settings.page)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { finish() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.back),
+                            tint = settings.primaryText
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.highlight_rule_manage),
+                        modifier = Modifier.weight(1f),
+                        color = settings.primaryText,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    IconButton(onClick = {
+                        showComposeActionListDialog(
+                            title = getString(R.string.highlight_rule_manage),
+                            labels = listOf(
+                                getString(R.string.import_str),
+                                getString(R.string.export_str),
+                                getString(R.string.help),
+                                getString(R.string.reader_assets_title)
+                            )
+                        ) { index ->
+                            when (index) {
+                                0 -> pickFile()
+                                1 -> exportCurrentRules()
+                                2 -> showComposeConfirmDialog(
+                                    getString(R.string.highlight_rule_manage),
+                                    getString(R.string.highlight_rule_help) + "\n\n" +
+                                        getString(R.string.highlight_rule_render_hint),
+                                    positiveText = getString(R.string.ok),
+                                    showNegative = false,
+                                    onPositive = {}
+                                )
+                                3 -> startActivity<ReaderAssetManageActivity>()
+                            }
+                        }
+                    }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_more_vert),
+                            contentDescription = getString(R.string.more_menu),
+                            tint = settings.primaryText
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = searchQueryState,
+                    onValueChange = {
+                        searchQueryState = it
+                        query = it
+                        if (!dragging && !busy) {
+                            renderRules()
+                            recyclerView.scrollToPosition(0)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = getString(R.string.highlight_rule_search_hint),
+                            color = settings.secondaryText
+                        )
+                    },
+                    shape = RoundedCornerShape(settings.panelRadiusPx),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = settings.primaryText,
+                        unfocusedTextColor = settings.primaryText,
+                        focusedContainerColor = androidx.compose.ui.graphics.Color(settings.row),
+                        unfocusedContainerColor = androidx.compose.ui.graphics.Color(settings.row),
+                        cursorColor = settings.accent,
+                        focusedBorderColor = settings.accent,
+                        unfocusedBorderColor = settings.divider
+                    )
+                )
+                if (summaryState.isNotBlank()) {
+                    Text(
+                        text = summaryState,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                        color = settings.secondaryText,
+                        fontSize = 13.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 16.dp)
+                ) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { recyclerView }
+                    )
+                    val empty = emptyState
+                    if (empty != null) {
+                        Text(
+                            text = empty,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(24.dp),
+                            color = settings.secondaryText,
+                            fontSize = 15.sp
+                        )
+                    }
+                }
+                LegadoMiuixActionButton(
+                    text = stringResource(R.string.add),
+                    palette = palette.miuix,
+                    onClick = { if (addEnabledState) addActions() },
+                    primary = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
+        }
     }
 
     override fun onResume() {
@@ -340,21 +481,28 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
         if (isDestroyed || dragging) return
         val visible = HighlightRuleSearch.filter(allRules, query)
         adapter.submit(visible)
-        binding.tvSummary.text = if (query.isBlank()) getString(R.string.highlight_rule_summary,
-            allRules.size, allRules.count { it.enabled }) else
-            getString(R.string.highlight_rule_search_summary, visible.size, allRules.size)
-        binding.tvEmpty.visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
-        binding.tvEmpty.setText(when {
-            !loaded && loading -> R.string.highlight_rule_loading
-            !loaded -> R.string.highlight_rule_load_failed
-            query.isNotBlank() -> R.string.highlight_rule_search_empty
-            else -> R.string.highlight_rule_empty
-        })
+        summaryState = if (query.isBlank()) getString(
+            R.string.highlight_rule_summary,
+            allRules.size,
+            allRules.count { it.enabled }
+        ) else getString(R.string.highlight_rule_search_summary, visible.size, allRules.size)
+        emptyState = if (visible.isEmpty()) {
+            getString(
+                when {
+                    !loaded && loading -> R.string.highlight_rule_loading
+                    !loaded -> R.string.highlight_rule_load_failed
+                    query.isNotBlank() -> R.string.highlight_rule_search_empty
+                    else -> R.string.highlight_rule_empty
+                }
+            )
+        } else {
+            null
+        }
     }
 
     private fun updateControls() {
         if (isDestroyed) return
-        binding.btnAdd.isEnabled = canInteract
+        addEnabledState = canInteract
     }
 
     private fun swap(srcPosition: Int, targetPosition: Int): Boolean {
