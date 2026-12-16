@@ -2639,4 +2639,5 @@ Selected text or question:
     <string name="review_paragraph_item">Paragraph %1$d · %2$d comments</string>
     <string name="review_empty">No comments yet</string>
     <string name="review_rule_missing">Paragraph comments are not enabled for this source</string>
-    <string name="review_fetch_failed">Failed to load comments</string></resources>
+    <string name="review_fetch_failed">Failed to load comments</string>    <string name="source_tab_review">Comments</string>
+</resources>
