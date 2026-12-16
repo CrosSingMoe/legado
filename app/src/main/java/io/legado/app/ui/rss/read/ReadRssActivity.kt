@@ -36,7 +36,6 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppConst
 import io.legado.app.constant.AppConst.imagePathKey
 import io.legado.app.constant.AppLog
-import io.legado.app.databinding.ActivityRssReadBinding
 import io.legado.app.help.WebCacheManager
 import io.legado.app.help.webView.WebJsExtensions
 import io.legado.app.help.config.AppConfig
@@ -68,7 +67,6 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.textArray
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.toggleSystemBar
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import org.apache.commons.text.StringEscapeUtils
 import org.jsoup.Jsoup
@@ -101,14 +99,42 @@ import java.lang.ref.WeakReference
 import splitties.systemservices.powerManager
 import java.net.URLDecoder
 import androidx.core.graphics.createBitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
 
 /**
  * rss阅读界面
  */
-class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>(),
+class ReadRssActivity : VMBaseActivity<ComposeRootBinding, ReadRssViewModel>(),
     RssFavoritesDialog.Callback {
 
-    override val binding by viewBinding(ActivityRssReadBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<ReadRssViewModel>()
 
     private lateinit var pooledWebView: PooledWebView
@@ -121,6 +147,28 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
     private var customWebViewCallback: WebChromeClient.CustomViewCallback? = null
     private var interfaceInjected: String? = null
     private var needClearHistory = true
+    private val webViewContainer by lazy {
+        android.widget.FrameLayout(this).apply {
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+    }
+    private val customWebView by lazy {
+        android.widget.FrameLayout(this).apply {
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+    }
+    private var titleState by mutableStateOf("")
+    private var chromeVisible by mutableStateOf(true)
+    private var progressState by mutableIntStateOf(0)
+    private var showProgress by mutableStateOf(false)
+    private var starState by mutableStateOf(false)
+    private var ttsState by mutableStateOf(false)
     private val selectImageDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             ACache.get().put(imagePathKey, uri.toString())
@@ -153,19 +201,20 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        initComposeContent()
         pooledWebView = WebViewPool.acquire(this)
         currentWebView = pooledWebView.realWebView
-        binding.webViewContainer.addView(currentWebView)
+        webViewContainer.addView(currentWebView)
         viewModel.upStarMenuData.observe(this) { upStarMenu() }
         viewModel.upTtsMenuData.observe(this) { upTtsMenu(it) }
-        viewModel.upTitleData.observe(this) { binding.titleBar.title = it }
+        viewModel.upTitleData.observe(this) { titleState = it }
         initView()
         initWebView()
         initLiveData()
         viewModel.initData(intent)
         currentWebView.clearHistory()
         onBackPressedDispatcher.addCallback(this) {
-            if (binding.customWebView.size > 0) { //关闭全屏
+            if (customWebView.childCount > 0) { //关闭全屏
                 customWebViewCallback?.onCustomViewHidden()
                 return@addCallback
             }
@@ -214,11 +263,136 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
             finish()
         }
     }
+    private fun initComposeContent() {
+        binding.setContent {
+            val palette = rememberAppManagementPalette()
+            val settings = palette.settings
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(settings.page)
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (chromeVisible) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { finish() }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_arrow_back),
+                                    contentDescription = stringResource(R.string.back),
+                                    tint = settings.primaryText
+                                )
+                            }
+                            Text(
+                                text = titleState,
+                                modifier = Modifier.weight(1f),
+                                color = settings.primaryText,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            IconButton(onClick = { performMenuAction(R.id.menu_rss_refresh) }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_refresh_black_24dp),
+                                    contentDescription = stringResource(R.string.refresh),
+                                    tint = settings.primaryText
+                                )
+                            }
+                            IconButton(onClick = { performMenuAction(R.id.menu_rss_star) }) {
+                                Icon(
+                                    painter = painterResource(
+                                        if (starState) R.drawable.ic_star else R.drawable.ic_star_border
+                                    ),
+                                    contentDescription = stringResource(
+                                        if (starState) R.string.in_favorites else R.string.out_favorites
+                                    ),
+                                    tint = settings.primaryText
+                                )
+                            }
+                            IconButton(onClick = { performMenuAction(R.id.menu_aloud) }) {
+                                Icon(
+                                    painter = painterResource(
+                                        if (ttsState) R.drawable.ic_stop_black_24dp
+                                        else R.drawable.ic_volume_up
+                                    ),
+                                    contentDescription = stringResource(
+                                        if (ttsState) R.string.aloud_stop else R.string.read_aloud
+                                    ),
+                                    tint = settings.primaryText
+                                )
+                            }
+                            IconButton(onClick = { showMoreMenu() }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_more_vert),
+                                    contentDescription = stringResource(R.string.more_menu),
+                                    tint = settings.primaryText
+                                )
+                            }
+                        }
+                    }
+                    if (showProgress) {
+                        LinearProgressIndicator(
+                            progress = { progressState / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp),
+                            color = settings.accent
+                        )
+                    }
+                    AndroidView(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        factory = { webViewContainer }
+                    )
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { customWebView }
+                )
+            }
+        }
+    }
+
+    private fun showMoreMenu() {
+        val labels = buildList {
+            add(getString(R.string.share))
+            add(getString(R.string.read_record))
+            add(getString(R.string.open_in_browser))
+            add(getString(R.string.edit_source))
+            if (!viewModel.rssSource?.loginUrl.isNullOrBlank()) {
+                add(getString(R.string.login))
+            }
+            add(getString(R.string.log))
+        }
+        showComposeActionListDialog(
+            title = getString(R.string.more_menu),
+            labels = labels
+        ) { index ->
+            when (index) {
+                0 -> performMenuAction(R.id.menu_share_it)
+                1 -> performMenuAction(R.id.menu_read_record)
+                2 -> performMenuAction(R.id.menu_browser_open)
+                3 -> performMenuAction(R.id.menu_edit_source)
+                4 -> if (!viewModel.rssSource?.loginUrl.isNullOrBlank()) {
+                    performMenuAction(R.id.menu_login)
+                } else {
+                    performMenuAction(R.id.menu_log)
+                }
+                5 -> performMenuAction(R.id.menu_log)
+            }
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        binding.progressBar.visible()
-        binding.progressBar.setDurProgress(30)
+        showProgress = true
+        progressState = 30
         setIntent(intent)
         viewModel.initData(intent)
     }
@@ -258,9 +432,13 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_rss_refresh -> refresh()
+        performMenuAction(item.itemId)
+        return super.onCompatOptionsItemSelected(item)
+    }
 
+    private fun performMenuAction(itemId: Int) {
+        when (itemId) {
+            R.id.menu_rss_refresh -> refresh()
             R.id.menu_rss_star -> {
                 viewModel.addFavorite()
                 viewModel.rssArticle?.let {
@@ -293,7 +471,6 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
             R.id.menu_read_record -> showDialogFragment(ReadRecordDialog(viewModel.rssSource?.sourceUrl))
         }
-        return super.onCompatOptionsItemSelected(item)
     }
 
     override fun updateFavorite(title: String?, group: String?) {
@@ -323,7 +500,7 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun initWebView() {
-        binding.progressBar.fontColor = accentColor
+        
         currentWebView.webChromeClient = CustomWebChromeClient()
         //添加屏幕方向控制，网页关闭，openUI
         currentWebView.addJavascriptInterface(JSInterface(this), nameBasic)
@@ -437,6 +614,7 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
     }
 
     private fun upStarMenu() {
+        starState = viewModel.rssStar != null
         starMenuItem?.isVisible = viewModel.rssArticle != null
         if (viewModel.rssStar != null) {
             starMenuItem?.setIcon(R.drawable.ic_star)
@@ -449,6 +627,7 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
     }
 
     private fun upTtsMenu(isPlaying: Boolean) {
+        ttsState = isPlaying
         lifecycleScope.launch {
             if (isPlaying) {
                 ttsMenuItem?.setIcon(R.drawable.ic_stop_black_24dp)
@@ -539,14 +718,14 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
 
         override fun onProgressChanged(view: WebView?, newProgress: Int) {
             super.onProgressChanged(view, newProgress)
-            binding.progressBar.setDurProgress(newProgress)
-            binding.progressBar.gone(newProgress == 100)
+            progressState = newProgress; showProgress = newProgress < 100
+            showProgress = newProgress < 100
         }
 
         override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
             isFullscreen = true
-            binding.llView.invisible()
-            binding.customWebView.addView(view)
+            chromeVisible = false
+            customWebView.addView(view)
             customWebViewCallback = callback
             keepScreenOn(true)
             toggleSystemBar(false)
@@ -557,8 +736,8 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
 
         override fun onHideCustomView() {
             isFullscreen = false
-            binding.customWebView.removeAllViews()
-            binding.llView.visible()
+            customWebView.removeAllViews()
+            chromeVisible = true
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             keepScreenOn(false)
             toggleSystemBar(true)
@@ -719,9 +898,9 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
                     && title.isNotBlank()
                     && url != BLANK_HTML
                     && !url.contains(title)) {
-                    binding.titleBar.title = title
+                    titleState = title
                 } else {
-                    binding.titleBar.title = viewModel.upTitleData.value
+                    titleState = viewModel.upTitleData.value.orEmpty()
                 }
             }
             viewModel.rssSource?.injectJs?.let {
