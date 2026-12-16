@@ -79,6 +79,10 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_review_rule"
+        android:title="@string/review_rule_setting"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_help"
         android:title="@string/help"
         app:showAsAction="never" />

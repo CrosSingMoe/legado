@@ -61,6 +61,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.views.bottomPadding
+import io.legado.app.data.entities.rule.ReviewRule
 
 class BookSourceEditActivity :
     VMBaseActivity<ActivityBookSourceEditBinding, BookSourceEditViewModel>(),
@@ -125,6 +126,15 @@ class BookSourceEditActivity :
         return super.onMenuOpened(featureId, menu)
     }
 
+    private val reviewRuleResult = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val rule = result.data?.getParcelableExtra<ReviewRule>("reviewRule")
+            viewModel.bookSource?.ruleReview = rule
+        }
+    }
     private val textEditLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             val view = window.decorView.findFocus()
@@ -185,6 +195,12 @@ class BookSourceEditActivity :
                 ErrorCorrectionLevel.L
             )
 
+            R.id.menu_review_rule -> viewModel.save(getSource()) { source ->
+                reviewRuleResult.launch(
+                    Intent(this, ReviewRuleEditActivity::class.java)
+                        .putExtra("sourceUrl", source.bookSourceUrl)
+                )
+            }
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
             R.id.menu_help -> showHelp("ruleHelp")
             R.id.menu_login -> viewModel.save(getSource()) { source ->
