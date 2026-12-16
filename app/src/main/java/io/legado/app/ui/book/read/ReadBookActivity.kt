@@ -1078,10 +1078,8 @@ class ReadBookActivity : BaseReadBookActivity(),
                         item.isVisible = !isEpubCoreMode()
                         item.isChecked = book.getReSegment()
                     }
-//                    R.id.menu_enable_review -> {
-//                        item.isVisible = BuildConfig.DEBUG
-//                        item.isChecked = AppConfig.enableReview
-//                    }
+                    R.id.menu_enable_review -> item.isVisible =
+                        ReadBook.bookSource?.ruleReview?.enabled == true
 
                     R.id.menu_reverse_content -> item.isVisible = onLine && !isEpubCoreMode()
                     R.id.menu_paragraph_rule_manage -> item.isVisible = !book.isEpub && !isEpubCoreMode()
@@ -1217,6 +1215,12 @@ class ReadBookActivity : BaseReadBookActivity(),
                 TxtTocRuleDialog(ReadBook.book?.tocUrl)
             )
 
+            R.id.menu_enable_review -> ReadBook.book?.let { book ->
+                startActivity<ReviewListActivity> {
+                    putExtra("bookUrl", book.bookUrl)
+                    putExtra("chapterIndex", ReadBook.durChapterIndex)
+                }
+            }
             R.id.menu_reverse_content -> ReadBook.book?.let {
                 viewModel.reverseContent(it)
             }

@@ -407,6 +407,12 @@
             android:name=".ui.book.search.SearchActivity"
             android:launchMode="standard"
             android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <!-- 段评列表 -->
+        <activity
+            android:name=".ui.book.read.ReviewListActivity"
+            android:configChanges="locale|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
         <!-- 关于界面 -->
         <activity
             android:name=".ui.about.AboutActivity"

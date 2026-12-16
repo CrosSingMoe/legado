@@ -2635,4 +2635,8 @@ Selected text or question:
     <string name="review_rule_reply_name">Reply name rule</string>
     <string name="review_rule_reply_badge">Reply badge rule</string>
     <string name="review_rule_reply_content">Reply content rule</string>
-    <string name="review_rule_help">Stats rules run after a chapter loads; detail rules support paraIndex / paraData variables.</string></resources>
+    <string name="review_rule_help">Stats rules run after a chapter loads; detail rules support paraIndex / paraData variables.</string>    <string name="review_page_title">Paragraph comments</string>
+    <string name="review_paragraph_item">Paragraph %1$d · %2$d comments</string>
+    <string name="review_empty">No comments yet</string>
+    <string name="review_rule_missing">Paragraph comments are not enabled for this source</string>
+    <string name="review_fetch_failed">Failed to load comments</string></resources>
