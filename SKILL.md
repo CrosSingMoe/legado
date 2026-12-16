@@ -177,3 +177,9 @@ UI：
 - 「段评」Tab（第 7 个）：19 条规则（统计 5 + 详情 8 + 子评论 6），共用顶部启用开关 cb_is_enable_review。
 - Tab 下方 ComposeView 胶囊快捷导航（段评统计URL/统计列表/段落索引/段评数量），点击滚动到对应规则项。
 - ReviewSubNav.kt（Compose 组件）；ReviewRule 与 BookSource 双向读写已接好。
+### Phase 3 · 外壳清理续（RSS 调试 + 全文搜索）
+
+- RssSourceDebugActivity：Compose 顶栏 + 搜索框 + 辅助面板（我的/系统/分类/内容页 chips）+ RecyclerView；菜单改动作列表。
+- SearchContentActivity：Compose 顶栏 + 搜索框 + 底部信息条（计数/上/下/停止）+ RecyclerView；替换/正则开关收进动作列表，搜索逻辑改主线程状态更新。
+
+剩下 activity_*.xml：23 个（主界面/书籍详情除外）。
