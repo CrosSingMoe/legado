@@ -29,4 +29,5 @@
     <item name="source_login_container" type="id" />
     <item name="qr_fragment_container" type="id" />
     <item name="about_fragment_container" type="id" />
+    <item name="rss_search_fragment_container" type="id" />
 </resources>
