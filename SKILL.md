@@ -166,3 +166,14 @@ UI：
 - BookSourceEditActivity 菜单新增「段评规则」，先保存书源再进入段评页，返回后同步内存中的 ruleReview。
 
 下一步（阅读侧）：按 ruleReview 抓取统计/详情，正文渲染段评气泡 + 详情弹窗（参考 阅读T 的 ReviewDetailDialog / JsSourceReview）。
+### 段评（本章说）· 第二版：阅读侧 + 书源编辑 Tab
+
+阅读侧：
+- ReviewService（model/review）：AnalyzeUrl + AnalyzeRule 抓统计/详情，URL 模板变量 {{bookUrl}} {{bookName}} {{bookBaseUrl}} {{chapterUrl}} {{chapterTitle}} {{chapterIndex}} {{paraIndex}} {{paraData}}，支持子评论递归。
+- ReviewListActivity（Compose）：独立段评页，章节段评统计列表 → 点击进详情（评论 + 子评论），加载/空/错误/规则未启用状态。
+- 阅读页菜单 menu_enable_review 只有在书源 ruleReview.enabled 时才显示，点击进入段评页。
+
+书源编辑：
+- 「段评」Tab（第 7 个）：19 条规则（统计 5 + 详情 8 + 子评论 6），共用顶部启用开关 cb_is_enable_review。
+- Tab 下方 ComposeView 胶囊快捷导航（段评统计URL/统计列表/段落索引/段评数量），点击滚动到对应规则项。
+- ReviewSubNav.kt（Compose 组件）；ReviewRule 与 BookSource 双向读写已接好。
