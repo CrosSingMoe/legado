@@ -62,4 +62,9 @@
     <item name="btn_next" type="id" />
     <item name="btn_replace" type="id" />
     <item name="btn_replace_all" type="id" />
+    <item name="tv_summary" type="id" />
+    <item name="btn_add" type="id" />
+    <item name="tab_bar" type="id" />
+    <item name="btn_day" type="id" />
+    <item name="btn_night" type="id" />
 </resources>

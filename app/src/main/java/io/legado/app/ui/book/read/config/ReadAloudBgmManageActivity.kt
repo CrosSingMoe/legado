@@ -22,7 +22,6 @@ import io.legado.app.base.BaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReadAloudBgmGroup
 import io.legado.app.data.entities.ReadAloudBgmTrack
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.readaloud.ReadAloudConfigChangeNotifier
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
@@ -38,7 +37,6 @@ import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,10 +46,11 @@ import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import io.legado.app.ui.config.ThemeManageRootBinding
 
-class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
+class ReadAloudBgmManageActivity : BaseActivity<ThemeManageRootBinding>() {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    override val binding by lazy { ThemeManageRootBinding(this) }
 
     private val adapter = BgmAdapter()
     private var groups: List<ReadAloudBgmGroup> = emptyList()

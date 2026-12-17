@@ -20,7 +20,6 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookParagraphRule
 import io.legado.app.data.entities.ParagraphRule
 import io.legado.app.data.entities.ParagraphRuleVar
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.databinding.ItemThemePackageBinding
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
@@ -50,15 +49,15 @@ import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.writeText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.legado.app.ui.config.ThemeManageRootBinding
 
-class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), ItemTouchCallback.Callback {
+class ParagraphRuleManageActivity : BaseActivity<ThemeManageRootBinding>(), ItemTouchCallback.Callback {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    override val binding by lazy { ThemeManageRootBinding(this) }
     private val adapter = RuleAdapter()
     private var bookUrl: String? = null
     private var book: Book? = null

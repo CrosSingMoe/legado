@@ -68,7 +68,6 @@ import com.jaredrummler.android.colorpicker.ColorPickerDialog
 import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.databinding.ItemThemePackageOptionBinding
 import io.legado.app.constant.PreferKey
 import io.legado.app.help.AppCloudStorage
@@ -129,7 +128,6 @@ import io.legado.app.utils.removePref
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -145,11 +143,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
+class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     ColorPickerDialogListener,
     FontSelectDialog.CallBack {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    override val binding by lazy { ThemeManageRootBinding(this) }
 
     private var entriesState by mutableStateOf<List<ThemePackageManager.Entry>>(emptyList())
     private var summaryTextState by mutableStateOf("")
@@ -272,18 +270,16 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun initView() {
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        container.removeView(binding.tabBar)
-        container.removeView(binding.tvSummary)
-        container.removeView(binding.btnAdd)
+        binding.tabBar.visibility = View.GONE
+        binding.tvSummary.visibility = View.GONE
+        binding.recyclerView.visibility = View.GONE
+        binding.btnAdd.visibility = View.GONE
+        binding.contentContainer.visibility = View.VISIBLE
         val cv = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = LinearLayout.LayoutParams(
+            layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
             setContent {
                 ThemePackageManageScreen(
@@ -306,7 +302,7 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                 )
             }
         }
-        container.addView(cv, index.coerceAtMost(container.childCount))
+        binding.contentContainer.addView(cv)
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
