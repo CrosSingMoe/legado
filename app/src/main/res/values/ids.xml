@@ -257,4 +257,15 @@
     <item name="side_nav_ai_text" type="id" />
     <item name="side_search_row" type="id" />
     <item name="side_search_button" type="id" />
+    <item name="ll_top_header" type="id" />
+    <item name="tv_top_summary" type="id" />
+    <item name="iv_top_arrow" type="id" />
+    <item name="ll_top_expand" type="id" />
+    <item name="cg_type" type="id" />
+    <item name="chip_type_text" type="id" />
+    <item name="chip_type_audio" type="id" />
+    <item name="chip_type_image" type="id" />
+    <item name="chip_type_file" type="id" />
+    <item name="field_nav" type="id" />
+    <item name="chip_type_video" type="id" />
 </resources>

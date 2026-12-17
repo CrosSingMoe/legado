@@ -61,7 +61,7 @@ import kotlinx.coroutines.withContext
 import splitties.views.bottomPadding
 import io.legado.app.data.entities.rule.ReviewRule
 import androidx.core.view.isVisible
-import io.legado.app.ui.book.source.edit.ReviewSubNav
+import androidx.core.view.isGone
 
 class BookSourceEditActivity :
     VMBaseActivity<BookSourceEditRootBinding, BookSourceEditViewModel>(),
@@ -246,11 +246,23 @@ class BookSourceEditActivity :
             binding.recyclerView.layoutManager = NoChildScrollLinearLayoutManager(this) //启用后会阻止RecyclerView跟随光标滚动,行数少时,用的TextView跟随
         }
         binding.recyclerView.adapter = adapter
-        binding.reviewSubNav.setContent {
-            ReviewSubNav { position ->
-                binding.recyclerView.smoothScrollToPosition(position)
-            }
-        }
+        binding.fieldNav.attachToRecyclerView(binding.recyclerView)
+        // ---- 顶部可折叠摘要 + 类型/开关 chips（对齐 阅读T）----
+        binding.llTopHeader.setOnClickListener { toggleTopExpand(binding.llTopExpand.isGone) }
+        val chipSummaryListener = android.widget.CompoundButton.OnCheckedChangeListener { _, _ -> upTopSummary() }
+        binding.cbIsEnable.setOnCheckedChangeListener(chipSummaryListener)
+        binding.cbIsEnableExplore.setOnCheckedChangeListener(chipSummaryListener)
+        binding.cbIsEnableCookie.setOnCheckedChangeListener(chipSummaryListener)
+        binding.cbIsEnableReview.setOnCheckedChangeListener(chipSummaryListener)
+        binding.cbIsEventListener.setOnCheckedChangeListener(chipSummaryListener)
+        binding.cbIsCustomButton.setOnCheckedChangeListener(chipSummaryListener)
+        binding.cgType.setOnCheckedStateChangeListener { _, _ -> upTopSummary() }
+        val typeNames = resources.getStringArray(R.array.book_type)
+        binding.chipTypeText.text = typeNames.getOrNull(0) ?: "Text"
+        binding.chipTypeAudio.text = typeNames.getOrNull(1) ?: "Audio"
+        binding.chipTypeImage.text = typeNames.getOrNull(2) ?: "Image"
+        binding.chipTypeFile.text = typeNames.getOrNull(3) ?: "File"
+        binding.chipTypeVideo.text = typeNames.getOrNull(4) ?: "Video"
         binding.recyclerView.viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
             if (newFocus is EditText) {
                 newFocus.postDelayed({ sendText("") }, 120)
@@ -280,6 +292,33 @@ class BookSourceEditActivity :
         }
     }
 
+    /** 展开/收起顶部类型+开关面板 */
+    private fun toggleTopExpand(expand: Boolean) {
+        binding.llTopExpand.isVisible = expand
+        binding.ivTopArrow.setImageResource(
+            if (expand) R.drawable.ic_arrow_drop_up else R.drawable.ic_arrow_down
+        )
+        if (!expand) upTopSummary()
+    }
+
+    /** 更新折叠头的摘要文字：类型 · 各已开启项 */
+    private fun upTopSummary() {
+        val parts = mutableListOf<String>()
+        runCatching {
+            val typeChip = binding.cgType.findViewById<com.google.android.material.chip.Chip>(
+                binding.cgType.checkedChipId
+            )
+            typeChip?.text?.toString()?.let { parts.add(it) }
+        }
+        if (binding.cbIsEnable.isChecked) parts.add(getString(R.string.is_enable))
+        if (binding.cbIsEnableExplore.isChecked) parts.add(getString(R.string.discovery))
+        if (binding.cbIsEnableCookie.isChecked) parts.add(getString(R.string.auto_save_cookie))
+        if (binding.cbIsEnableReview.isChecked) parts.add(getString(R.string.review))
+        if (binding.cbIsEventListener.isChecked) parts.add(getString(R.string.is_event_listener))
+        if (binding.cbIsCustomButton.isChecked) parts.add(getString(R.string.custom_button))
+        binding.tvTopSummary.text = parts.joinToString(" · ")
+    }
+
     override fun finish() {
         val source = getSource()
         if (!source.equal(viewModel.bookSource ?: BookSource())) {
@@ -301,7 +340,7 @@ class BookSourceEditActivity :
     }
 
     private fun setEditEntities(tabPosition: Int?) {
-        adapter.editEntities = when (tabPosition) {
+        val entities = when (tabPosition) {
             1 -> searchEntities
             2 -> exploreEntities
             3 -> infoEntities
@@ -310,8 +349,10 @@ class BookSourceEditActivity :
             6 -> reviewEntities
             else -> sourceEntities
         }
-        binding.reviewSubNav.isVisible = tabPosition == 6
-        binding.cbIsEnableReview.isVisible = tabPosition == 6
+        adapter.editEntities = entities
+        binding.fieldNav.setLabels(
+            entities.map { it.hint.replace(Regex("[（(].+?[）)]"), "").trim() }
+        )
         binding.recyclerView.scrollToPosition(0)
         window.decorView.rootView.clearFocus()
     }
@@ -322,18 +363,18 @@ class BookSourceEditActivity :
             binding.cbIsEnable.isChecked = it.enabled
             binding.cbIsEnableExplore.isChecked = it.enabledExplore
             binding.cbIsEnableCookie.isChecked = it.enabledCookieJar ?: false
-            binding.spType.setSelection(
+            binding.cgType.check(
                 when (it.bookSourceType) {
-                    BookSourceType.video -> 4
-                    BookSourceType.file -> 3
-                    BookSourceType.image -> 2
-                    BookSourceType.audio -> 1
-                    else -> 0
+                    BookSourceType.file -> R.id.chip_type_file
+                    BookSourceType.image -> R.id.chip_type_image
+                    BookSourceType.audio -> R.id.chip_type_audio
+                    else -> R.id.chip_type_text
                 }
             )
             binding.cbIsEventListener.isChecked = it.eventListener
             binding.cbIsCustomButton.isChecked = it.customButton
         }
+        binding.cgType.post { upTopSummary() }
         // 基本信息
         sourceEntities.clear()
         sourceEntities.apply {
@@ -463,11 +504,10 @@ class BookSourceEditActivity :
         source.enabled = binding.cbIsEnable.isChecked
         source.enabledExplore = binding.cbIsEnableExplore.isChecked
         source.enabledCookieJar = binding.cbIsEnableCookie.isChecked
-        source.bookSourceType = when (binding.spType.selectedItemPosition) {
-            4 -> BookSourceType.video
-            3 -> BookSourceType.file
-            2 -> BookSourceType.image
-            1 -> BookSourceType.audio
+        source.bookSourceType = when (binding.cgType.checkedChipId) {
+            R.id.chip_type_file -> BookSourceType.file
+            R.id.chip_type_image -> BookSourceType.image
+            R.id.chip_type_audio -> BookSourceType.audio
             else -> BookSourceType.default
         }
         source.eventListener = binding.cbIsEventListener.isChecked
