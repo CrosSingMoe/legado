@@ -154,6 +154,13 @@ class MainRootBinding(val context: Context) : ViewBinding {
 
         searchButtonContainer = FrameLayout(ctx).apply {
             id = R.id.search_button_container
+            val size = ctx.resources.getDimensionPixelSize(R.dimen.main_search_button_size)
+            layoutParams = ConstraintLayout.LayoutParams(size, size).apply {
+                bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+                endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+            }
+            elevation = ctx.resources.getDimension(R.dimen.main_search_button_elevation).toFloat()
         }
         bottomControls.addView(searchButtonContainer)
         searchButtonGlassView = StableLiquidGlassView(ctx).apply {
@@ -164,10 +171,24 @@ class MainRootBinding(val context: Context) : ViewBinding {
             id = R.id.search_button_shell_overlay
         }
         searchButtonContainer.addView(searchButtonShellOverlay)
-        searchButton = FrameLayout(ctx).apply { id = R.id.search_button }
+        searchButton = FrameLayout(ctx).apply {
+            id = R.id.search_button
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundResource(R.drawable.bg_main_search_button)
+            contentDescription = ctx.getString(R.string.search)
+            isClickable = true
+            isFocusable = true
+        }
         searchButtonContainer.addView(searchButton)
         searchButtonIcon = AppCompatImageView(ctx).apply {
             id = R.id.search_button_icon
+            val iconSize = ctx.resources.getDimensionPixelSize(R.dimen.main_search_button_icon_size)
+            layoutParams = FrameLayout.LayoutParams(iconSize, iconSize).apply { gravity = Gravity.CENTER }
+            contentDescription = null
+            setImageResource(R.drawable.ic_search)
         }
         searchButton.addView(searchButtonIcon)
 
