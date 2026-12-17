@@ -209,4 +209,52 @@
     <item name="fl_action" type="id" />
     <item name="tv_shelf" type="id" />
     <item name="tv_read" type="id" />
+    <item name="content_container" type="id" />
+    <item name="liquid_glass_sample_background" type="id" />
+    <item name="view_pager_main" type="id" />
+    <item name="bottom_controls" type="id" />
+    <item name="bottom_navigation_glass" type="id" />
+    <item name="bottom_navigation_glass_view" type="id" />
+    <item name="bottom_navigation_shell_overlay" type="id" />
+    <item name="bottom_navigation_wallpaper" type="id" />
+    <item name="bottom_navigation_indicator_container" type="id" />
+    <item name="bottom_navigation_indicator_glass_view" type="id" />
+    <item name="bottom_navigation_indicator_overlay" type="id" />
+    <item name="bottom_navigation_view" type="id" />
+    <item name="search_button_container" type="id" />
+    <item name="search_button_glass_view" type="id" />
+    <item name="search_button_shell_overlay" type="id" />
+    <item name="search_button" type="id" />
+    <item name="search_button_icon" type="id" />
+    <item name="side_navigation_scrim" type="id" />
+    <item name="side_navigation_panel" type="id" />
+    <item name="side_navigation_background" type="id" />
+    <item name="side_navigation_content" type="id" />
+    <item name="side_navigation_header" type="id" />
+    <item name="side_goal_avatar" type="id" />
+    <item name="side_goal_user_name" type="id" />
+    <item name="side_goal_today" type="id" />
+    <item name="side_navigation_scroll" type="id" />
+    <item name="side_navigation_view" type="id" />
+    <item name="side_nav_bookshelf_row" type="id" />
+    <item name="side_nav_bookshelf" type="id" />
+    <item name="side_nav_bookshelf_text" type="id" />
+    <item name="side_nav_bookshelf_groups" type="id" />
+    <item name="side_nav_discovery_row" type="id" />
+    <item name="side_nav_discovery" type="id" />
+    <item name="side_nav_discovery_text" type="id" />
+    <item name="side_nav_rss_row" type="id" />
+    <item name="side_nav_rss" type="id" />
+    <item name="side_nav_rss_text" type="id" />
+    <item name="side_nav_read_record_row" type="id" />
+    <item name="side_nav_read_record" type="id" />
+    <item name="side_nav_read_record_text" type="id" />
+    <item name="side_nav_my_config_row" type="id" />
+    <item name="side_nav_my_config" type="id" />
+    <item name="side_nav_my_config_text" type="id" />
+    <item name="side_nav_ai_row" type="id" />
+    <item name="side_nav_ai" type="id" />
+    <item name="side_nav_ai_text" type="id" />
+    <item name="side_search_row" type="id" />
+    <item name="side_search_button" type="id" />
 </resources>

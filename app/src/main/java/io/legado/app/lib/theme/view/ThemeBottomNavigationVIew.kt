@@ -18,7 +18,7 @@ import io.legado.app.ui.widget.text.BadgeView
 import io.legado.app.lib.theme.elevation
 import androidx.core.graphics.drawable.toDrawable
 
-class ThemeBottomNavigationVIew(context: Context, attrs: AttributeSet) :
+class ThemeBottomNavigationVIew @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     BottomNavigationView(context, attrs) {
 
     init {
