@@ -183,3 +183,19 @@ UI：
 - SearchContentActivity：Compose 顶栏 + 搜索框 + 底部信息条（计数/上/下/停止）+ RecyclerView；替换/正则开关收进动作列表，搜索逻辑改主线程状态更新。
 
 剩下 activity_*.xml：23 个（主界面/书籍详情除外）。
+### Phase 3 · 外壳清理（1/2/3 批）
+
+本轮去 activity 外壳（9 个）：
+- activity_reader_asset_manage（素材管理：Compose 顶栏+搜索+筛选 chips+汇总+RecyclerView+底部操作）
+- activity_ai_image_gallery（AI 生图库：搜索+筛选 chips+Grid RecyclerView+批量条）
+- activity_source_debug（书源调试：搜索+辅助 chips 面板+RecyclerView）
+- activity_arrange_book（书架管理：顶栏+搜索+RecyclerView+SelectActionBar AndroidView）
+- activity_paragraph_rule_edit（段落规则编辑，Compose 表单）
+- activity_highlight_rule_edit（高亮规则编辑，Compose 表单+WebView 预览）
+- activity_replace_edit（替换规则编辑，Compose 表单）
+- activity_book_info_edit（书籍信息编辑，Compose 表单+CoverImageView）
+- ReadMenuCustomButtonEditActivity 共用 activity_paragraph_rule_edit 的 layout，也一并改 Compose
+
+注意：Compose 里不能用 stringResource() 于非 @Composable 函数（用 getString）；属性名 getRule()/getButton() 会与 var 属性的 getter 冲突，改名 buildRule()/buildButton()。
+
+剩余 activity_*.xml：15 个（书源编辑、RSS 源编辑、代码编辑、主题管理、搜索页、导入页、阅读器/漫画/音视频、图片裁剪、阅读记录、RSS 文章、主界面、书籍详情）。
