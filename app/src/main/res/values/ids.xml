@@ -108,4 +108,14 @@
     <item name="goal_card_content" type="id" />
     <item name="tabs_container" type="id" />
     <item name="view_pager" type="id" />
+    <item name="webtoon_frame" type="id" />
+    <item name="infobar" type="id" />
+    <item name="manga_menu" type="id" />
+    <item name="fl_loading" type="id" />
+    <item name="ll_loading" type="id" />
+    <item name="pb_loading" type="id" />
+    <item name="tv_loading_message" type="id" />
+    <item name="ll_retry" type="id" />
+    <item name="tv_msg" type="id" />
+    <item name="tv_retry" type="id" />
 </resources>
