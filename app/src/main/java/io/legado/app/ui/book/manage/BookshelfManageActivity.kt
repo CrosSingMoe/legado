@@ -19,7 +19,6 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.data.entities.BookSource
-import io.legado.app.databinding.ActivityArrangeBookBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.book.contains
 import io.legado.app.help.book.isLocal
@@ -47,7 +46,6 @@ import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.startActivity
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
@@ -57,31 +55,82 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import android.view.ViewGroup
 
 /**
  * 书架管理
  */
 class BookshelfManageActivity :
-    VMBaseActivity<ActivityArrangeBookBinding, BookshelfManageViewModel>(),
+    VMBaseActivity<ComposeRootBinding, BookshelfManageViewModel>(),
     MenuItem.OnMenuItemClickListener,
     SelectActionBar.CallBack,
     BookAdapter.CallBack,
     SourcePickerDialog.Callback,
     GroupSelectDialog.CallBack {
 
-    override val binding by viewBinding(ActivityArrangeBookBinding::inflate)
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<BookshelfManageViewModel>()
     override val groupList: ArrayList<BookGroup> = arrayListOf()
     private val groupRequestCode = 22
     private val addToGroupRequestCode = 34
     private val removeToGroupRequestCode = 42
     private val adapter by lazy { BookAdapter(this, this) }
+    private val recyclerView by lazy {
+        androidx.recyclerview.widget.RecyclerView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setEdgeEffectColor(primaryColor)
+            layoutManager = LinearLayoutManager(this@BookshelfManageActivity)
+            addItemDecoration(VerticalDivider(this@BookshelfManageActivity))
+            adapter = this@BookshelfManageActivity.adapter
+        }
+    }
+    private val selectActionBar by lazy {
+        SelectActionBar(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            setMainActionText(R.string.move_to_group)
+            inflateMenu(R.menu.bookshelf_menage_sel)
+            setOnMenuItemClickListener(this@BookshelfManageActivity)
+            setCallBack(this@BookshelfManageActivity)
+        }
+    }
+    private var titleState by mutableStateOf("")
+    private var queryState by mutableStateOf("")
     private val itemTouchCallback by lazy { ItemTouchCallback(adapter) }
     private var booksFlowJob: Job? = null
     private var menu: Menu? = null
-    private val searchView: SearchView by lazy {
-        binding.titleBar.findViewById(R.id.search_view)
-    }
     private var books: List<Book>? = null
     private val waitDialog by lazy { WaitDialog(this) }
     private val exportDir = registerForActivityResult(HandleFileContract()) {
@@ -108,8 +157,8 @@ class BookshelfManageActivity :
             }
             upTitle()
         }
-        initSearchView()
         initRecyclerView()
+        initComposeContent()
         initOtherView()
         initGroupData()
         upBookDataByGroupId()
@@ -155,45 +204,157 @@ class BookshelfManageActivity :
     }
 
     private fun upTitle() {
-        searchView.queryHint = getString(R.string.screen) + " • " + viewModel.groupName
+        titleState = getString(R.string.screen) + " • " + viewModel.groupName
     }
 
-    private fun initSearchView() {
-        searchView.applyTint(primaryTextColor)
-        searchView.isSubmitButtonEnabled = true
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                return false
+    private fun initComposeContent() {
+        binding.setContent {
+            val palette = rememberAppManagementPalette()
+            val settings = palette.settings
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = settings.primaryText,
+                unfocusedTextColor = settings.primaryText,
+                focusedContainerColor = androidx.compose.ui.graphics.Color(settings.row),
+                unfocusedContainerColor = androidx.compose.ui.graphics.Color(settings.row),
+                cursorColor = settings.accent,
+                focusedBorderColor = settings.accent,
+                unfocusedBorderColor = settings.divider
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(settings.page)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { finish() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.back),
+                            tint = settings.primaryText
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.bookshelf_management),
+                        modifier = Modifier.weight(1f),
+                        color = settings.primaryText,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                    IconButton(onClick = { showMoreMenu() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_more_vert),
+                            contentDescription = stringResource(R.string.more_menu),
+                            tint = settings.primaryText
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = queryState,
+                    onValueChange = {
+                        queryState = it
+                        upBookData()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = titleState,
+                            color = settings.secondaryText
+                        )
+                    },
+                    shape = RoundedCornerShape(settings.panelRadiusPx),
+                    colors = fieldColors
+                )
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    factory = { recyclerView }
+                )
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth(),
+                    factory = { selectActionBar }
+                )
             }
+        }
+    }
 
-            override fun onQueryTextChange(newText: String?): Boolean {
-                upBookData()
-                return false
+    private fun showMoreMenu() {
+        showComposeActionListDialog(
+            title = getString(R.string.bookshelf_management),
+            labels = listOf(
+                getString(R.string.group_manage),
+                if (AppConfig.openBookInfoByClickTitle) "鉁?鐐瑰嚮鏍囬鎵撳紑璇︽儏" else "鐐瑰嚮鏍囬鎵撳紑璇︽儏",
+                getString(R.string.export_all_use_book_source),
+                getString(R.string.group)
+            )
+        ) { index ->
+            when (index) {
+                0 -> showDialogFragment<GroupManageDialog>()
+                1 -> {
+                    AppConfig.openBookInfoByClickTitle = !AppConfig.openBookInfoByClickTitle
+                    adapter.notifyItemRangeChanged(0, adapter.itemCount)
+                }
+                2 -> exportAllUseBookSource()
+                3 -> showGroupPicker()
             }
+        }
+    }
 
-        })
+    private fun showGroupPicker() {
+        showComposeChoiceListDialog(
+            title = getString(R.string.group),
+            labels = groupList.map { it.groupName }
+        ) { index ->
+            val group = groupList.getOrNull(index) ?: return@showComposeChoiceListDialog
+            viewModel.groupName = group.groupName
+            upTitle()
+            viewModel.groupId = appDb.bookGroupDao.getByName(group.groupName)?.groupId ?: 0
+            upBookDataByGroupId()
+        }
+    }
+
+    private fun exportAllUseBookSource() {
+        viewModel.saveAllUseBookSourceToFile { file ->
+            exportDir.launch {
+                mode = HandleFileContract.EXPORT
+                fileData = HandleFileContract.FileData(
+                    "bookSource.json",
+                    file,
+                    "application/json"
+                )
+            }
+        }
     }
 
     private fun initRecyclerView() {
-        binding.recyclerView.setEdgeEffectColor(primaryColor)
-        binding.recyclerView.layoutManager = LinearLayoutManager(this)
-        binding.recyclerView.addItemDecoration(VerticalDivider(this))
-        binding.recyclerView.adapter = adapter
+        recyclerView.setEdgeEffectColor(primaryColor)
+        recyclerView.layoutManager = LinearLayoutManager(this)
+        recyclerView.addItemDecoration(VerticalDivider(this))
+        recyclerView.adapter = adapter
         itemTouchCallback.isCanDrag = AppConfig.bookshelfSort == 3
         val dragSelectTouchHelper: DragSelectTouchHelper =
             DragSelectTouchHelper(adapter.dragSelectCallback).setSlideArea(16, 50)
-        dragSelectTouchHelper.attachToRecyclerView(binding.recyclerView)
+        dragSelectTouchHelper.attachToRecyclerView(recyclerView)
         // When this page is opened, it is in selection mode
         dragSelectTouchHelper.activeSlideSelect()
         // Note: need judge selection first, so add ItemTouchHelper after it.
-        ItemTouchHelper(itemTouchCallback).attachToRecyclerView(binding.recyclerView)
+        ItemTouchHelper(itemTouchCallback).attachToRecyclerView(recyclerView)
     }
 
     private fun initOtherView() {
-        binding.selectActionBar.setMainActionText(R.string.move_to_group)
-        binding.selectActionBar.inflateMenu(R.menu.bookshelf_menage_sel)
-        binding.selectActionBar.setOnMenuItemClickListener(this)
-        binding.selectActionBar.setCallBack(this)
+        selectActionBar.setMainActionText(R.string.move_to_group)
+        selectActionBar.inflateMenu(R.menu.bookshelf_menage_sel)
+        selectActionBar.setOnMenuItemClickListener(this)
+        selectActionBar.setCallBack(this)
         waitDialog.setOnCancelListener {
             viewModel.batchChangeSourceCoroutine?.cancel()
         }
@@ -252,7 +413,7 @@ class BookshelfManageActivity :
 
     private fun upBookData() {
         books?.let { books ->
-            val searchKey = searchView.query
+            val searchKey = queryState
             if (searchKey.isNullOrEmpty()) {
                 adapter.setItems(books)
             } else {
@@ -269,28 +430,11 @@ class BookshelfManageActivity :
         when (item.itemId) {
             R.id.menu_group_manage -> showDialogFragment<GroupManageDialog>()
             R.id.menu_open_book_info_by_click_title -> {
-                AppConfig.openBookInfoByClickTitle = !item.isChecked
+                AppConfig.openBookInfoByClickTitle = !AppConfig.openBookInfoByClickTitle
                 adapter.notifyItemRangeChanged(0, adapter.itemCount)
             }
 
-            R.id.menu_export_all_use_book_source -> viewModel.saveAllUseBookSourceToFile { file ->
-                exportDir.launch {
-                    mode = HandleFileContract.EXPORT
-                    fileData = HandleFileContract.FileData(
-                        "bookSource.json",
-                        file,
-                        "application/json"
-                    )
-                }
-            }
-
-            else -> if (item.groupId == R.id.menu_group) {
-                viewModel.groupName = item.title.toString()
-                upTitle()
-                viewModel.groupId =
-                    appDb.bookGroupDao.getByName(item.title.toString())?.groupId ?: 0
-                upBookDataByGroupId()
-            }
+            R.id.menu_export_all_use_book_source -> exportAllUseBookSource()
         }
         return super.onCompatOptionsItemSelected(item)
     }
@@ -349,12 +493,7 @@ class BookshelfManageActivity :
     }
 
     private fun upMenu() {
-        menu?.findItem(R.id.menu_book_group)?.subMenu?.let { subMenu ->
-            subMenu.removeGroup(R.id.menu_group)
-            groupList.forEach { bookGroup ->
-                subMenu.add(R.id.menu_group, bookGroup.order, Menu.NONE, bookGroup.groupName)
-            }
-        }
+        // 鍒嗙粍鑿滃崟鏀圭敱 Compose 鍔ㄤ綔鍒楄〃椹卞姩
     }
 
     private fun alertDelSelection() {
@@ -416,7 +555,7 @@ class BookshelfManageActivity :
     }
 
     override fun upSelectCount() {
-        binding.selectActionBar.upCountView(adapter.selection.size, adapter.getItems().size)
+        selectActionBar.upCountView(adapter.selection.size, adapter.getItems().size)
     }
 
     override fun updateBook(vararg book: Book) {
