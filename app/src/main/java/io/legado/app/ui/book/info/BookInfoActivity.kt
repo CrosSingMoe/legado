@@ -57,7 +57,6 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.AiImagePreview
 import io.legado.app.data.entities.BookSource
-import io.legado.app.databinding.ActivityBookInfoBinding
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.GlideImageGetter
@@ -159,7 +158,6 @@ import io.legado.app.utils.setMarkdown
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
@@ -167,7 +165,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class BookInfoActivity :
-    VMBaseActivity<ActivityBookInfoBinding, BookInfoViewModel>(toolBarTheme = Theme.Dark, showOpenMenuIcon = false),
+    VMBaseActivity<BookInfoRootBinding, BookInfoViewModel>(toolBarTheme = Theme.Dark, showOpenMenuIcon = false),
     GroupSelectDialog.CallBack,
     ChangeBookSourceDialog.CallBack,
     ChangeCoverDialog.CallBack,
@@ -299,7 +297,7 @@ class BookInfoActivity :
     private var galleryPreviewItems: List<AiImagePreview> = emptyList()
     private var composeReadTimeJob: Job? = null
 
-    override val binding by viewBinding(ActivityBookInfoBinding::inflate)
+    override val binding by lazy { BookInfoRootBinding(this) }
     override val viewModel by viewModels<BookInfoViewModel>()
     private val cacheManageViewModel by viewModels<CacheManageViewModel>()
     private var initIntroView = false

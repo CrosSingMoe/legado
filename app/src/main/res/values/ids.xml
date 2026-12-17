@@ -171,4 +171,42 @@
     <item name="read_ai_summary_panel" type="id" />
     <item name="navigation_bar" type="id" />
     <item name="read_aloud_player_panel" type="id" />
+    <item name="bg_book" type="id" />
+    <item name="refresh_layout" type="id" />
+    <item name="ll_info" type="id" />
+    <item name="arc_view" type="id" />
+    <item name="ll_detail_panel" type="id" />
+    <item name="iv_cover_c" type="id" />
+    <item name="ic_book_last" type="id" />
+    <item name="tv_lasted" type="id" />
+    <item name="tv_read_time" type="id" />
+    <item name="lb_kind" type="id" />
+    <item name="ll_info_page" type="id" />
+    <item name="tv_group" type="id" />
+    <item name="tv_change_group" type="id" />
+    <item name="tv_origin" type="id" />
+    <item name="tv_change_source" type="id" />
+    <item name="divider_toc" type="id" />
+    <item name="ll_toc" type="id" />
+    <item name="tv_toc" type="id" />
+    <item name="tv_toc_view" type="id" />
+    <item name="ll_detail_content_panel" type="id" />
+    <item name="ll_detail_tabs" type="id" />
+    <item name="tv_tab_intro" type="id" />
+    <item name="tv_tab_toc" type="id" />
+    <item name="tv_tab_info" type="id" />
+    <item name="ll_toc_page" type="id" />
+    <item name="toc_scroll_view" type="id" />
+    <item name="ll_toc_preview" type="id" />
+    <item name="tv_toc_full" type="id" />
+    <item name="ll_intro_page" type="id" />
+    <item name="tv_intro_toggle" type="id" />
+    <item name="ll_catalog_panel" type="id" />
+    <item name="tv_catalog_title" type="id" />
+    <item name="tv_catalog_page" type="id" />
+    <item name="et_catalog_search" type="id" />
+    <item name="rv_catalog" type="id" />
+    <item name="fl_action" type="id" />
+    <item name="tv_shelf" type="id" />
+    <item name="tv_read" type="id" />
 </resources>
