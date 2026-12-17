@@ -243,3 +243,9 @@ StrokeTextView 构造要求 attrs 非空 → 传 null；ThemeCheckBox 同理（�
 至此 res/layout/activity_*.xml = 0（全部去 activity 外壳，改用编程式 ViewBinding）。
 
 ⚠️ 提醒：这批大页面（book_info/main 等）的编程式布局是**精简复刻**（结构/字段名一致，但部分 ConstraintLayout 约束与视觉细节可能和原 XML 有出入），后续要按真机逐页走查调一下视觉。
+### 书源编辑页 UI 对齐 阅读T（2026-12-17）
+
+- 新增 `io.legado.app.ui.widget.FieldNavBar`（从 T 移植，按 ARC 主题色适配）：每 tab 的字段快速定位胶囊条，点击滚到字段、滚动反向高亮。
+- BookSourceEditRootBinding 重做：TitleBar → 可折叠「摘要卡片」（llTopHeader: tvTopSummary + ivTopArrow；llTopExpand: book_type ChipGroup（Text/Audio/Image/File/Video 5 chip）+ FlexboxLayout 的开关 Chip：cbIsEnable/Explore/Cookie/Review/EventListener/CustomButton）→ TabLayout → fieldNav → RecyclerView。
+- BookSourceEditActivity：换成 ChipGroup checkedChipId 读写 bookSourceType（加 chip_type_video 保留 ARC 原 video 类型），chip 的 isChecked 直接读写（Chip 是 Checkable）；新增 toggleTopExpand/upTopSummary（折叠头摘要：类型 · 各开启项）；setEditEntities 里 fieldNav.setLabels(entities.hint)。
+- 删除了旧的 ReviewSubNav（仅段评 tab 用的 Compose 胶囊）→ 所有 tab 统一用 FieldNavBar。
