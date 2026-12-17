@@ -83,6 +83,14 @@ class CrashHandler(val context: Context) : Thread.UncaughtExceptionHandler {
         if ((ex is OutOfMemoryError || ex.cause is OutOfMemoryError) && AppConfig.recordHeapDump) {
             doHeapDump()
         }
+        // 用整屏可滚动的崩溃页展示完整堆栈（Toast 会被系统截成 2 行）
+        runCatching {
+            context.startActivity(
+                android.content.Intent(context, io.legado.app.ui.about.CrashReportActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    .putExtra("stack", ex.stackTraceStr)
+            )
+        }
         context.longToastOnUiLegacy(ex.stackTraceStr)
         Thread.sleep(3000)
     }
