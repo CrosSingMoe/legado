@@ -83,7 +83,13 @@ class CrashHandler(val context: Context) : Thread.UncaughtExceptionHandler {
         if ((ex is OutOfMemoryError || ex.cause is OutOfMemoryError) && AppConfig.recordHeapDump) {
             doHeapDump()
         }
-        // 用整屏可滚动的崩溃页展示完整堆栈（Toast 会被系统截成 2 行）
+        // 1) 优先：在当前 Activity 上弹可滚动的完整堆栈对话框（崩溃后主线程还活着，Looper.loop 撑住）
+        if (showCrashDialog(ex)) {
+            Thread.sleep(500)
+            android.os.Looper.loop()
+            return
+        }
+        // 2) 兜底：整屏崩溃页
         runCatching {
             context.startActivity(
                 android.content.Intent(context, io.legado.app.ui.about.CrashReportActivity::class.java)
@@ -91,10 +97,42 @@ class CrashHandler(val context: Context) : Thread.UncaughtExceptionHandler {
                     .putExtra("stack", ex.stackTraceStr)
             )
         }
-        context.longToastOnUiLegacy(ex.stackTraceStr)
+        // 3) 再兜底：缩过头两行的 Toast（把栈放到后面，优先露出 message）
+        context.longToastOnUiLegacy(ex.message ?: ex.stackTraceStr)
         Thread.sleep(3000)
     }
 
+    /** 在主线程的活动上弹完整堆栈的可滚动对话框；成功后调用方会 Looper.loop() 撑住主线程。 */
+    private fun showCrashDialog(ex: Throwable): Boolean {
+        return runCatching {
+            val activity = LifecycleHelp.topActivity() ?: return false
+            val stack = ex.stackTraceStr
+            val tv = android.widget.TextView(activity).apply {
+                text = stack
+                textSize = 12f
+                typeface = android.graphics.Typeface.MONOSPACE
+                setTextIsSelectable(true)
+                val pad = (16 * activity.resources.displayMetrics.density).toInt()
+                setPadding(pad, pad, pad, pad)
+            }
+            val scroll = android.widget.ScrollView(activity).apply { addView(tv) }
+            val dialog = android.app.AlertDialog.Builder(activity)
+                .setTitle(activity.getString(io.legado.app.R.string.crash_log))
+                .setView(scroll)
+                .setCancelable(false)
+                .setPositiveButton(activity.getString(io.legado.app.R.string.close)) { _, _ ->
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                    Runtime.getRuntime().exit(10)
+                }
+                .show()
+            val lp = dialog.window?.attributes
+            if (lp != null) {
+                lp.height = (activity.resources.displayMetrics.heightPixels * 0.75).toInt()
+                dialog.window?.attributes = lp
+            }
+            true
+        }.getOrDefault(false)
+    }
     companion object {
         /**
          * 存储异常和参数信息

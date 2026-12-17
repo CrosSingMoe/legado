@@ -138,6 +138,17 @@ class MainRootBinding(val context: Context) : ViewBinding {
         bottomNavigationGlass.addView(bottomNavigationIndicatorContainer)
         bottomNavigationView = ThemeBottomNavigationVIew(ctx).apply {
             id = R.id.bottom_navigation_view
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            minimumHeight = ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_bar_height)
+            setPadding(
+                ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_nav_horizontal_padding),
+                0,
+                ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_nav_horizontal_padding),
+                0
+            )
+            itemIconSize = ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_nav_icon_size)
+            labelVisibilityMode = com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_UNLABELED
+            inflateMenu(R.menu.main_bnv)
         }
         bottomNavigationGlass.addView(bottomNavigationView)
         bottomControls.addView(bottomNavigationGlass)

@@ -38,6 +38,15 @@ object LifecycleHelp : Application.ActivityLifecycleCallbacks {
         return activities.size
     }
 
+    /** 取当前最上层还活着的 Activity（崩溃弹窗用）。 */
+    fun topActivity(): Activity? {
+        for (i in activities.indices.reversed()) {
+            val a = activities[i].get() ?: continue
+            if (!a.isFinishing && !a.isDestroyed) return a
+        }
+        return activities.lastOrNull()?.get()
+    }
+
     fun isAppForeground(): Boolean = appForeground
 
     /**
