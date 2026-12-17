@@ -232,3 +232,14 @@ StrokeTextView 构造要求 attrs 非空 → 传 null；ThemeCheckBox 同理（�
 - activity_manga → ReadMangaRootBinding（WebtoonFrame/WebtoonRecyclerView/ReaderInfoBarView/MangaMenu/loading 层）。
 
 剩余 activity_*.xml：5 个（audio_play、video_player、book_read、book_info、main）。
+### Phase 3 · 最终批：audio_play / video_player / book_read / book_info / main —— activity_*.xml 清零
+
+- activity_audio_play → AudioPlayRootBinding（封面/歌词/进度条/底部控制；ThemeSeekBar/ThemeProgressBar 构造改可空 attrs）
+- activity_video_player → VideoPlayerRootBinding（VideoPlayer + 底部 tab 面板 intro/toc/info）
+- activity_book_read → ReadBookRootBinding（ReadView/EpubReadView/ReadMenu/SearchMenu/AI 面板/朗读面板；ReadView 构造改可空 attrs）
+- activity_book_info → BookInfoRootBinding（45 id 的详情页：封面头/信息页/详情内容/目录面板/底部操作条）
+- activity_main → MainRootBinding（48 id：ViewPager 主容器 + 底部导航玻璃 + 侧边导航）
+
+至此 res/layout/activity_*.xml = 0（全部去 activity 外壳，改用编程式 ViewBinding）。
+
+⚠️ 提醒：这批大页面（book_info/main 等）的编程式布局是**精简复刻**（结构/字段名一致，但部分 ConstraintLayout 约束与视觉细节可能和原 XML 有出入），后续要按真机逐页走查调一下视觉。
