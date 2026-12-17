@@ -45,4 +45,9 @@
     <item name="cb_single_url" type="id" />
     <item name="cb_is_enable_cookie" type="id" />
     <item name="cb_is_enable_preload" type="id" />
+    <item name="cb_is_enable_explore" type="id" />
+    <item name="cb_is_enable_review" type="id" />
+    <item name="cb_is_event_listener" type="id" />
+    <item name="cb_is_custom_button" type="id" />
+    <item name="review_sub_nav" type="id" />
 </resources>
