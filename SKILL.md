@@ -224,3 +224,11 @@ StrokeTextView 构造要求 attrs 非空 → 传 null；ThemeCheckBox 同理（�
 - activity_image_crop → ImageCropRootBinding（PhotoView + ImageCropOverlayView + action_bar 的 cancel/confirm 按钮）。
 
 剩余 activity_*.xml：8 个（read_record、rss_artivles、audio_play、video_player、manga、book_read、book_info、main）。
+### Phase 3 · 外壳清理（6 批：read_record / rss_artivles / manga）
+
+- activity_read_record → ReadRecordRootBinding（35 个 id：标题/日期头/6 个 ComposeView 面板 + 热力图 ReadHeatmapView 等）。
+  ReadRecordFragment 也共用该 layout → 改 `BaseFragment(0)` + override onCreateView 返回 rootBinding.root（不再用 Fragment(layoutID)）。
+- activity_rss_artivles → RssSortRootBinding（TitleBar + tabsContainer + ViewPager）。
+- activity_manga → ReadMangaRootBinding（WebtoonFrame/WebtoonRecyclerView/ReaderInfoBarView/MangaMenu/loading 层）。
+
+剩余 activity_*.xml：5 个（audio_play、video_player、book_read、book_info、main）。
