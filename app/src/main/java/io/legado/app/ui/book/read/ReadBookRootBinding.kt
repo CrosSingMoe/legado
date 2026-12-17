@@ -59,6 +59,9 @@ class ReadBookRootBinding(val context: Context) : ViewBinding {
 
         cursorLeft = ImageView(ctx).apply {
             id = R.id.cursor_left
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
             contentDescription = ctx.getString(R.string.select_start)
             setImageResource(R.drawable.ic_cursor_left)
             visibility = View.INVISIBLE
@@ -67,6 +70,9 @@ class ReadBookRootBinding(val context: Context) : ViewBinding {
 
         cursorRight = ImageView(ctx).apply {
             id = R.id.cursor_right
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
             contentDescription = ctx.getString(R.string.select_end)
             setImageResource(R.drawable.ic_cursor_right)
             visibility = View.INVISIBLE

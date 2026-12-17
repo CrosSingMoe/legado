@@ -103,6 +103,9 @@ class ReadRecordRootBinding(val context: Context) : ViewBinding {
         }
         tvRecordDate = TextView(ctx).apply {
             id = R.id.tv_record_date
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
             isClickable = true
             isFocusable = true
             setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
@@ -126,6 +129,7 @@ class ReadRecordRootBinding(val context: Context) : ViewBinding {
             contentDescription = ctx.getString(R.string.read_record_customize_components)
             setPadding(dp(ctx, 8), dp(ctx, 8), dp(ctx, 8), dp(ctx, 8))
             setImageResource(R.drawable.ic_more_vert)
+            setColorFilter(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
         }
         llRecordHeader.addView(ivComponentMenu)
         llReadRecordContent.addView(llRecordHeader)
@@ -155,6 +159,9 @@ class ReadRecordRootBinding(val context: Context) : ViewBinding {
         }
         tvHeatmapTitle = TextView(ctx).apply {
             id = R.id.tv_heatmap_title
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
             text = ctx.getString(R.string.read_record_heatmap)
             setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
             textSize = 16f
@@ -301,6 +308,7 @@ class ReadRecordRootBinding(val context: Context) : ViewBinding {
             contentDescription = ctx.getString(R.string.read_record_view_all_rank)
             setPadding(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4))
             setImageResource(R.drawable.ic_arrow_right)
+            setColorFilter(androidx.core.content.ContextCompat.getColor(ctx, R.color.secondaryText))
         }
         rankHeader.addView(ivRankMore)
         panelReadRank.addView(rankHeader)
@@ -338,6 +346,7 @@ class ReadRecordRootBinding(val context: Context) : ViewBinding {
             contentDescription = ctx.getString(R.string.edit)
             setPadding(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4))
             setImageResource(R.drawable.ic_edit)
+            setColorFilter(androidx.core.content.ContextCompat.getColor(ctx, R.color.secondaryText))
         }
         goalHeader.addView(ivGoalEdit)
         panelGoalCard.addView(goalHeader)
@@ -356,6 +365,9 @@ class ReadRecordRootBinding(val context: Context) : ViewBinding {
     }
 
     private fun sectionTitle(ctx: Context, textRes: Int) = TextView(ctx).apply {
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
         text = ctx.getString(textRes)
         setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
         textSize = 16f

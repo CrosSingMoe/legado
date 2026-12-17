@@ -72,7 +72,7 @@ class RssSourceEditRootBinding(val context: Context) : ViewBinding {
             text = ctx.getString(R.string.book_type)
             gravity = Gravity.CENTER
         })
-        spType = AppCompatSpinner(ctx).apply {
+        spType = AppCompatSpinner(ctx, null, 0, R.style.Spinner).apply {
             id = R.id.sp_type
             adapter = ArrayAdapter(
                 ctx, android.R.layout.simple_spinner_item,
@@ -84,7 +84,7 @@ class RssSourceEditRootBinding(val context: Context) : ViewBinding {
             text = ctx.getString(R.string.layout_type)
             gravity = Gravity.CENTER
         })
-        lyType = AppCompatSpinner(ctx).apply {
+        lyType = AppCompatSpinner(ctx, null, 0, R.style.Spinner).apply {
             id = R.id.ly_type
             adapter = ArrayAdapter(
                 ctx, android.R.layout.simple_spinner_item,
@@ -99,6 +99,10 @@ class RssSourceEditRootBinding(val context: Context) : ViewBinding {
 
         tabLayout = TabLayout(ctx).apply {
             id = R.id.tab_layout
+            setBackgroundColor(
+                androidx.core.content.ContextCompat.getColor(ctx, R.color.background)
+            )
+            elevation = dp(ctx, 3).toFloat()
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 36)
             )

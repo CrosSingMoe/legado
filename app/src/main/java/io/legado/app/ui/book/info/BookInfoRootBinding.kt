@@ -116,18 +116,23 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
             id = R.id.scroll_view
             isFillViewport = true
             isFocusable = true
+            fitsSystemWindows = false
+            isVerticalScrollBarEnabled = true
         }
         refreshLayout.addView(scrollView)
 
         llInfo = LinearLayout(ctx).apply {
             id = R.id.ll_info
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.transparent))
+            setPadding(0, 0, 0, 0)
         }
         scrollView.addView(llInfo)
 
         arcView = ArcView(ctx).apply {
             id = R.id.arc_view
             visibility = View.GONE
+            setBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.background))
         }
         llInfo.addView(arcView)
 
@@ -144,6 +149,8 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
             layoutParams = LinearLayout.LayoutParams(dp(ctx, 108), dp(ctx, 144)).apply {
                 marginEnd = dp(ctx, 16)
             }
+            radius = ctx.resources.getDimension(R.dimen.ui_panel_radius).toFloat()
+            cardElevation = 0f
         }
         ivCover = CoverImageView(ctx).apply {
             id = R.id.iv_cover
@@ -167,15 +174,23 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
             text = ctx.getString(R.string.book_name)
             setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
             textSize = 21f
+            includeFontPadding = false
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         titleCol.addView(tvName)
         tvAuthor = TextView(ctx).apply {
             id = R.id.tv_author
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(ctx, 10) }
             text = ctx.getString(R.string.author)
             setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
             textSize = 14f
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         titleCol.addView(tvAuthor)
 
@@ -185,9 +200,22 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
         }
         lastRow.addView(ImageView(ctx).apply {
             id = R.id.ic_book_last
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 15), dp(ctx, 15))
+            contentDescription = ctx.getString(R.string.read_dur_progress)
             setImageResource(R.drawable.ic_book_last)
+            setColorFilter(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
         })
-        tvLasted = TextView(ctx).apply { id = R.id.tv_lasted }
+        tvLasted = TextView(ctx).apply {
+            id = R.id.tv_lasted
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(ctx, 7)
+            }
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+            textSize = 12.5f
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
         lastRow.addView(tvLasted)
         titleCol.addView(lastRow)
 
@@ -195,7 +223,17 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        tvReadTime = TextView(ctx).apply { id = R.id.tv_read_time }
+        tvReadTime = TextView(ctx).apply {
+            id = R.id.tv_read_time
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(ctx, 7)
+            }
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+            textSize = 12.5f
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
         readTimeRow.addView(tvReadTime)
         titleCol.addView(readTimeRow)
 
@@ -208,17 +246,30 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
         llInfoPage = LinearLayout(ctx).apply {
             id = R.id.ll_info_page
             orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(ctx, 14) }
+            setBackgroundResource(R.drawable.bg_book_info_intro_panel)
+            setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
         }
         val groupRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        groupRow.addView(iconView(ctx, R.drawable.ic_groups, R.string.read_dur_progress))
         tvGroup = TextView(ctx).apply {
             id = R.id.tv_group
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(ctx, 10)
+            }
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+            textSize = 13.5f
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         groupRow.addView(tvGroup)
-        tvChangeGroup = AccentBgTextView(ctx).apply { id = R.id.tv_change_group }
+        tvChangeGroup = accentBtn(ctx, R.id.tv_change_group, R.string.change_group)
         groupRow.addView(tvChangeGroup)
         llInfoPage.addView(groupRow)
 
@@ -226,12 +277,20 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        sourceRow.addView(iconView(ctx, R.drawable.ic_exchange, R.string.change_origin))
         tvOrigin = TextView(ctx).apply {
             id = R.id.tv_origin
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(ctx, 10)
+            }
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+            textSize = 13.5f
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         sourceRow.addView(tvOrigin)
-        tvChangeSource = AccentBgTextView(ctx).apply { id = R.id.tv_change_source }
+        tvChangeSource = accentBtn(ctx, R.id.tv_change_source, R.string.change_book_source_action)
         sourceRow.addView(tvChangeSource)
         llInfoPage.addView(sourceRow)
 
@@ -241,13 +300,22 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
             id = R.id.ll_toc
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
         }
+        llToc.addView(iconView(ctx, R.drawable.ic_folder_open, R.string.read_dur_progress))
         tvToc = TextView(ctx).apply {
             id = R.id.tv_toc
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(ctx, 10)
+            }
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+            textSize = 13.5f
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         llToc.addView(tvToc)
-        tvTocView = AccentBgTextView(ctx).apply { id = R.id.tv_toc_view }
+        tvTocView = accentBtn(ctx, R.id.tv_toc_view, R.string.view_toc)
         llToc.addView(tvTocView)
         llInfoPage.addView(llToc)
         llInfo.addView(llInfoPage)
@@ -256,28 +324,50 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
         llDetailContentPanel = LinearLayout(ctx).apply {
             id = R.id.ll_detail_content_panel
             orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ).apply { topMargin = dp(ctx, 14) }
+            minimumHeight = dp(ctx, 260)
+            setBackgroundResource(R.drawable.bg_book_info_intro_panel)
+            setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
         }
         llDetailTabs = LinearLayout(ctx).apply {
             id = R.id.ll_detail_tabs
             orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            gravity = Gravity.CENTER
+            setPadding(dp(ctx, 3), dp(ctx, 3), dp(ctx, 3), dp(ctx, 3))
         }
         tvTabIntro = TextView(ctx).apply {
             id = R.id.tv_tab_intro
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             text = ctx.getString(R.string.book_info_tab_intro)
             gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
+            textSize = 14f
+            setBackgroundResource(R.drawable.bg_bookshelf_tag_item)
         }
         tvTabToc = TextView(ctx).apply {
             id = R.id.tv_tab_toc
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             text = ctx.getString(R.string.chapter_list)
             gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+            textSize = 14f
+            setBackgroundResource(R.drawable.bg_bookshelf_tag_item)
         }
         tvTabInfo = TextView(ctx).apply {
             id = R.id.tv_tab_info
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             text = ctx.getString(R.string.book_info_tab_info)
             gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+            textSize = 14f
+            setBackgroundResource(R.drawable.bg_bookshelf_tag_item)
+            visibility = View.GONE
         }
         llDetailTabs.addView(tvTabIntro)
         llDetailTabs.addView(tvTabToc)
@@ -287,25 +377,68 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
         llTocPage = LinearLayout(ctx).apply {
             id = R.id.ll_toc_page
             orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ).apply { topMargin = dp(ctx, 12) }
+            setBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.transparent))
+            visibility = View.GONE
         }
-        tocScrollView = NestedScrollView(ctx).apply { id = R.id.toc_scroll_view }
+        tocScrollView = NestedScrollView(ctx).apply {
+            id = R.id.toc_scroll_view
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+            isFillViewport = false
+            isVerticalScrollBarEnabled = true
+        }
         llTocPreview = LinearLayout(ctx).apply {
             id = R.id.ll_toc_preview
             orientation = LinearLayout.VERTICAL
         }
         tocScrollView.addView(llTocPreview)
         llTocPage.addView(tocScrollView)
-        tvTocFull = TextView(ctx).apply { id = R.id.tv_toc_full }
+        tvTocFull = TextView(ctx).apply {
+            id = R.id.tv_toc_full
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 38)
+            ).apply { topMargin = dp(ctx, 8) }
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.accent))
+            textSize = 13.5f
+            setText(ctx.getString(R.string.view_toc))
+        }
         llTocPage.addView(tvTocFull)
         llDetailContentPanel.addView(llTocPage)
 
         llIntroPage = LinearLayout(ctx).apply {
             id = R.id.ll_intro_page
             orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ).apply { topMargin = dp(ctx, 12) }
         }
-        tvIntroContainer = FrameLayout(ctx).apply { id = R.id.tv_intro_container }
+        tvIntroContainer = FrameLayout(ctx).apply {
+            id = R.id.tv_intro_container
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+        }
         llIntroPage.addView(tvIntroContainer)
-        tvIntroToggle = TextView(ctx).apply { id = R.id.tv_intro_toggle }
+        tvIntroToggle = TextView(ctx).apply {
+            id = R.id.tv_intro_toggle
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(ctx, 34)
+            ).apply { topMargin = dp(ctx, 6); gravity = Gravity.END }
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setPadding(dp(ctx, 14), 0, dp(ctx, 14), 0)
+            setBackgroundResource(R.drawable.bg_book_info_subtle_button)
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.accent))
+            textSize = 13f
+            setText(ctx.getString(R.string.expand))
+            visibility = View.GONE
+        }
         llIntroPage.addView(tvIntroToggle)
         llDetailContentPanel.addView(llIntroPage)
         llInfo.addView(llDetailContentPanel)
@@ -314,17 +447,63 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
         llCatalogPanel = LinearLayout(ctx).apply {
             id = R.id.ll_catalog_panel
             orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(ctx, 14) }
+            setBackgroundResource(R.drawable.bg_book_info_intro_panel)
+            setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
         }
-        val catalogHeader = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        tvCatalogTitle = TextView(ctx).apply { id = R.id.tv_catalog_title }
-        tvCatalogPage = TextView(ctx).apply { id = R.id.tv_catalog_page }
+        val catalogHeader = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 38)
+            )
+        }
+        tvCatalogTitle = TextView(ctx).apply {
+            id = R.id.tv_catalog_title
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            gravity = Gravity.CENTER_VERTICAL
+            includeFontPadding = false
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
+            textSize = 15f
+            setText(ctx.getString(R.string.book_info_tab_toc))
+        }
+        tvCatalogPage = TextView(ctx).apply {
+            id = R.id.tv_catalog_page
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+            textSize = 12.5f
+            setText(ctx.getString(R.string.catalog_page_indicator_empty))
+        }
         catalogHeader.addView(tvCatalogTitle)
         catalogHeader.addView(tvCatalogPage)
         llCatalogPanel.addView(catalogHeader)
-        etCatalogSearch = EditText(ctx).apply { id = R.id.et_catalog_search }
+        etCatalogSearch = EditText(ctx).apply {
+            id = R.id.et_catalog_search
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 38)
+            ).apply { topMargin = dp(ctx, 8) }
+            setBackgroundResource(R.drawable.bg_textfield_search)
+            hint = ctx.getString(R.string.search)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            includeFontPadding = false
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
+            setHintTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+            textSize = 13.5f
+            maxLines = 1
+            setPadding(dp(ctx, 14), 0, dp(ctx, 14), 0)
+        }
         llCatalogPanel.addView(etCatalogSearch)
         rvCatalog = androidx.recyclerview.widget.RecyclerView(ctx).apply {
             id = R.id.rv_catalog
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ).apply { topMargin = dp(ctx, 8) }
         }
         llCatalogPanel.addView(rvCatalog)
         llInfo.addView(llCatalogPanel)
@@ -333,20 +512,41 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
         flAction = LinearLayout(ctx).apply {
             id = R.id.fl_action
             orientation = LinearLayout.HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
+            setPadding(0, dp(ctx, 10), 0, dp(ctx, 12))
         }
         tvShelf = TextView(ctx).apply {
             id = R.id.tv_shelf
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 48), 1f).apply { marginEnd = dp(ctx, 6) }
             gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
+            textSize = 15f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setBackgroundResource(R.drawable.bg_book_info_action_secondary)
+            isClickable = true
+            isFocusable = true
         }
         tvRead = AccentBgTextView(ctx).apply {
             id = R.id.tv_read
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 48), 1f).apply { marginStart = dp(ctx, 6) }
             gravity = Gravity.CENTER
+            includeFontPadding = false
+            setText(ctx.getString(R.string.reading))
+            textSize = 15f
+            setRadius(14)
         }
         flAction.addView(tvShelf)
         flAction.addView(tvRead)
         root.addView(flAction)
+    }
+
+    private fun iconView(ctx: Context, src: Int, descRes: Int) = ImageView(ctx).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(ctx, 17), dp(ctx, 17))
+        contentDescription = ctx.getString(descRes)
+        setImageResource(src)
+        setColorFilter(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
     }
 
     private fun dividerToc(ctx: Context): View? = View(ctx).apply {
@@ -354,7 +554,16 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 1
         )
-        setBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.background))
+        setBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.bg_divider_line))
+        visibility = View.GONE
+    }
+
+    private fun accentBtn(ctx: Context, id: Int, textRes: Int) = AccentBgTextView(ctx).apply {
+        this.id = id
+        text = ctx.getString(textRes)
+        textSize = 12f
+        setRadius(5)
+        setPadding(dp(ctx, 10), dp(ctx, 4), dp(ctx, 10), dp(ctx, 4))
     }
 
     override fun getRoot(): View = root

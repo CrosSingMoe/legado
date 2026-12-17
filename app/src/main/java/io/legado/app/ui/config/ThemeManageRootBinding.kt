@@ -107,6 +107,7 @@ open class ThemeManageRootBinding(val context: Context) : ViewBinding {
             gravity = Gravity.CENTER
             text = ctx.getString(R.string.theme_add)
             textSize = 15f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
             setBackgroundResource(R.drawable.bg_book_info_action_secondary)
             setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
         }

@@ -248,12 +248,22 @@ class MainRootBinding(val context: Context) : ViewBinding {
 
         sideNavigationBackground = ImageView(ctx).apply {
             id = R.id.side_navigation_background
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            contentDescription = null
+            visibility = View.GONE
         }
         sideNavigationPanel.addView(sideNavigationBackground)
 
         sideNavigationContent = LinearLayout(ctx).apply {
             id = R.id.side_navigation_content
             orientation = LinearLayout.VERTICAL
+            setPadding(
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_panel_padding_horizontal),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_header_padding_top),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_panel_padding_horizontal),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_panel_padding_vertical)
+            )
         }
         sideNavigationPanel.addView(sideNavigationContent)
 
@@ -261,16 +271,63 @@ class MainRootBinding(val context: Context) : ViewBinding {
             id = R.id.side_navigation_header
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_goal_card_min_height)
+            setPadding(
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_goal_card_padding),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_goal_card_padding),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_goal_card_padding),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_goal_card_padding)
+            )
         }
         val avatarCard = CardView(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 64), dp(ctx, 64))
+            layoutParams = LinearLayout.LayoutParams(
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_goal_avatar_size),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_goal_avatar_size)
+            ).apply { gravity = Gravity.CENTER_VERTICAL }
+            radius = ctx.resources.getDimension(R.dimen.main_sidebar_goal_avatar_radius).toFloat()
+            cardElevation = 0f
+            preventCornerOverlap = false
+            useCompatPadding = false
+            setBackgroundResource(R.drawable.bg_main_search_button)
         }
-        sideGoalAvatar = CircleImageView(ctx).apply { id = R.id.side_goal_avatar }
+        sideGoalAvatar = CircleImageView(ctx).apply {
+            id = R.id.side_goal_avatar
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            contentDescription = null
+        }
         avatarCard.addView(sideGoalAvatar)
         sideNavigationHeader.addView(avatarCard)
-        val headerTexts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        sideGoalUserName = TextView(ctx).apply { id = R.id.side_goal_user_name }
-        sideGoalToday = TextView(ctx).apply { id = R.id.side_goal_today }
+        val headerTexts = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_goal_text_margin_start)
+            }
+        }
+        sideGoalUserName = TextView(ctx).apply {
+            id = R.id.side_goal_user_name
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            maxLines = 2
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
+            textSize = 18f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        sideGoalToday = TextView(ctx).apply {
+            id = R.id.side_goal_today
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_goal_text_spacing)
+            }
+            maxLines = 2
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.secondaryText))
+            textSize = 14f
+        }
         headerTexts.addView(sideGoalUserName)
         headerTexts.addView(sideGoalToday)
         sideNavigationHeader.addView(headerTexts)
@@ -278,6 +335,11 @@ class MainRootBinding(val context: Context) : ViewBinding {
 
         sideNavigationScroll = NestedScrollView(ctx).apply {
             id = R.id.side_navigation_scroll
+            setBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.transparent))
+            clipToPadding = false
+            isFillViewport = false
+            overScrollMode = NestedScrollView.OVER_SCROLL_IF_CONTENT_SCROLLS
+            setPadding(0, dp(ctx, 2), 0, dp(ctx, 2))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0
             ).apply {
@@ -298,15 +360,49 @@ class MainRootBinding(val context: Context) : ViewBinding {
                 id = rowId
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_row_height)
+                ).apply {
+                    bottomMargin = ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_spacing)
+                    setMargins(
+                        ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_padding_horizontal),
+                        0,
+                        ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_padding_horizontal),
+                        0
+                    )
+                }
             }
             val btn = AppCompatImageButton(ctx).apply {
                 id = btnId
                 contentDescription = btnText
+                layoutParams = LinearLayout.LayoutParams(
+                    ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_icon_size),
+                    ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_icon_size)
+                )
+                setBackgroundResource(R.drawable.bg_more_icon_button_clear)
+                setPadding(
+                    ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_icon_padding),
+                    ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_icon_padding),
+                    ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_icon_padding),
+                    ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_icon_padding)
+                )
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
             }
             row.addView(btn)
             val tv = TextView(ctx).apply {
                 id = textId
                 text = textStr
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                ).apply {
+                    marginStart = ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_text_margin_start)
+                }
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                maxLines = 1
+                setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
+                textSize = 18f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
             }
             row.addView(tv)
             row to Pair(btn, tv)
@@ -321,6 +417,12 @@ class MainRootBinding(val context: Context) : ViewBinding {
         sideNavBookshelfGroups = LinearLayout(ctx).apply {
             id = R.id.side_nav_bookshelf_groups
             orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_group_margin_bottom)
+            }
+            visibility = View.GONE
         }
         sideNavigationView.addView(sideNavBookshelfGroups)
 
@@ -352,14 +454,58 @@ class MainRootBinding(val context: Context) : ViewBinding {
         sideNavAiRow = rb6.first
         sideNavAi = rb6.second.first
         sideNavAiText = rb6.second.second
+        sideNavAi.setImageResource(R.drawable.ic_bottom_ai_e)
+        sideNavAiRow.visibility = View.GONE
         sideNavigationView.addView(sideNavAiRow)
 
         sideSearchRow = LinearLayout(ctx).apply {
             id = R.id.side_search_row
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_search_height)
+            ).apply {
+                topMargin = ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_search_margin_top)
+                setMargins(
+                    ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_padding_horizontal),
+                    0,
+                    ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_padding_horizontal),
+                    0
+                )
+            }
         }
-        sideSearchButton = AppCompatImageButton(ctx).apply { id = R.id.side_search_button }
+        sideSearchButton = AppCompatImageButton(ctx).apply {
+            id = R.id.side_search_button
+            layoutParams = LinearLayout.LayoutParams(
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_search_icon_size),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_search_icon_size)
+            )
+            setBackgroundResource(R.drawable.bg_more_icon_button_clear)
+            contentDescription = ctx.getString(R.string.search)
+            setPadding(
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_search_icon_padding),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_search_icon_padding),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_search_icon_padding),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_search_icon_padding)
+            )
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setImageResource(R.drawable.ic_search)
+            setColorFilter(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
+        }
         sideSearchRow.addView(sideSearchButton)
+        sideSearchRow.addView(TextView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            ).apply {
+                marginStart = ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_item_text_margin_start)
+            }
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            maxLines = 1
+            text = ctx.getString(R.string.search)
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.secondaryText))
+            textSize = 16f
+        })
         sideNavigationContent.addView(sideSearchRow)
     }
 

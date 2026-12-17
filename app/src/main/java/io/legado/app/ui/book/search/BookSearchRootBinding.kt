@@ -129,7 +129,7 @@ class BookSearchRootBinding(val context: Context) : ViewBinding {
             )
             setBackgroundColor(Color.TRANSPARENT)
             clipToPadding = false
-            elevation = 8f
+            elevation = dp(ctx, 8).toFloat()
             overScrollMode = android.view.View.OVER_SCROLL_NEVER
             setPadding(dp(ctx, 12), 0, dp(ctx, 12), 0)
             isHorizontalScrollBarEnabled = false
@@ -151,7 +151,7 @@ class BookSearchRootBinding(val context: Context) : ViewBinding {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM or Gravity.END
             ).apply {
-                setMargins(0, 0, dp(ctx, 16), dp(ctx, 16))
+                setMargins(dp(ctx, 16), dp(ctx, 16), dp(ctx, 16), dp(ctx, 16))
             }
             contentDescription = ctx.getString(R.string.stop)
             setImageResource(R.drawable.ic_stop_black_24dp)

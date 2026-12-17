@@ -84,8 +84,12 @@ class VideoPlayerRootBinding(val context: Context) : ViewBinding {
             )
         }
         tabIntro = tab(ctx, R.id.tab_intro, R.string.book_info_tab_intro)
-        tabToc = tab(ctx, R.id.tab_toc, R.string.chapter_list)
-        tabInfo = tab(ctx, R.id.tab_info, R.string.book_info_tab_info)
+        tabToc = tab(ctx, R.id.tab_toc, R.string.chapter_list).apply {
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+        }
+        tabInfo = tab(ctx, R.id.tab_info, R.string.book_info_tab_info).apply {
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
+        }
         detailTabs.addView(tabIntro)
         detailTabs.addView(tabToc)
         detailTabs.addView(tabInfo)
@@ -111,6 +115,7 @@ class VideoPlayerRootBinding(val context: Context) : ViewBinding {
             text = ctx.getString(R.string.book_name)
             setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
             textSize = 18f
+            includeFontPadding = false
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
@@ -120,6 +125,7 @@ class VideoPlayerRootBinding(val context: Context) : ViewBinding {
             text = ctx.getString(R.string.author)
             setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
             textSize = 13f
+            includeFontPadding = false
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(
@@ -185,6 +191,7 @@ class VideoPlayerRootBinding(val context: Context) : ViewBinding {
             contentDescription = ctx.getString(R.string.chapter_list)
             setPadding(dp(ctx, 8), dp(ctx, 8), dp(ctx, 8), dp(ctx, 8))
             setImageResource(R.drawable.ic_chapter_list)
+            setColorFilter(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
         }
         chaptersWrap.addView(ivChapter)
         chaptersContainer.addView(chaptersWrap)
@@ -203,7 +210,7 @@ class VideoPlayerRootBinding(val context: Context) : ViewBinding {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        row1.addView(iconView(ctx, R.drawable.ic_exchange))
+        row1.addView(iconView(ctx, R.drawable.ic_exchange, R.string.change_origin))
         tvVideoSource = TextView(ctx).apply {
             id = R.id.tv_video_source
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -211,6 +218,7 @@ class VideoPlayerRootBinding(val context: Context) : ViewBinding {
             }
             setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
             textSize = 13.5f
+            includeFontPadding = false
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
@@ -223,7 +231,7 @@ class VideoPlayerRootBinding(val context: Context) : ViewBinding {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        row2.addView(iconView(ctx, R.drawable.ic_edit))
+        row2.addView(iconView(ctx, R.drawable.ic_edit, R.string.edit_source))
         tvVideoOrigin = TextView(ctx).apply {
             id = R.id.tv_video_origin
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -231,6 +239,7 @@ class VideoPlayerRootBinding(val context: Context) : ViewBinding {
             }
             setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
             textSize = 13.5f
+            includeFontPadding = false
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
@@ -244,7 +253,7 @@ class VideoPlayerRootBinding(val context: Context) : ViewBinding {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        llLoginSource.addView(iconView(ctx, R.drawable.ic_web_outline))
+        llLoginSource.addView(iconView(ctx, R.drawable.ic_web_outline, R.string.login))
         llLoginSource.addView(TextView(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(ctx, 10)
@@ -273,15 +282,18 @@ class VideoPlayerRootBinding(val context: Context) : ViewBinding {
         setBackgroundResource(R.drawable.bg_bookshelf_tag_item)
     }
 
-    private fun iconView(ctx: Context, src: Int) = ImageView(ctx).apply {
+    private fun iconView(ctx: Context, src: Int, descRes: Int) = ImageView(ctx).apply {
         layoutParams = LinearLayout.LayoutParams(dp(ctx, 17), dp(ctx, 17))
+        contentDescription = ctx.getString(descRes)
         setImageResource(src)
+        setColorFilter(androidx.core.content.ContextCompat.getColor(ctx, R.color.tv_text_summary))
     }
 
     private fun accentBtn(ctx: Context, id: Int, textRes: Int) = AccentBgTextView(ctx).apply {
         this.id = id
         text = ctx.getString(textRes)
         textSize = 12f
+        setRadius(5)
         setPadding(dp(ctx, 10), dp(ctx, 4), dp(ctx, 10), dp(ctx, 4))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT

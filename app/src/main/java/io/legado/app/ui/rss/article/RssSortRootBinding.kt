@@ -28,6 +28,7 @@ class RssSortRootBinding(val context: Context) : ViewBinding {
         tabsContainer = LinearLayout(ctx).apply {
             id = io.legado.app.R.id.tabs_container
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx, io.legado.app.R.color.background))
             setPadding(dp(ctx, 8), dp(ctx, 8), dp(ctx, 8), dp(ctx, 8))
         }
         root.addView(tabsContainer)

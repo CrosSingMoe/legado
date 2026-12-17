@@ -57,7 +57,7 @@ class ImportBookRootBinding(val context: Context) : ViewBinding {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(ctx, 36)
             setPadding(dp(ctx, 8), dp(ctx, 8), dp(ctx, 8), dp(ctx, 8))
-            elevation = 1f
+            elevation = dp(ctx, 1).toFloat()
             setBackgroundColor(
                 ContextCompat.getColor(ctx, R.color.background)
             )
@@ -83,7 +83,7 @@ class ImportBookRootBinding(val context: Context) : ViewBinding {
             id = R.id.tv_go_back
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4)) }
+            ).apply { setMargins(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4)); gravity = Gravity.CENTER }
             gravity = Gravity.CENTER
             setPadding(dp(ctx, 16), 0, dp(ctx, 16), 0)
             text = ctx.getString(R.string.go_back)

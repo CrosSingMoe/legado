@@ -52,7 +52,9 @@ class AudioPlayRootBinding(val context: Context) : ViewBinding {
     init {
         val ctx = context
         root = FrameLayout(ctx).apply {
-            setBackgroundColor(0xFF000000.toInt())
+            setBackgroundColor(
+                androidx.core.content.ContextCompat.getColor(ctx, R.color.background)
+            )
         }
 
         ivBg = ImageView(ctx).apply {
@@ -123,6 +125,8 @@ class AudioPlayRootBinding(val context: Context) : ViewBinding {
             }
             scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = ctx.getString(R.string.img_cover)
+            borderColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.accent)
+            borderWidth = dp(ctx, 2)
         }
         flow.addView(ivCover)
 
@@ -163,6 +167,11 @@ class AudioPlayRootBinding(val context: Context) : ViewBinding {
         playerProgress = ThemeSeekBar(ctx).apply {
             id = R.id.player_progress
             layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 25), 1f)
+            setProgressBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(
+                    androidx.core.content.ContextCompat.getColor(ctx, R.color.md_dark_secondary)
+                )
+            )
         }
         llPlayerProgress.addView(playerProgress)
         tvAllTime = TextView(ctx).apply {
@@ -200,9 +209,14 @@ class AudioPlayRootBinding(val context: Context) : ViewBinding {
             contentDescription = ctx.getString(R.string.audio_play)
             setImageResource(R.drawable.ic_play_24dp)
             size = FloatingActionButton.SIZE_NORMAL
+            setColorFilter(Color.BLACK)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(
+                androidx.core.content.ContextCompat.getColor(ctx, R.color.md_white_1000)
+            )
+            elevation = dp(ctx, 2).toFloat()
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(dp(ctx, 10), dp(ctx, 10), dp(ctx, 10), dp(ctx, 10)) }
+            ).apply { setMargins(dp(ctx, 16), dp(ctx, 16), dp(ctx, 16), dp(ctx, 16)) }
         }
         fabBox.addView(fabPlayStop)
         progressLoading = ThemeProgressBar(ctx).apply {

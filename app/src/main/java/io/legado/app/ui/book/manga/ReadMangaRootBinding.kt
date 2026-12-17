@@ -6,7 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.google.android.material.progressindicator.CircularProgressIndicator
 import android.widget.TextView
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
@@ -28,7 +28,7 @@ class ReadMangaRootBinding(val context: Context) : ViewBinding {
     val mangaMenu: MangaMenu
     val flLoading: FrameLayout
     val llLoading: LinearLayout
-    val pbLoading: ProgressBar
+    val pbLoading: CircularProgressIndicator
     val tvLoadingMessage: TextView
     val llRetry: LinearLayout
     val tvMsg: TextView
@@ -89,9 +89,10 @@ class ReadMangaRootBinding(val context: Context) : ViewBinding {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
             )
         }
-        pbLoading = ProgressBar(ctx).apply {
+        pbLoading = CircularProgressIndicator(ctx).apply {
             id = R.id.pb_loading
             isIndeterminate = true
+            setIndicatorColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.white))
         }
         llLoading.addView(pbLoading)
         tvLoadingMessage = TextView(ctx).apply {
