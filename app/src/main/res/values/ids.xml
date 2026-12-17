@@ -160,4 +160,15 @@
     <item name="btn_edit_source" type="id" />
     <item name="ll_login_source" type="id" />
     <item name="btn_login_source" type="id" />
+    <item name="read_view" type="id" />
+    <item name="epub_read_view" type="id" />
+    <item name="text_menu_position" type="id" />
+    <item name="cursor_left" type="id" />
+    <item name="cursor_right" type="id" />
+    <item name="read_menu" type="id" />
+    <item name="search_menu" type="id" />
+    <item name="read_ai_panel" type="id" />
+    <item name="read_ai_summary_panel" type="id" />
+    <item name="navigation_bar" type="id" />
+    <item name="read_aloud_player_panel" type="id" />
 </resources>
