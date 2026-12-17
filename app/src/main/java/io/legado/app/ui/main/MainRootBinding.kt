@@ -110,7 +110,6 @@ class MainRootBinding(val context: Context) : ViewBinding {
         bottomNavigationGlass = FrameLayout(ctx).apply {
             id = R.id.bottom_navigation_glass
         }
-        bottomControls.addView(bottomNavigationGlass)
         bottomNavigationGlassView = StableLiquidGlassView(ctx).apply {
             id = R.id.bottom_navigation_glass_view
         }
