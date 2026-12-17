@@ -249,14 +249,14 @@ class BookSourceEditActivity :
         binding.fieldNav.attachToRecyclerView(binding.recyclerView)
         // ---- 顶部可折叠摘要 + 类型/开关 chips（对齐 阅读T）----
         binding.llTopHeader.setOnClickListener { toggleTopExpand(binding.llTopExpand.isGone) }
-        val chipSummaryListener = android.widget.CompoundButton.OnCheckedChangeListener { _, _ -> upTopSummary() }
+        val chipSummaryListener = { _: Boolean -> upTopSummary() }
         binding.cbIsEnable.setOnCheckedChangeListener(chipSummaryListener)
         binding.cbIsEnableExplore.setOnCheckedChangeListener(chipSummaryListener)
         binding.cbIsEnableCookie.setOnCheckedChangeListener(chipSummaryListener)
         binding.cbIsEnableReview.setOnCheckedChangeListener(chipSummaryListener)
         binding.cbIsEventListener.setOnCheckedChangeListener(chipSummaryListener)
         binding.cbIsCustomButton.setOnCheckedChangeListener(chipSummaryListener)
-        binding.cgType.setOnCheckedStateChangeListener { _, _ -> upTopSummary() }
+        binding.cgType.setOnCheckedStateChangeListener { upTopSummary() }
         val typeNames = resources.getStringArray(R.array.book_type)
         binding.chipTypeText.text = typeNames.getOrNull(0) ?: "Text"
         binding.chipTypeAudio.text = typeNames.getOrNull(1) ?: "Audio"
@@ -305,7 +305,7 @@ class BookSourceEditActivity :
     private fun upTopSummary() {
         val parts = mutableListOf<String>()
         runCatching {
-            val typeChip = binding.cgType.findViewById<com.google.android.material.chip.Chip>(
+            val typeChip = binding.cgType.findViewById<android.widget.TextView>(
                 binding.cgType.checkedChipId
             )
             typeChip?.text?.toString()?.let { parts.add(it) }

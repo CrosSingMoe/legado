@@ -10,9 +10,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
 import com.google.android.flexbox.FlexboxLayout
-import com.google.android.material.card.MaterialCardView
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
+import androidx.cardview.widget.CardView
 import com.google.android.material.tabs.TabLayout
 import io.legado.app.R
 import io.legado.app.ui.widget.FieldNavBar
@@ -29,23 +27,23 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
     val root: LinearLayout
     val titleBar: TitleBar
 
-    val topCard: MaterialCardView
+    val topCard: CardView
     val llTopHeader: LinearLayout
     val tvTopSummary: TextView
     val ivTopArrow: ImageView
     val llTopExpand: LinearLayout
-    val cgType: ChipGroup
-    val chipTypeText: Chip
-    val chipTypeAudio: Chip
-    val chipTypeImage: Chip
-    val chipTypeFile: Chip
-    val chipTypeVideo: Chip
-    val cbIsEnable: Chip
-    val cbIsEnableExplore: Chip
-    val cbIsEnableCookie: Chip
-    val cbIsEnableReview: Chip
-    val cbIsEventListener: Chip
-    val cbIsCustomButton: Chip
+    val cgType: SingleChoiceChipGroup
+    val chipTypeText: ToggleChip
+    val chipTypeAudio: ToggleChip
+    val chipTypeImage: ToggleChip
+    val chipTypeFile: ToggleChip
+    val chipTypeVideo: ToggleChip
+    val cbIsEnable: ToggleChip
+    val cbIsEnableExplore: ToggleChip
+    val cbIsEnableCookie: ToggleChip
+    val cbIsEnableReview: ToggleChip
+    val cbIsEventListener: ToggleChip
+    val cbIsCustomButton: ToggleChip
 
     val tabLayout: TabLayout
     val fieldNav: FieldNavBar
@@ -62,13 +60,12 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
         root.addView(titleBar)
 
         // ---------- 可折叠摘要卡片 ----------
-        topCard = MaterialCardView(ctx).apply {
+        topCard = CardView(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(dp(ctx, 4), 0, dp(ctx, 4), 0) }
             radius = dp(ctx, 12).toFloat()
             cardElevation = 0f
-            strokeWidth = 0
             setCardBackgroundColor(
                 androidx.core.content.ContextCompat.getColor(ctx, R.color.background_card)
             )
@@ -121,12 +118,10 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
                 androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText)
             )
         })
-        cgType = ChipGroup(ctx).apply {
+        cgType = SingleChoiceChipGroup(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { marginStart = dp(ctx, 16) }
-            isSingleSelection = true
-            isSelectionRequired = true
         }
         chipTypeText = chatChip(ctx, R.id.chip_type_text).apply { text = "Text"; isChecked = true }
         chipTypeAudio = chatChip(ctx, R.id.chip_type_audio).apply { text = "Audio" }
@@ -191,19 +186,13 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
         root.addView(recyclerView)
     }
 
-    private fun chatChip(ctx: Context, id: Int) = Chip(ctx).apply {
+    private fun chatChip(ctx: Context, id: Int) = ToggleChip(ctx).apply {
         this.id = id
-        isCheckable = true
-        isClickable = true
-        chipBackgroundColor = android.content.res.ColorStateList.valueOf(
-            androidx.core.content.ContextCompat.getColor(ctx, R.color.background_card)
-        )
     }
 
-    private fun switchChip(ctx: Context, id: Int, textRes: Int, checked: Boolean) = Chip(ctx).apply {
+    private fun switchChip(ctx: Context, id: Int, textRes: Int, checked: Boolean) = ToggleChip(ctx).apply {
         this.id = id
         text = ctx.getString(textRes)
-        isCheckable = true
         isChecked = checked
         layoutParams = ViewGroup.MarginLayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
