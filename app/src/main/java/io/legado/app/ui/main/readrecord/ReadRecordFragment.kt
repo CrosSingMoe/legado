@@ -19,7 +19,6 @@ import io.legado.app.base.BaseFragment
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
-import io.legado.app.databinding.ActivityReadRecordBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.TopBarConfig
 import io.legado.app.lib.dialogs.alert
@@ -68,7 +67,6 @@ import io.legado.app.utils.observeEvent
 import io.legado.app.utils.registerForActivityResult
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -80,8 +78,17 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
+import io.legado.app.ui.about.ReadRecordRootBinding
 
-class ReadRecordFragment() : BaseFragment(R.layout.activity_read_record), MainFragmentInterface {
+class ReadRecordFragment() : BaseFragment(0), MainFragmentInterface {
+
+    private val rootBinding by lazy { ReadRecordRootBinding(requireContext()) }
+
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View = rootBinding.root
 
     constructor(position: Int) : this() {
         arguments = Bundle().apply {
@@ -91,7 +98,7 @@ class ReadRecordFragment() : BaseFragment(R.layout.activity_read_record), MainFr
 
     override val position: Int? get() = arguments?.getInt("position")
 
-    private val binding by viewBinding(ActivityReadRecordBinding::bind)
+    private val binding get() = rootBinding
     private val headlineFormatter by lazy {
         DateTimeFormatter.ofPattern(getString(R.string.read_record_date_pattern), Locale.getDefault())
     }

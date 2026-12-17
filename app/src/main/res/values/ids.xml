@@ -72,4 +72,38 @@
     <item name="action_bar" type="id" />
     <item name="btn_cancel" type="id" />
     <item name="btn_confirm" type="id" />
+    <item name="top_bar" type="id" />
+    <item name="scroll_view" type="id" />
+    <item name="ll_read_record_content" type="id" />
+    <item name="ll_record_header" type="id" />
+    <item name="ll_record_header_texts" type="id" />
+    <item name="tv_record_date" type="id" />
+    <item name="tv_record_date_hint" type="id" />
+    <item name="iv_component_menu" type="id" />
+    <item name="ll_read_record_components" type="id" />
+    <item name="panel_overview" type="id" />
+    <item name="panel_heatmap" type="id" />
+    <item name="tv_heatmap_title" type="id" />
+    <item name="tv_heatmap_subtitle" type="id" />
+    <item name="tv_heatmap_month_start" type="id" />
+    <item name="tv_heatmap_month_center" type="id" />
+    <item name="tv_heatmap_month_end" type="id" />
+    <item name="heatmap_view" type="id" />
+    <item name="tv_heatmap_empty" type="id" />
+    <item name="panel_recent_books" type="id" />
+    <item name="ll_recent_books" type="id" />
+    <item name="tv_recent_books_empty" type="id" />
+    <item name="panel_daily_records" type="id" />
+    <item name="ll_daily_records" type="id" />
+    <item name="tv_daily_records_empty" type="id" />
+    <item name="panel_recent_covers" type="id" />
+    <item name="rv_recent_covers" type="id" />
+    <item name="tv_recent_covers_empty" type="id" />
+    <item name="panel_read_rank" type="id" />
+    <item name="iv_rank_more" type="id" />
+    <item name="ll_read_rank" type="id" />
+    <item name="tv_read_rank_empty" type="id" />
+    <item name="panel_goal_card" type="id" />
+    <item name="iv_goal_edit" type="id" />
+    <item name="goal_card_content" type="id" />
 </resources>

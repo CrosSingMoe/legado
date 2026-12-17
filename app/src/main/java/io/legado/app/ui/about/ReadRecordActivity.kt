@@ -17,7 +17,6 @@ import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
-import io.legado.app.databinding.ActivityReadRecordBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.UiCorner
@@ -36,7 +35,6 @@ import io.legado.app.utils.dpToPx
 import io.legado.app.utils.registerForActivityResult
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,9 +46,9 @@ import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
 
-class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
+class ReadRecordActivity : BaseActivity<ReadRecordRootBinding>() {
 
-    override val binding by viewBinding(ActivityReadRecordBinding::inflate)
+    override val binding by lazy { ReadRecordRootBinding(this) }
 
     private val headlineFormatter by lazy {
         DateTimeFormatter.ofPattern(getString(R.string.read_record_date_pattern), Locale.getDefault())
