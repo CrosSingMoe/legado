@@ -8,7 +8,6 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppPattern
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
-import io.legado.app.databinding.ActivityImportBookBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
@@ -20,14 +19,13 @@ import io.legado.app.utils.FileDoc
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 abstract class BaseImportBookActivity<VM : ViewModel> :
-    VMBaseActivity<ActivityImportBookBinding, VM>() {
+    VMBaseActivity<ImportBookRootBinding, VM>() {
 
-    final override val binding by viewBinding(ActivityImportBookBinding::inflate)
+    final override val binding by lazy { ImportBookRootBinding(this) }
 
     private var localBookTreeSelectListener: ((Boolean) -> Unit)? = null
     protected val searchView: SearchView by lazy {

@@ -30,4 +30,12 @@
     <item name="qr_fragment_container" type="id" />
     <item name="about_fragment_container" type="id" />
     <item name="rss_search_fragment_container" type="id" />
+    <item name="title_bar" type="id" />
+    <item name="lay_top" type="id" />
+    <item name="tv_path" type="id" />
+    <item name="tv_go_back" type="id" />
+    <item name="refresh_progress_bar" type="id" />
+    <item name="recycler_view" type="id" />
+    <item name="tv_empty_msg" type="id" />
+    <item name="select_action_bar" type="id" />
 </resources>
