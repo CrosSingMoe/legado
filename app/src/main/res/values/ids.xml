@@ -67,4 +67,9 @@
     <item name="tab_bar" type="id" />
     <item name="btn_day" type="id" />
     <item name="btn_night" type="id" />
+    <item name="photo_view" type="id" />
+    <item name="crop_overlay" type="id" />
+    <item name="action_bar" type="id" />
+    <item name="btn_cancel" type="id" />
+    <item name="btn_confirm" type="id" />
 </resources>

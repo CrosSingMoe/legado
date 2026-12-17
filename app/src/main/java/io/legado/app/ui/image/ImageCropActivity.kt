@@ -20,7 +20,6 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
-import io.legado.app.databinding.ActivityImageCropBinding
 import io.legado.app.help.http.addHeaders
 import io.legado.app.help.http.newCallResponse
 import io.legado.app.help.http.imageHttpClient as okHttpClient
@@ -30,14 +29,13 @@ import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.setLightStatusBar
 import io.legado.app.utils.setNavigationBarColorAuto
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
 
-class ImageCropActivity : BaseActivity<ActivityImageCropBinding>(
+class ImageCropActivity : BaseActivity<ImageCropRootBinding>(
     transparent = true,
     imageBg = false
 ) {
@@ -58,7 +56,7 @@ class ImageCropActivity : BaseActivity<ActivityImageCropBinding>(
         const val EXTRA_RESULT_CROP_BOTTOM = "resultCropBottom"
     }
 
-    override val binding by viewBinding(ActivityImageCropBinding::inflate)
+    override val binding by lazy { ImageCropRootBinding(this) }
 
     private var sourceBitmap: Bitmap? = null
     private var aspectWidth = 1
