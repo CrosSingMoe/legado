@@ -138,4 +138,26 @@
     <item name="iv_skip_next" type="id" />
     <item name="iv_cache" type="id" />
     <item name="iv_chapter" type="id" />
+    <item name="playerView" type="id" />
+    <item name="bottom_panel" type="id" />
+    <item name="detail_tabs" type="id" />
+    <item name="tab_intro" type="id" />
+    <item name="tab_toc" type="id" />
+    <item name="tab_info" type="id" />
+    <item name="panel_intro" type="id" />
+    <item name="data" type="id" />
+    <item name="tv_name" type="id" />
+    <item name="tv_author" type="id" />
+    <item name="scroll_view_r" type="id" />
+    <item name="tv_intro_container" type="id" />
+    <item name="chapters_container" type="id" />
+    <item name="volumes" type="id" />
+    <item name="chapters" type="id" />
+    <item name="panel_info" type="id" />
+    <item name="tv_video_source" type="id" />
+    <item name="btn_change_source" type="id" />
+    <item name="tv_video_origin" type="id" />
+    <item name="btn_edit_source" type="id" />
+    <item name="ll_login_source" type="id" />
+    <item name="btn_login_source" type="id" />
 </resources>

@@ -37,7 +37,6 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.RssSource
-import io.legado.app.databinding.ActivityVideoPlayerBinding
 import io.legado.app.help.GlideImageGetter
 import io.legado.app.help.TextViewTagHandler
 import io.legado.app.help.WebCacheManager
@@ -89,7 +88,6 @@ import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.toggleSystemBar
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import io.noties.markwon.Markwon
 import io.noties.markwon.ext.tables.TablePlugin
@@ -99,7 +97,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlayerViewModel>(),
+class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerViewModel>(),
     SettingsDialog.CallBack,
     RssFavoritesDialog.Callback,
     ChangeBookSourceDialog.CallBack {
@@ -108,7 +106,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         const val EXTRA_PREPARE_BOOK_INFO = "prepareBookInfo"
     }
 
-    override val binding by viewBinding(ActivityVideoPlayerBinding::inflate)
+    override val binding by lazy { VideoPlayerRootBinding(this) }
     override val viewModel by viewModels<VideoPlayerViewModel>()
     private val bookInfoViewModel by viewModels<BookInfoViewModel>()
     private val playerView: VideoPlayer by lazy { binding.playerView }
