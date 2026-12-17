@@ -34,8 +34,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.ImageCropOverlayView
+import io.legado.app.ui.widget.image.PhotoView
 
-class ImageCropActivity : BaseActivity<ImageCropRootBinding>(
+class ImageCropActivity : BaseActivity<ComposeRootBinding>(
     transparent = true,
     imageBg = false
 ) {
@@ -56,7 +70,10 @@ class ImageCropActivity : BaseActivity<ImageCropRootBinding>(
         const val EXTRA_RESULT_CROP_BOTTOM = "resultCropBottom"
     }
 
-    override val binding by lazy { ImageCropRootBinding(this) }
+    override val binding by lazy { ComposeRootBinding(this) }
+    private val photoView by lazy { PhotoView(this) }
+    private val cropOverlay by lazy { ImageCropOverlayView(this) }
+    private var confirmEnabled by mutableStateOf(true)
 
     private var sourceBitmap: Bitmap? = null
     private var aspectWidth = 1
@@ -81,12 +98,13 @@ class ImageCropActivity : BaseActivity<ImageCropRootBinding>(
         targetWidth = intent.getIntExtra(EXTRA_TARGET_WIDTH, 1600).coerceAtLeast(128)
         outputPath = intent.getStringExtra(EXTRA_OUTPUT_PATH)
         viewportOnly = intent.getBooleanExtra(EXTRA_VIEWPORT_ONLY, false)
-        binding.cropOverlay.setAspect(aspectWidth, aspectHeight)
-        binding.photoView.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
-        binding.photoView.setMaxScale(6f)
-        binding.btnCancel.setOnClickListener { finish() }
-        binding.btnConfirm.setOnClickListener { saveCrop() }
-        binding.cropOverlay.post {
+        cropOverlay.setAspect(aspectWidth, aspectHeight)
+        photoView.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
+        photoView.setMaxScale(6f)
+        initComposeContent()
+
+
+        cropOverlay.post {
             updatePhotoViewport()
         }
         loadImage()
@@ -96,6 +114,72 @@ class ImageCropActivity : BaseActivity<ImageCropRootBinding>(
         sourceBitmap?.recycle()
         sourceBitmap = null
         super.onDestroy()
+    }
+
+    private fun initComposeContent() {
+        binding.setContent {
+            ImageCropScreen(
+                photoView = photoView,
+                cropOverlay = cropOverlay,
+                confirmEnabled = confirmEnabled,
+                onCancel = { finish() },
+                onConfirm = { saveCrop() }
+            )
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun ImageCropScreen(
+        photoView: android.widget.ImageView,
+        cropOverlay: io.legado.app.ui.widget.ImageCropOverlayView,
+        confirmEnabled: Boolean,
+        onCancel: () -> Unit,
+        onConfirm: () -> Unit
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = androidx.compose.ui.Modifier
+                .fillMaxSize()
+                .background(androidx.compose.ui.graphics.Color(0xFF111111))
+        ) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                factory = { photoView }
+            )
+            androidx.compose.ui.viewinterop.AndroidView(
+                modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                factory = { cropOverlay }
+            )
+            androidx.compose.foundation.layout.Row(
+                modifier = androidx.compose.ui.Modifier
+                    .align(androidx.compose.ui.Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.IconButton(onClick = onCancel) {
+                    androidx.compose.material3.Icon(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_baseline_close),
+                        contentDescription = stringResource(R.string.cancel),
+                        tint = androidx.compose.ui.graphics.Color.White
+                    )
+                }
+                androidx.compose.material3.Text(
+                    text = stringResource(R.string.image_crop_hint),
+                    modifier = androidx.compose.ui.Modifier.weight(1f),
+                    color = androidx.compose.ui.graphics.Color.White,
+                    fontSize = 14.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                androidx.compose.material3.IconButton(onClick = onConfirm, enabled = confirmEnabled) {
+                    androidx.compose.material3.Icon(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_check),
+                        contentDescription = stringResource(R.string.confirm),
+                        tint = androidx.compose.ui.graphics.Color.White
+                    )
+                }
+            }
+        }
     }
 
     private fun loadImage() {
@@ -119,8 +203,8 @@ class ImageCropActivity : BaseActivity<ImageCropRootBinding>(
                 return@launch
             }
             sourceBitmap = bitmap
-            binding.photoView.setImageBitmap(bitmap)
-            binding.photoView.post {
+            photoView.setImageBitmap(bitmap)
+            photoView.post {
                 updatePhotoViewport()
             }
         }
@@ -234,9 +318,9 @@ class ImageCropActivity : BaseActivity<ImageCropRootBinding>(
     }
 
     private fun updatePhotoViewport() {
-        val cropRect = binding.cropOverlay.getCropRect()
+        val cropRect = cropOverlay.getCropRect()
         if (cropRect.isEmpty) return
-        val layoutParams = (binding.photoView.layoutParams as? FrameLayout.LayoutParams)
+        val layoutParams = (photoView.layoutParams as? FrameLayout.LayoutParams)
             ?: FrameLayout.LayoutParams(
                 cropRect.width().roundToInt(),
                 cropRect.height().roundToInt()
@@ -245,15 +329,15 @@ class ImageCropActivity : BaseActivity<ImageCropRootBinding>(
         layoutParams.height = cropRect.height().roundToInt()
         layoutParams.leftMargin = cropRect.left.roundToInt()
         layoutParams.topMargin = cropRect.top.roundToInt()
-        binding.photoView.layoutParams = layoutParams
-        binding.photoView.scaleType = ImageView.ScaleType.CENTER_INSIDE
-        binding.photoView.post {
-            binding.photoView.fillRect(
+        photoView.layoutParams = layoutParams
+        photoView.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        photoView.post {
+            photoView.fillRect(
                 RectF(
                     0f,
                     0f,
-                    binding.photoView.width.toFloat(),
-                    binding.photoView.height.toFloat()
+                    photoView.width.toFloat(),
+                    photoView.height.toFloat()
                 )
             )
         }
@@ -261,13 +345,13 @@ class ImageCropActivity : BaseActivity<ImageCropRootBinding>(
 
     private fun saveCrop() {
         val bitmap = sourceBitmap ?: return
-        val cropRect = RectF(0f, 0f, binding.photoView.width.toFloat(), binding.photoView.height.toFloat())
-        val matrix = binding.photoView.getDisplayMatrixCopy()
-        binding.btnConfirm.isEnabled = false
+        val cropRect = RectF(0f, 0f, photoView.width.toFloat(), photoView.height.toFloat())
+        val matrix = photoView.getDisplayMatrixCopy()
+        confirmEnabled = false
         if (viewportOnly) {
             val viewport = calculateNormalizedCropRect(bitmap, cropRect, matrix)
             if (viewport == null || outputPath.isNullOrBlank()) {
-                binding.btnConfirm.isEnabled = true
+                confirmEnabled = true
                 toastOnUi(getString(R.string.image_crop_failed, getString(R.string.unknown)))
                 return
             }
@@ -306,7 +390,7 @@ class ImageCropActivity : BaseActivity<ImageCropRootBinding>(
                 }.getOrNull()
             }
             if (resultPath.isNullOrBlank()) {
-                binding.btnConfirm.isEnabled = true
+                confirmEnabled = true
                 toastOnUi(getString(R.string.image_crop_failed, getString(R.string.unknown)))
                 return@launch
             }
