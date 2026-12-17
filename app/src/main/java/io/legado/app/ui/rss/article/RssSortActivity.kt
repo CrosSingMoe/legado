@@ -27,7 +27,6 @@ import androidx.fragment.app.FragmentStatePagerAdapter
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
-import io.legado.app.databinding.ActivityRssArtivlesBinding
 import io.legado.app.help.source.sortUrls
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryTextColor
@@ -36,17 +35,16 @@ import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.rss.source.edit.RssSourceEditActivity
 import io.legado.app.ui.widget.dialog.VariableDialog
 import io.legado.app.utils.*
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.viewpager.widget.ViewPager
 import io.legado.app.utils.startActivity
 
-class RssSortActivity : VMBaseActivity<ActivityRssArtivlesBinding, RssSortViewModel>(),
+class RssSortActivity : VMBaseActivity<RssSortRootBinding, RssSortViewModel>(),
     VariableDialog.Callback {
 
-    override val binding by viewBinding(ActivityRssArtivlesBinding::inflate)
+    override val binding by lazy { RssSortRootBinding(this) }
     override val viewModel by viewModels<RssSortViewModel>()
     private val adapter by lazy { TabFragmentPageAdapter() }
     private var sortUrls: List<Pair<String, String>>? = null

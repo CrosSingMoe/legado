@@ -106,4 +106,6 @@
     <item name="panel_goal_card" type="id" />
     <item name="iv_goal_edit" type="id" />
     <item name="goal_card_content" type="id" />
+    <item name="tabs_container" type="id" />
+    <item name="view_pager" type="id" />
 </resources>
