@@ -34,7 +34,6 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.SearchKeyword
-import io.legado.app.databinding.ActivityBookSearchBinding
 import io.legado.app.help.book.isVideo
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
@@ -78,10 +77,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 
-class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel>(),
+class SearchActivity : VMBaseActivity<BookSearchRootBinding, SearchViewModel>(),
     SearchScopeDialog.Callback {
 
-    override val binding by viewBinding(ActivityBookSearchBinding::inflate)
+    override val binding by lazy { BookSearchRootBinding(this) }
     override val viewModel by viewModels<SearchViewModel>()
 
     // 搜索结果列表已 Compose 化(SearchResultScreen)，用快照状态驱动，替代原 SearchAdapter。
