@@ -213,3 +213,14 @@ UI：
 StrokeTextView 构造要求 attrs 非空 → 传 null；ThemeCheckBox 同理（改用 AppCompatCheckBox）。
 
 剩余 activity_*.xml：11 个（code_edit、theme_manage、image_crop、read_record、rss_artivles、audio_play、video_player、manga、book_read、book_info、main）。
+### Phase 3 · 外壳清理（5 批：code_edit / theme_manage / image_crop）
+
+- activity_code_edit → CodeEditRootBinding（TitleBar + Sora CodeEditor + 搜索/替换面板：Switch、两个 TextInputEditText、4 个 Button、2 个 ImageView）。
+- activity_theme_manage → ThemeManageRootBinding（TitleBar + tabBar(btnDay/btnNight) + tvSummary + recyclerView + btnAdd + contentContainer）。
+  ThemeManageActivity 的 initView 改：隐藏 tabBar/tvSummary/recyclerView/btnAdd，向 contentContainer 塞 ComposeView(ThemePackageManageScreen)。
+  这个 layout 是 16 个 Activity 共用的（AppearanceKit/BubbleManage/TopBarManage/BookInfoManage/… 等）——
+  加了一个兼容壳 io.legado.app.databinding.ActivityThemeManageBinding : ThemeManageRootBinding（带 companion inflate），
+  其余 Activity 一个没改就继续能编译（仍用原 ActivityThemeManageBinding 名）。
+- activity_image_crop → ImageCropRootBinding（PhotoView + ImageCropOverlayView + action_bar 的 cancel/confirm 按钮）。
+
+剩余 activity_*.xml：8 个（read_record、rss_artivles、audio_play、video_player、manga、book_read、book_info、main）。
