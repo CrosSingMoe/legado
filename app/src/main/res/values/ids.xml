@@ -118,4 +118,24 @@
     <item name="ll_retry" type="id" />
     <item name="tv_msg" type="id" />
     <item name="tv_retry" type="id" />
+    <item name="iv_bg" type="id" />
+    <item name="vw_bg" type="id" />
+    <item name="tv_timer" type="id" />
+    <item name="tv_speed" type="id" />
+    <item name="iv_cover" type="id" />
+    <item name="lyricViewX" type="id" />
+    <item name="tv_sub_title" type="id" />
+    <item name="ll_player_progress" type="id" />
+    <item name="tv_dur_time" type="id" />
+    <item name="player_progress" type="id" />
+    <item name="tv_all_time" type="id" />
+    <item name="ll_play_menu" type="id" />
+    <item name="iv_timer" type="id" />
+    <item name="iv_speed_control" type="id" />
+    <item name="iv_skip_previous" type="id" />
+    <item name="fab_play_stop" type="id" />
+    <item name="progress_loading" type="id" />
+    <item name="iv_skip_next" type="id" />
+    <item name="iv_cache" type="id" />
+    <item name="iv_chapter" type="id" />
 </resources>
