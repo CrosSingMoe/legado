@@ -50,4 +50,16 @@
     <item name="cb_is_event_listener" type="id" />
     <item name="cb_is_custom_button" type="id" />
     <item name="review_sub_nav" type="id" />
+    <item name="edit_text" type="id" />
+    <item name="search_group" type="id" />
+    <item name="switch_regex" type="id" />
+    <item name="et_find" type="id" />
+    <item name="btn_close_find" type="id" />
+    <item name="replace_group" type="id" />
+    <item name="et_replace" type="id" />
+    <item name="btn_close_replace" type="id" />
+    <item name="btn_previous" type="id" />
+    <item name="btn_next" type="id" />
+    <item name="btn_replace" type="id" />
+    <item name="btn_replace_all" type="id" />
 </resources>
