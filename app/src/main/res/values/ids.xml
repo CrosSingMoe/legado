@@ -38,4 +38,11 @@
     <item name="recycler_view" type="id" />
     <item name="tv_empty_msg" type="id" />
     <item name="select_action_bar" type="id" />
+    <item name="sp_type" type="id" />
+    <item name="ly_type" type="id" />
+    <item name="tab_layout" type="id" />
+    <item name="cb_is_enable" type="id" />
+    <item name="cb_single_url" type="id" />
+    <item name="cb_is_enable_cookie" type="id" />
+    <item name="cb_is_enable_preload" type="id" />
 </resources>
