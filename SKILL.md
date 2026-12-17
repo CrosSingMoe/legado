@@ -199,3 +199,17 @@ UI：
 注意：Compose 里不能用 stringResource() 于非 @Composable 函数（用 getString）；属性名 getRule()/getButton() 会与 var 属性的 getter 冲突，改名 buildRule()/buildButton()。
 
 剩余 activity_*.xml：15 个（书源编辑、RSS 源编辑、代码编辑、主题管理、搜索页、导入页、阅读器/漫画/音视频、图片裁剪、阅读记录、RSS 文章、主界面、书籍详情）。
+### Phase 3 · 外壳清理（4 批：搜索 / 导入 / 两源编辑）
+
+本轮把 activity 外壳换成「编程式 ViewBinding」（RootBinding 类实现 ViewBinding，属性名与原 XML binding 一致，Activity 代码基本不改）：
+
+- activity_book_search → BookSearchRootBinding（SearchView 组件 + ComposeView 结果/输入帮助 + 源分组条 + FAB）。
+- activity_import_book → ImportBookRootBinding（TitleBar+view_search、tvPath、tvGoBack、RefreshProgressBar、RecyclerView、tvEmptyMsg、SelectActionBar 共用 Base/ImportBook/RemoteBook 三个 Activity）。
+- activity_rss_source_edit → RssSourceEditRootBinding（4 个 CheckBox + 2 个 Spinner + TabLayout + RecyclerView）。
+- activity_book_source_edit → BookSourceEditRootBinding（Spinner + 5 个 CheckBox + TabLayout + reviewSubNav ComposeView + RecyclerView）。
+
+新增 ids.xml 条目：title_bar, lay_top, tv_path, tv_go_back, refresh_progress_bar, recycler_view, tv_empty_msg, select_action_bar, sp_type, ly_type, tab_layout, cb_* 等（原布局的 id 在删掉 XML 后要补到 ids.xml）。
+注意：TitleBar 的 contentLayout 属性只在 XML 生效，代码里手动 `LayoutInflater.inflate(R.layout.view_search, titleBar)`。
+StrokeTextView 构造要求 attrs 非空 → 传 null；ThemeCheckBox 同理（改用 AppCompatCheckBox）。
+
+剩余 activity_*.xml：11 个（code_edit、theme_manage、image_crop、read_record、rss_artivles、audio_play、video_player、manga、book_read、book_info、main）。
