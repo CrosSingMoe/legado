@@ -39,9 +39,21 @@ import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
 
 class CodeEditActivity :
-    VMBaseActivity<CodeEditRootBinding, CodeEditViewModel>(),
+    VMBaseActivity<ComposeRootBinding, CodeEditViewModel>(),
     KeyboardToolPop.CallBack, ChangeThemeDialog.CallBack, SettingsDialog.CallBack {
     companion object {
         private var isInitialized = false
@@ -49,12 +61,20 @@ class CodeEditActivity :
         private var replaceText = ""
         private var isRegex = true
     }
-    override val binding by lazy { CodeEditRootBinding(this) }
+    override val binding by lazy { ComposeRootBinding(this) }
+    private val editor2 by lazy { CodeEditor(this) }
+    private var searchVisible by mutableStateOf(false)
+    private var replaceVisible by mutableStateOf(false)
+    private var findTextState by mutableStateOf(findText)
+    private var replaceTextState by mutableStateOf(replaceText)
+    private var isRegexState by mutableStateOf(isRegex)
+    private var searchResultText by mutableStateOf("")
+    private var titleState by mutableStateOf("")
     override val viewModel by viewModels<CodeEditViewModel>()
     private val softKeyboardTool by lazy {
         KeyboardToolPop(this, lifecycleScope, binding.root, this)
     }
-    private val editor: CodeEditor by lazy { binding.editText }
+    private val editor: CodeEditor get() = editor2
     private val editorSearcher: EditorSearcher by lazy { editor.searcher }
     private var searchOptions: SearchOptions? = null
     private var menuSaveBtn: MenuItem? = null
@@ -69,7 +89,7 @@ class CodeEditActivity :
         viewModel.initData(intent) {
             editor.apply {
                 viewModel.title?.let {
-                    binding.titleBar.title = it
+                    titleState = it
                 }
                 // IME 组合态和提交态同时触发配对时会出现 `())` 这类重复闭合
                 getProps().autoCompletionOnComposing = false
@@ -86,16 +106,9 @@ class CodeEditActivity :
                 }, 360) // 进行延时,确保加载渲染完成,从而确保光标能显示跳转到长文本最后
             }
         }
-        initView()
+        initComposeContent()
     }
 
-    private fun initView() {
-        binding.searchGroup.setBackgroundColor(themeCardColorOrDefault())
-        binding.root.setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
-            softKeyboardTool.initialPadding = windowInsets.imeHeight
-            windowInsets
-        }
-    }
 
     override fun onDestroy() {
         super.onDestroy()
@@ -214,91 +227,215 @@ class CodeEditActivity :
         )
     }
 
-    private fun search() {
-        if (binding.searchGroup.isVisible) return
-        binding.switchRegex.run {
-            isChecked = isRegex
-            setSearchOptions()
-            setOnCheckedChangeListener { _, isChecked ->
-                isRegex = isChecked
-                setSearchOptions()
-                searchTxt(binding.etFind.text.toString())
-            }
+    private fun initComposeContent() {
+        binding.setContent {
+            CodeEditScreen()
         }
-        val receiptSearch =
-            editor.subscribeEvent(PublishSearchResultEvent::class.java) { event, _ ->
-                if (event.editor == editor) {
-                    updateSearchResults()
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun CodeEditScreen() {
+        androidx.compose.foundation.layout.Column(
+            modifier = androidx.compose.ui.Modifier.fillMaxSize()
+        ) {
+            androidx.compose.foundation.layout.Row(
+                modifier = androidx.compose.ui.Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.IconButton(onClick = { finish() }) {
+                    androidx.compose.material3.Icon(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.back)
+                    )
+                }
+                androidx.compose.material3.Text(
+                    text = titleState,
+                    modifier = androidx.compose.ui.Modifier.weight(1f),
+                    fontSize = 18.sp,
+                    maxLines = 1
+                )
+                if (viewModel.writable) {
+                    androidx.compose.material3.IconButton(onClick = { save(false) }) {
+                        androidx.compose.material3.Icon(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_save),
+                            contentDescription = stringResource(R.string.action_save)
+                        )
+                    }
+                }
+                androidx.compose.material3.IconButton(onClick = { showCodeEditMenu() }) {
+                    androidx.compose.material3.Icon(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_more_vert),
+                        contentDescription = stringResource(R.string.more_menu)
+                    )
                 }
             }
-        val receiptChange = editor.subscribeEvent(SelectionChangeEvent::class.java) { event, _ ->
+            androidx.compose.ui.viewinterop.AndroidView(
+                modifier = androidx.compose.ui.Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                factory = { editor2 }
+            )
+            if (searchVisible) {
+                CodeEditSearchPanel()
+            }
+        }
+    }
+
+    private fun showCodeEditMenu() {
+        showComposeActionListDialog(
+            title = getString(R.string.edit_code),
+            labels = listOf(
+                getString(R.string.search),
+                getString(R.string.action_save),
+                getString(R.string.change_theme),
+                getString(R.string.format_code),
+                getString(R.string.config_settings),
+                getString(R.string.auto_wrap),
+                getString(R.string.log)
+            )
+        ) { index ->
+            when (index) {
+                0 -> search()
+                1 -> save(false)
+                2 -> showDialogFragment(ChangeThemeDialog())
+                3 -> viewModel.formatCode(editor)
+                4 -> showDialogFragment(SettingsDialog(this, this))
+                5 -> {
+                    upEdit(autoWarp = !AppConfig.editAutoWrap)
+                    putPrefBoolean(PreferKey.editAutoWrap, !AppConfig.editAutoWrap)
+                }
+                6 -> showDialogFragment<AppLogDialog>()
+            }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun CodeEditSearchPanel() {
+        androidx.compose.foundation.layout.Column(
+            modifier = androidx.compose.ui.Modifier
+                .fillMaxWidth()
+                .background(androidx.compose.ui.graphics.Color(themeCardColorOrDefault()))
+                .padding(horizontal = 12.dp)
+        ) {
+            androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.Text(
+                    text = stringResource(R.string.search_result),
+                    fontSize = 14.sp
+                )
+                androidx.compose.material3.Text(
+                    text = searchResultText,
+                    modifier = androidx.compose.ui.Modifier.padding(start = 8.dp),
+                    fontSize = 14.sp
+                )
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.weight(1f))
+                androidx.compose.material3.Switch(
+                    checked = isRegexState,
+                    onCheckedChange = {
+                        isRegexState = it
+                        isRegex = it
+                        setSearchOptions()
+                        searchTxt(findTextState)
+                    }
+                )
+            }
+            androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.Text(text = stringResource(R.string.find), fontSize = 14.sp)
+                androidx.compose.material3.OutlinedTextField(
+                    value = findTextState,
+                    onValueChange = {
+                        findTextState = it
+                        findText = it
+                        if (it.isNotEmpty()) searchTxt(it) else {
+                            editorSearcher.stopSearch()
+                            editor.invalidate()
+                        }
+                    },
+                    modifier = androidx.compose.ui.Modifier.weight(1f),
+                    singleLine = true
+                )
+                androidx.compose.material3.IconButton(onClick = { closeSearch() }) {
+                    androidx.compose.material3.Icon(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_baseline_close),
+                        contentDescription = stringResource(R.string.close)
+                    )
+                }
+            }
+            if (replaceVisible) {
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    androidx.compose.material3.Text(text = stringResource(R.string.replace), fontSize = 14.sp)
+                    androidx.compose.material3.OutlinedTextField(
+                        value = replaceTextState,
+                        onValueChange = {
+                            replaceTextState = it
+                            replaceText = it
+                        },
+                        modifier = androidx.compose.ui.Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    androidx.compose.material3.IconButton(onClick = { replaceVisible = false }) {
+                        androidx.compose.material3.Icon(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_baseline_close),
+                            contentDescription = stringResource(R.string.close)
+                        )
+                    }
+                }
+            }
+            androidx.compose.foundation.layout.Row(
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+            ) {
+                androidx.compose.material3.TextButton(onClick = {
+                    if (editorSearcher.hasQuery()) editorSearcher.gotoPrevious()
+                }) { androidx.compose.material3.Text(stringResource(R.string.btn_previous)) }
+                androidx.compose.material3.TextButton(onClick = {
+                    if (editorSearcher.hasQuery()) editorSearcher.gotoNext()
+                }) { androidx.compose.material3.Text(stringResource(R.string.btn_next)) }
+                androidx.compose.material3.TextButton(onClick = {
+                    if (!replaceVisible) {
+                        replaceVisible = true
+                    } else if (editorSearcher.hasQuery()) {
+                        editorSearcher.replaceCurrentMatch(replaceTextState)
+                    }
+                }) { androidx.compose.material3.Text(stringResource(R.string.replace)) }
+                androidx.compose.material3.TextButton(onClick = {
+                    if (editorSearcher.hasQuery()) editorSearcher.replaceAll(replaceTextState)
+                }) { androidx.compose.material3.Text(stringResource(R.string.replace_all)) }
+            }
+        }
+    }
+
+    private fun closeSearch() {
+        searchVisible = false
+        replaceVisible = false
+        editorSearcher.stopSearch()
+        editor.requestFocus()
+        editor.invalidate()
+    }
+
+    private fun search() {
+        if (searchVisible) return
+        setSearchOptions()
+        editor.subscribeEvent(PublishSearchResultEvent::class.java) { event, _ ->
+            if (event.editor == editor) {
+                updateSearchResults()
+            }
+        }
+        editor.subscribeEvent(SelectionChangeEvent::class.java) { event, _ ->
             if (event.cause == SelectionChangeEvent.CAUSE_SEARCH) {
                 updateSearchResults()
             }
         }
-        binding.searchGroup.visibility = View.VISIBLE
-        binding.btnCloseFind.setOnClickListener {
-            binding.searchGroup.visibility = View.GONE
-            editorSearcher.stopSearch()
-            receiptSearch.unsubscribe()
-            receiptChange.unsubscribe()
-            editor.requestFocus()
-            editor.invalidate()
-        }
+        searchVisible = true
+        findTextState = findText
+        replaceTextState = replaceText
         searchTxt(findText)
-        binding.etFind.run {
-            requestFocus()
-            setText(findText)
-            addTextChangedListener { text ->
-                if (!text.isNullOrEmpty()) {
-                    findText = text.toString()
-                    searchTxt(findText)
-                } else {
-                    editorSearcher.stopSearch()
-                    editor.invalidate()
-                }
-            }
-
-        }
-        binding.etReplace.run {
-            setText(replaceText)
-            addTextChangedListener { text ->
-                if (!text.isNullOrEmpty()) {
-                    replaceText = text.toString()
-                }
-            }
-        }
-        binding.btnPrevious.setOnClickListener {
-            if (editorSearcher.hasQuery()) {
-                editorSearcher.gotoPrevious()
-            }
-        }
-        binding.btnNext.setOnClickListener {
-            if (editorSearcher.hasQuery()) {
-                editorSearcher.gotoNext()
-            }
-        }
-        binding.btnReplace.setOnClickListener {
-            if (binding.replaceGroup.isGone) {
-                binding.replaceGroup.visibility = View.VISIBLE
-                binding.btnReplaceAll.isEnabled = true
-                binding.etReplace.requestFocus()
-            } else {
-                if (editorSearcher.hasQuery()) {
-                    editorSearcher.replaceCurrentMatch(binding.etReplace.text.toString())
-                }
-            }
-        }
-        binding.btnCloseReplace.setOnClickListener {
-            binding.replaceGroup.visibility = View.GONE
-            binding.btnReplaceAll.isEnabled = false
-            binding.etFind.requestFocus()
-        }
-        binding.btnReplaceAll.setOnClickListener {
-            if (editorSearcher.hasQuery()) {
-                editorSearcher.replaceAll(binding.etReplace.text.toString())
-            }
-        }
     }
 
     private fun searchTxt(txt: String) {
@@ -308,19 +445,17 @@ class CodeEditActivity :
                     editorSearcher.search(txt, it)
                 }
             } catch (_: java.util.regex.PatternSyntaxException) {
-                // 忽略正则表达式语法错误
                 editorSearcher.stopSearch()
                 editor.invalidate()
             }
         }
     }
 
-    @SuppressLint("SetTextI18n")
     private fun updateSearchResults() {
         if (editorSearcher.hasQuery()) {
             val totalResults = editorSearcher.matchedPositionCount
             val currentPosition = editorSearcher.currentMatchedPositionIndex + 1
-            binding.tvSearchResult.text =
+            searchResultText =
                 "${if (currentPosition > 0) "$currentPosition/" else ""}$totalResults"
         }
     }
