@@ -104,11 +104,31 @@ class MainRootBinding(val context: Context) : ViewBinding {
             id = R.id.bottom_controls
             clipChildren = false
             clipToPadding = false
+            setPadding(
+                ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_controls_horizontal_padding),
+                0,
+                ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_controls_horizontal_padding),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_controls_bottom_padding)
+            )
+            layoutParams = ConstraintLayout.LayoutParams(
+                ConstraintLayout.LayoutParams.MATCH_PARENT,
+                ConstraintLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID }
         }
         root.addView(bottomControls)
 
         bottomNavigationGlass = FrameLayout(ctx).apply {
             id = R.id.bottom_navigation_glass
+            elevation = ctx.resources.getDimension(R.dimen.main_bottom_bar_elevation).toFloat()
+            layoutParams = ConstraintLayout.LayoutParams(
+                0, ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_bar_height)
+            ).apply {
+                marginEnd = ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_bar_gap)
+                bottomToBottom = R.id.search_button_container
+                topToTop = R.id.search_button_container
+                endToStart = R.id.search_button_container
+                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            }
         }
         bottomNavigationGlassView = StableLiquidGlassView(ctx).apply {
             id = R.id.bottom_navigation_glass_view
@@ -125,6 +145,13 @@ class MainRootBinding(val context: Context) : ViewBinding {
         bottomNavigationGlass.addView(bottomNavigationWallpaper)
         bottomNavigationIndicatorContainer = FrameLayout(ctx).apply {
             id = R.id.bottom_navigation_indicator_container
+            layoutParams = FrameLayout.LayoutParams(
+                ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_indicator_width),
+                ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_indicator_height),
+                Gravity.START or Gravity.CENTER_VERTICAL
+            ).apply {
+                marginStart = ctx.resources.getDimensionPixelSize(R.dimen.main_bottom_indicator_margin_start)
+            }
         }
         bottomNavigationIndicatorGlassView = StableLiquidGlassView(ctx).apply {
             id = R.id.bottom_navigation_indicator_glass_view
@@ -195,12 +222,27 @@ class MainRootBinding(val context: Context) : ViewBinding {
         sideNavigationScrim = View(ctx).apply {
             id = R.id.side_navigation_scrim
             visibility = View.GONE
+            setBackgroundColor(0x66000000)
+            layoutParams = ConstraintLayout.LayoutParams(
+                ConstraintLayout.LayoutParams.MATCH_PARENT,
+                ConstraintLayout.LayoutParams.MATCH_PARENT
+            )
         }
         root.addView(sideNavigationScrim)
 
         sideNavigationPanel = FrameLayout(ctx).apply {
             id = R.id.side_navigation_panel
             visibility = View.GONE
+            layoutParams = ConstraintLayout.LayoutParams(
+                0, ConstraintLayout.LayoutParams.MATCH_PARENT
+            ).apply {
+                width = (ctx.resources.displayMetrics.widthPixels * 0.66f).toInt()
+                horizontalBias = 0f
+                bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+                topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+                endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            }
         }
         root.addView(sideNavigationPanel)
 
@@ -234,7 +276,15 @@ class MainRootBinding(val context: Context) : ViewBinding {
         sideNavigationHeader.addView(headerTexts)
         sideNavigationContent.addView(sideNavigationHeader)
 
-        sideNavigationScroll = NestedScrollView(ctx).apply { id = R.id.side_navigation_scroll }
+        sideNavigationScroll = NestedScrollView(ctx).apply {
+            id = R.id.side_navigation_scroll
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0
+            ).apply {
+                weight = 1f
+                topMargin = ctx.resources.getDimensionPixelSize(R.dimen.main_sidebar_scroll_margin_top)
+            }
+        }
         sideNavigationView = LinearLayout(ctx).apply {
             id = R.id.side_navigation_view
             orientation = LinearLayout.VERTICAL
