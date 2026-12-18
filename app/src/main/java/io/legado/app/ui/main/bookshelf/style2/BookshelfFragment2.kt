@@ -109,7 +109,6 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     private var totalRows = 0
     private val useComposeGrid get() = bookshelfLayout >= 2
     private val useComposeList get() = bookshelfLayout < 2
-    private val useComposeBookshelf get() = true
     private data class ComposeScrollPosition(val index: Int, val offset: Int)
     private val composeScrollPositions = mutableMapOf<Long, ComposeScrollPosition>()
     private var composeItems by mutableStateOf<List<BookshelfItemUi>>(emptyList())
@@ -138,14 +137,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             binding.refreshLayout.isRefreshing = false
             activityViewModel.upToc(books, onlyUpdateRead)
         }
-        binding.rvBookshelf.isGone = true
         binding.composeBookshelf.isGone = false
-        if (!useComposeBookshelf) {
-            /**
-             * 采用 layoutManager?.onRestoreInstanceState(layoutState)
-             * 恢复滚动位置
-             * **/
-        }
     }
 
     private fun bindRefreshScrollCallback() {
@@ -384,77 +376,33 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         }
         booksFlowJob?.cancel()
         booksFlowJob = viewLifecycleOwner.lifecycleScope.launch {
-            if (useComposeBookshelf) {
-                val snapshotKey = currentComposeSnapshotKey()
-                restoreComposeSnapshot(snapshotKey)
-                appDb.bookDao.flowShelfByGroup(groupId).map { list ->
-                    val sortedList = sortShelfDisplays(list, AppConfig.getBookSortByGroupId(groupId))
-                    val items = buildBookshelfItems(
-                        groups = bookGroups,
-                        books = sortedList,
-                        isRootGroup = groupId == BookGroup.IdRoot,
-                        groupId = groupId,
-                        isUpdating = ::isUpdate
-                    )
-                    sortedList to items
-                }.flowWithLifecycleAndDatabaseChangeFirst(
-                    viewLifecycleOwner.lifecycle,
-                    Lifecycle.State.RESUMED,
-                    AppDatabase.BOOK_TABLE_NAME
-                ).catch {
-                    AppLog.put("涔︽灦鏇存柊鍑洪敊", it)
-                }.conflate().flowOn(Dispatchers.Default).collect { (list, items) ->
-                    shelfDisplays = list
-                    books = list.map { it.toMinimalBook() }
-                    composeItems = items
-                    composeDataVersion++
-                    itemCount = getItemCount()
-                    binding.tvEmptyMsg.isGone = itemCount > 0
-                    binding.refreshLayout.isEnabled = enableRefresh && itemCount > 0
-                    saveComposeSnapshot(snapshotKey, items)
-                    delay(100)
-                }
-                return@launch
-            }
-            appDb.bookDao.flowByGroup(groupId).map { list ->
-                //排序
-                when (AppConfig.getBookSortByGroupId(groupId)) {
-                    1 -> list.sortedByDescending {
-                        it.latestChapterTime
-                    }
-
-                    2 -> list.sortedWith { o1, o2 ->
-                        o1.name.cnCompare(o2.name)
-                    }
-
-                    3 -> list.sortedBy {
-                        it.order
-                    }
-
-                    4 -> list.sortedByDescending {
-                        max(it.latestChapterTime, it.durChapterTime)
-                    }
-
-                    else -> list.sortedByDescending {
-                        it.durChapterTime
-                    }
-                }
+            val snapshotKey = currentComposeSnapshotKey()
+            restoreComposeSnapshot(snapshotKey)
+            appDb.bookDao.flowShelfByGroup(groupId).map { list ->
+                val sortedList = sortShelfDisplays(list, AppConfig.getBookSortByGroupId(groupId))
+                val items = buildBookshelfItems(
+                    groups = bookGroups,
+                    books = sortedList,
+                    isRootGroup = groupId == BookGroup.IdRoot,
+                    groupId = groupId,
+                    isUpdating = ::isUpdate
+                )
+                sortedList to items
             }.flowWithLifecycleAndDatabaseChangeFirst(
                 viewLifecycleOwner.lifecycle,
                 Lifecycle.State.RESUMED,
                 AppDatabase.BOOK_TABLE_NAME
             ).catch {
                 AppLog.put("书架更新出错", it)
-            }.conflate().flowOn(Dispatchers.Default).collect { list ->
-                books = list
-                updateComposeItems()
+            }.conflate().flowOn(Dispatchers.Default).collect { (list, items) ->
+                shelfDisplays = list
+                books = list.map { it.toMinimalBook() }
+                composeItems = items
+                composeDataVersion++
                 itemCount = getItemCount()
-                val spanCount = bookshelfLayout
-                if (!useComposeBookshelf && spanCount >= 2) {
-                    totalRows = if (itemCount % spanCount == 0) itemCount / spanCount else itemCount / spanCount + 1
-                }
                 binding.tvEmptyMsg.isGone = itemCount > 0
                 binding.refreshLayout.isEnabled = enableRefresh && itemCount > 0
+                saveComposeSnapshot(snapshotKey, items)
                 delay(100)
             }
         }
@@ -569,14 +517,12 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             return
         }
         groupId = targetGroupId
-        if (useComposeBookshelf) {
             composeGroupId = targetGroupId
             composePendingScrollRestoreGroupId = targetGroupId
             composeItems = emptyList()
             composeDataVersion = 0
             composeCanScrollBackward = false
             binding.tvEmptyMsg.isGone = true
-        }
         initBooksData()
     }
 
@@ -629,7 +575,6 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         composePendingScrollRestoreGroupId = targetGroupId
         composeDataVersion = 0
         composeGroupId = targetGroupId
-        binding.rvBookshelf.isGone = true
         binding.composeBookshelf.isGone = false
         bindRefreshScrollCallback()
         binding.tvEmptyMsg.isGone = true

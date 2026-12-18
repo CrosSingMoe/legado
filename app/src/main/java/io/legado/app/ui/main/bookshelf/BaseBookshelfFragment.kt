@@ -379,11 +379,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         }
         if (previousLayout != layout) {
             AppConfig.bookshelfLayout = layout
-            if (AppConfig.bookshelfLayout < 2) {
-                activityViewModel.booksGridRecycledViewPool.clear()
-            } else {
-                activityViewModel.booksListRecycledViewPool.clear()
-            }
             structureChanged = true
         }
         if (notifyMain) {

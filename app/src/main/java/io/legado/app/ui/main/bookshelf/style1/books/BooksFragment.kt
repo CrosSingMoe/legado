@@ -1,10 +1,8 @@
 package io.legado.app.ui.main.bookshelf.style1.books
 
 import android.annotation.SuppressLint
-import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
-import android.view.ViewConfiguration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,10 +33,6 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import androidx.recyclerview.widget.RecyclerView.Adapter.StateRestorationPolicy
 import io.legado.app.R
 import io.legado.app.base.BaseFragment
 import io.legado.app.constant.AppLog
@@ -52,7 +46,6 @@ import io.legado.app.databinding.FragmentBooksBinding
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.primaryColor
 import io.legado.app.ui.book.info.BookInfoNavigator
 import io.legado.app.ui.main.MainViewModel
 import io.legado.app.ui.main.bookshelf.compose.BookshelfBookItemUi
@@ -66,11 +59,9 @@ import io.legado.app.ui.main.bookshelf.compose.updateBookshelfItemUpdating
 import io.legado.app.ui.widget.compose.ComposeLazyGridFastScroller
 import io.legado.app.ui.widget.compose.ComposeLazyListFastScroller
 import io.legado.app.utils.cnCompare
-import io.legado.app.utils.applyMainBottomBarPadding
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChangeFirst
 import io.legado.app.utils.observeEvent
-import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -124,7 +115,6 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
     private var topOverlayEnabled by mutableStateOf(false)
     private val useComposeList get() = bookshelfLayout < 2
     private val useComposeGrid get() = bookshelfLayout >= 2
-    private val useComposeBookshelf get() = useComposeList || useComposeGrid
     private var composeItems by mutableStateOf<List<BookshelfItemUi>>(emptyList())
     private var shelfDisplays: List<BookShelfDisplay> = emptyList()
     private var composeCanScrollBackward by mutableStateOf(false)
@@ -143,7 +133,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
             onlyUpdateRead = it.getBoolean("onlyUpdateRead", false)
             binding.refreshLayout.isEnabled = enableRefresh
         }
-        initRecyclerView()
+        initViews()
         upRecyclerData()
     }
 
@@ -157,113 +147,24 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
         }
     }
 
-    private fun initRecyclerView() {
-        binding.rvBookshelf.setEdgeEffectColor(primaryColor)
-        binding.rvBookshelf.clipToPadding = false
-        binding.rvBookshelf.applyMainBottomBarPadding()
-        upFastScrollerBar()
-        binding.refreshLayout.setColorSchemeColors(accentColor)
+    private fun initViews() {
+        binding.composeBookshelf.isGone = false
         bindRefreshScrollCallback()
         applyTopOverlaySpace()
+        binding.refreshLayout.setColorSchemeColors(accentColor)
         binding.refreshLayout.setOnRefreshListener {
             binding.refreshLayout.isRefreshing = false
             activityViewModel.upToc(getBooks(), onlyUpdateRead)
         }
-        binding.rvBookshelf.isGone = useComposeBookshelf
-        binding.composeBookshelf.isGone = !useComposeBookshelf
-        if (useComposeBookshelf) {
-            initComposeBookshelf()
-            startLastUpdateTimeJob()
-            return
-        }
-        if (bookshelfLayout >= 2) {
-            binding.rvBookshelf.layoutManager = GridLayoutManager(context, bookshelfLayout)
-            binding.rvBookshelf.setRecycledViewPool(activityViewModel.booksGridRecycledViewPool)
-        } else {
-            binding.rvBookshelf.layoutManager = LinearLayoutManager(context)
-            binding.rvBookshelf.setRecycledViewPool(activityViewModel.booksListRecycledViewPool)
-        }
-        /**
-         * 应该是当初没有使用override val keepScrollPosition = true 加的代码
-         * 最近阅读插入顶部时会造成滚动
-         * 但是采用keepScrollPosition = true复原滚动后,代码就多余了
-         * 采用下面代码反而会向上多滚动一个行
-         * 再加上2025/12/19代码,因为下面的代码会出现很奇怪的自动滚动到顶部现象,没理出原因,注释掉下面代码
-         * **/
-//        booksAdapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
-//            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-//                val layoutManager = binding.rvBookshelf.layoutManager
-//                if (positionStart == 0 && itemCount == 1 && layoutManager is LinearLayoutManager) {
-//                    val scrollTo = layoutManager.findFirstVisibleItemPosition() - itemCount
-//                    binding.rvBookshelf.scrollToPosition(max(0, scrollTo))
-//                }
-//            }
-//
-//            override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) {
-//                val layoutManager = binding.rvBookshelf.layoutManager
-//                if (toPosition == 0 && itemCount == 1 && layoutManager is LinearLayoutManager) {
-//                    val scrollTo = layoutManager.findFirstVisibleItemPosition() - itemCount
-//                    binding.rvBookshelf.scrollToPosition(max(0, scrollTo))
-//                }
-//            }
-//        })
-        binding.rvBookshelf.addItemDecoration( object : RecyclerView.ItemDecoration() {
-            override fun getItemOffsets(
-                outRect: Rect,
-                view: View,
-                parent: RecyclerView,
-                state: RecyclerView.State
-            ) {
-                val position = parent.getChildAdapterPosition(view)
-                val topExtra = if (topOverlayEnabled) {
-                    0
-                } else {
-                    resources.getDimensionPixelSize(R.dimen.bookshelf_content_margin_top)
-                }
-                if (bookshelfLayout >= 2) {
-                    val spanCount = bookshelfLayout
-                    val rowIndex = position / spanCount
-                    when (rowIndex) {
-                        0 -> { //第一行加额外上边距
-                            outRect.set(bookshelfMargin, bookshelfMargin + topExtra, bookshelfMargin, bookshelfMargin)
-                        }
-                        totalRows - 1 -> { //最后一行加额外下边距
-                            outRect.set(bookshelfMargin, bookshelfMargin, bookshelfMargin, bookshelfMargin)
-                        }
-                        else -> {
-                            outRect.set(bookshelfMargin, bookshelfMargin, bookshelfMargin, bookshelfMargin)
-                        }
-                    }
-                } else {
-                    when (position) {
-                        0 -> {
-                            outRect.set(0, bookshelfMargin + topExtra, 0, bookshelfMargin)
-                        }
-                        itemCount - 1 -> {
-                            outRect.set(0, bookshelfMargin, 0, bookshelfMargin)
-                        }
-                        else -> {
-                            outRect.set(0, bookshelfMargin, 0, bookshelfMargin)
-                        }
-                    }
-                }
-            }
-        })
+        initComposeBookshelf()
         startLastUpdateTimeJob()
     }
 
     private fun bindRefreshScrollCallback() {
-        binding.refreshLayout.setOnChildScrollUpCallback { _, _ ->
-            if (useComposeBookshelf) {
-                composeCanScrollBackward
-            } else {
-                binding.rvBookshelf.canScrollVertically(-1)
-            }
-        }
+        binding.refreshLayout.setOnChildScrollUpCallback { _, _ -> composeCanScrollBackward }
     }
 
     private fun initComposeBookshelf() {
-        if (!useComposeBookshelf) return
         binding.composeBookshelf.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
@@ -462,37 +363,6 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
 
     private fun applyTopOverlaySpace() {
         if (view == null) return
-        if (useComposeBookshelf) {
-            binding.rvBookshelf.clipToPadding = true
-            binding.rvBookshelf.setPadding(
-                binding.rvBookshelf.paddingLeft,
-                0,
-                binding.rvBookshelf.paddingRight,
-                binding.rvBookshelf.paddingBottom
-            )
-            if (topOverlayEnabled) {
-                binding.refreshLayout.setProgressViewOffset(
-                    true,
-                    (topOverlaySpace - 28.dpToPx()).coerceAtLeast(0),
-                    topOverlaySpace + 56.dpToPx()
-                )
-            } else {
-                binding.refreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
-            }
-            return
-        }
-        val topGap = if (topOverlayEnabled) {
-            resources.getDimensionPixelSize(R.dimen.bookshelf_top_overlay_gap)
-        } else {
-            0
-        }
-        binding.rvBookshelf.clipToPadding = true
-        binding.rvBookshelf.setPadding(
-            binding.rvBookshelf.paddingLeft,
-            if (topOverlayEnabled) topOverlaySpace + topGap else 0,
-            binding.rvBookshelf.paddingRight,
-            binding.rvBookshelf.paddingBottom
-        )
         if (topOverlayEnabled) {
             binding.refreshLayout.setProgressViewOffset(
                 true,
@@ -501,22 +371,6 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
             )
         } else {
             binding.refreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
-        }
-        binding.rvBookshelf.invalidateItemDecorations()
-    }
-
-    private fun upFastScrollerBar() {
-        if (useComposeBookshelf) {
-            binding.rvBookshelf.setFastScrollEnabled(false)
-            return
-        }
-        val showBookshelfFastScroller = AppConfig.showBookshelfFastScroller
-        binding.rvBookshelf.setFastScrollEnabled(showBookshelfFastScroller)
-        if (showBookshelfFastScroller) {
-            binding.rvBookshelf.scrollBarSize = 0
-        } else {
-            binding.rvBookshelf.scrollBarSize =
-                ViewConfiguration.get(requireContext()).scaledScrollBarSize
         }
     }
 
@@ -546,100 +400,45 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
     private fun upRecyclerData() {
         booksFlowJob?.cancel()
         booksFlowJob = viewLifecycleOwner.lifecycleScope.launch {
-            if (useComposeBookshelf) {
-                val snapshotKey = currentComposeSnapshotKey()
-                restoreComposeSnapshot(snapshotKey)
-                appDb.bookDao.flowShelfByGroup(groupId).map { list ->
-                    val sortedList = sortShelfDisplays(list, bookSort)
-                    val filteredList = if (bookTagFilter.isBlank()) {
-                        sortedList
-                    } else {
-                        sortedList.filter { it.hasCustomTag(bookTagFilter) }
-                    }
-                    Triple(
-                        sortedList,
-                        filteredList,
-                        buildBookshelfItems(
-                            groups = emptyList(),
-                            books = filteredList,
-                            isRootGroup = false,
-                            groupId = groupId,
-                            isUpdating = ::isUpdate
-                        )
-                    )
-                }.flowWithLifecycleAndDatabaseChangeFirst(
-                    viewLifecycleOwner.lifecycle,
-                    Lifecycle.State.RESUMED,
-                    AppDatabase.BOOK_TABLE_NAME
-                ).catch {
-                    AppLog.put("涔︽灦鏇存柊鍑洪敊", it)
-                }.conflate().flowOn(Dispatchers.Default).collect { (allBooks, list, items) ->
-                    shelfDisplays = list
-                    (parentFragment as? io.legado.app.ui.main.bookshelf.style1.BookshelfFragment1)
-                        ?.onShelfDisplaysChanged(groupId, allBooks)
-                    itemCount = list.size
-                    val spanCount = bookshelfLayout
-                    if (spanCount >= 2) {
-                        totalRows = if (itemCount % spanCount == 0) itemCount / spanCount else itemCount / spanCount + 1
-                    }
-                    binding.tvEmptyMsg.isGone = itemCount > 0
-                    binding.refreshLayout.isEnabled = enableRefresh && itemCount > 0
-                    composeItems = items
-                    saveComposeSnapshot(snapshotKey, items)
-                    delay(100)
-                }
-                return@launch
-            }
-            appDb.bookDao.flowByGroup(groupId).map { list ->
-                //排序
-                when (bookSort) {
-                    1 -> list.sortedByDescending { it.latestChapterTime }
-                    2 -> list.sortedWith { o1, o2 ->
-                        o1.name.cnCompare(o2.name)
-                    }
-
-                    3 -> list.sortedBy { it.order }
-
-                    // 综合排序 issue #3192
-                    4 -> list.sortedByDescending {
-                        max(it.latestChapterTime, it.durChapterTime)
-                    }
-                    // 按作者排序
-                    5 -> list.sortedWith { o1, o2 ->
-                        o1.author.cnCompare(o2.author)
-                    }
-
-                    else -> list.sortedByDescending { it.durChapterTime }
-                }
-            }.map { list ->
+            val snapshotKey = currentComposeSnapshotKey()
+            restoreComposeSnapshot(snapshotKey)
+            appDb.bookDao.flowShelfByGroup(groupId).map { list ->
+                val sortedList = sortShelfDisplays(list, bookSort)
                 val filteredList = if (bookTagFilter.isBlank()) {
-                    list
+                    sortedList
                 } else {
-                    list.filter { it.hasCustomTag(bookTagFilter) }
+                    sortedList.filter { it.hasCustomTag(bookTagFilter) }
                 }
-                list to filteredList
+                Triple(
+                    sortedList,
+                    filteredList,
+                    buildBookshelfItems(
+                        groups = emptyList(),
+                        books = filteredList,
+                        isRootGroup = false,
+                        groupId = groupId,
+                        isUpdating = ::isUpdate
+                    )
+                )
             }.flowWithLifecycleAndDatabaseChangeFirst(
                 viewLifecycleOwner.lifecycle,
                 Lifecycle.State.RESUMED,
                 AppDatabase.BOOK_TABLE_NAME
             ).catch {
                 AppLog.put("书架更新出错", it)
-            }.conflate().flowOn(Dispatchers.Default).collect { (allBooks, list) ->
+            }.conflate().flowOn(Dispatchers.Default).collect { (allBooks, list, items) ->
+                shelfDisplays = list
                 (parentFragment as? io.legado.app.ui.main.bookshelf.style1.BookshelfFragment1)
-                    ?.onBooksChanged(groupId, allBooks)
+                    ?.onShelfDisplaysChanged(groupId, allBooks)
                 itemCount = list.size
-                val spanCount = bookshelfLayout
-                if (spanCount >= 2) {
-                    totalRows = if (itemCount % spanCount == 0) itemCount / spanCount else itemCount / spanCount + 1
-                }
                 binding.tvEmptyMsg.isGone = itemCount > 0
                 binding.refreshLayout.isEnabled = enableRefresh && itemCount > 0
-                updateComposeItems(list.map { it.toShelfDisplay() })
+                composeItems = items
+                saveComposeSnapshot(snapshotKey, items)
                 delay(100)
             }
         }
     }
-
     private fun startLastUpdateTimeJob() {
         upLastUpdateTimeJob?.cancel()
         if (!AppConfig.showLastUpdateTime || !useComposeList) {
@@ -672,39 +471,21 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
     }
 
     private fun scrollBookshelfToTop(immediate: Boolean) {
-        if (useComposeBookshelf) {
-            if (immediate) {
-                composeImmediateScrollToTopTick++
-            } else {
-                composeScrollToTopTick++
-            }
-            return
-        }
-        if (immediate || AppConfig.isEInkMode) {
-            binding.rvBookshelf.scrollToPosition(0)
+        if (immediate) {
+            composeImmediateScrollToTopTick++
         } else {
-            binding.rvBookshelf.smoothScrollToPosition(0)
+            composeScrollToTopTick++
         }
     }
-
     fun getBooksCount(): Int {
         return composeItems.size
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        if (useComposeBookshelf) {
-            composeItems = emptyList()
-            composeCanScrollBackward = false
-            return
-        }
-        /**
-         * 将 RecyclerView 中的视图全部回收到 RecycledViewPool 中
-         */
-        binding.rvBookshelf.setItemViewCacheSize(0)
-        binding.rvBookshelf.adapter = null
+        composeItems = emptyList()
+        composeCanScrollBackward = false
     }
-
     private fun open(book: Book) {
         scrollToTopWhenReturnFromRead = AppConfig.bookshelfReturnToTopAfterRead
         startActivityForBook(book)
@@ -817,7 +598,6 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
             composeListIntroLines = AppConfig.bookshelfListIntroLines
             updateComposeItems(shelfDisplays)
             startLastUpdateTimeJob()
-            upFastScrollerBar()
         }
     }
 

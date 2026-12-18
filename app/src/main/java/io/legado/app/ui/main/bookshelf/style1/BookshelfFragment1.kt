@@ -261,10 +261,6 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         scheduleTopBarOverlayUpdate()
     }
 
-    fun onBooksChanged(groupId: Long, books: List<Book>) {
-        onShelfDisplaysChanged(groupId, books.map { it.toShelfDisplay() })
-    }
-
     fun onShelfDisplaysChanged(groupId: Long, books: List<BookShelfDisplay>) {
         groupShelfCache[groupId] = books
         if (groupId != this.groupId) return
