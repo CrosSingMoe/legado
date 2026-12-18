@@ -26,9 +26,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -39,8 +43,10 @@ import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.backgroundColor
+import io.legado.app.lib.theme.elevation
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.titleTextColor
+import io.legado.app.lib.theme.transparentNavBar
 
 data class AppManagementAction(
     val text: String,
@@ -109,22 +115,45 @@ private fun AppManagementTopBar(
     onBack: (() -> Unit)?
 ) {
     val context = LocalContext.current
-    val topBarColor = if (AppConfig.immersiveManageBar) {
-        context.backgroundColor
-    } else {
-        context.primaryColor
+    // 与 view/TitleBar 同一套口径：墨水屏白底+下边框 → 主题开透明顶栏则透明 → 沉浸式跟背景 → 主题色
+    val isEInk = AppConfig.isEInkMode
+    val transparentBar = !isEInk && context.transparentNavBar
+    val topBarColor = when {
+        isEInk -> Color.White
+        transparentBar -> Color.Transparent
+        AppConfig.immersiveManageBar -> Color(context.backgroundColor)
+        else -> Color(context.primaryColor)
     }
     val topBarContentColor = Color(context.titleTextColor)
+    val dividerColor = Color(
+        androidx.core.content.ContextCompat.getColor(context, R.color.divider)
+    )
+    val barElevation = with(LocalDensity.current) { context.elevation.toDp() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(topBarColor))
+            .then(
+                if (transparentBar || isEInk) Modifier
+                else Modifier.shadow(barElevation, clip = false)
+            )
+            .background(topBarColor)
+            .then(
+                if (isEInk) Modifier.drawBehind {
+                    val stroke = 1.dp.toPx()
+                    drawLine(
+                        color = dividerColor,
+                        start = Offset(0f, size.height - stroke / 2f),
+                        end = Offset(size.width, size.height - stroke / 2f),
+                        strokeWidth = stroke
+                    )
+                } else Modifier
+            )
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(56.dp)
                 .padding(start = 4.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -139,8 +168,9 @@ private fun AppManagementTopBar(
             Text(
                 text = title,
                 color = topBarContentColor,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.SemiBold,
+                // 对齐 TitleBar(ToolbarTitle 20sp,正常字重)
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Normal,
                 fontFamily = palette.settings.titleFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
