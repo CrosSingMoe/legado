@@ -543,6 +543,53 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             }
         }
 
+    /** 置顶书籍：bookUrl 集合，置顶书始终排最前，其余仍按默认排序 */
+    var bookshelfPinnedBooks: Set<String>
+        get() = GSON.fromJsonArray<String>(
+            appCtx.getPrefString(PreferKey.bookshelfPinnedBooks)
+        ).getOrDefault(emptyList())
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .toSet()
+        set(value) {
+            val normalized = value.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            if (normalized.isEmpty()) {
+                appCtx.removePref(PreferKey.bookshelfPinnedBooks)
+            } else {
+                appCtx.putPrefString(PreferKey.bookshelfPinnedBooks, GSON.toJson(normalized))
+            }
+        }
+
+    /** 自定义书架标签（全局共用），用于标签 Tab 计数与筛选 */
+    var bookshelfCustomTags: List<String>
+        get() = GSON.fromJsonArray<String>(
+            appCtx.getPrefString(PreferKey.bookshelfCustomTags)
+        ).getOrDefault(emptyList())
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+        set(value) {
+            val normalized = value.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            if (normalized.isEmpty()) {
+                appCtx.removePref(PreferKey.bookshelfCustomTags)
+            } else {
+                appCtx.putPrefString(PreferKey.bookshelfCustomTags, GSON.toJson(normalized))
+            }
+        }
+
+    /** 高级组合筛选（QuickFilter），每项是一个 JSON 对象字符串 */
+    var bookshelfQuickFilters: List<String>
+        get() = GSON.fromJsonArray<String>(
+            appCtx.getPrefString(PreferKey.bookshelfQuickFilters)
+        ).getOrDefault(emptyList()).filter { it.isNotBlank() }
+        set(value) {
+            if (value.isEmpty()) {
+                appCtx.removePref(PreferKey.bookshelfQuickFilters)
+            } else {
+                appCtx.putPrefString(PreferKey.bookshelfQuickFilters, GSON.toJson(value))
+            }
+        }
+
     var aiAssistantEnabled: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.aiAssistantEnabled, false) && aiCurrentModelConfig != null
         set(value) {

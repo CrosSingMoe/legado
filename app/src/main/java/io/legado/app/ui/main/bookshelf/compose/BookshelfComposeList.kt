@@ -4,6 +4,7 @@ import android.graphics.drawable.Drawable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -163,7 +164,8 @@ fun BookshelfListItem(
     fragment: Fragment? = null,
     lifecycle: Lifecycle? = null,
     onClick: (BookshelfItemUi) -> Unit,
-    onLongClick: (BookshelfItemUi) -> Unit
+    onLongClick: (BookshelfItemUi) -> Unit,
+    onMoreClick: ((BookshelfItemUi) -> Unit)? = null
 ) {
     val compact = listLayout == 1
     val normalizedIntroMaxLines = introMaxLines.coerceIn(0, 3)
@@ -177,7 +179,8 @@ fun BookshelfListItem(
             fragment = fragment,
             lifecycle = lifecycle,
             onClick = onClick,
-            onLongClick = onLongClick
+            onLongClick = onLongClick,
+            onMoreClick = onMoreClick
         )
 
         else -> BookshelfClassicListItem(
@@ -189,7 +192,8 @@ fun BookshelfListItem(
             fragment = fragment,
             lifecycle = lifecycle,
             onClick = onClick,
-            onLongClick = onLongClick
+            onLongClick = onLongClick,
+            onMoreClick = onMoreClick
         )
     }
 }
@@ -205,7 +209,8 @@ private fun BookshelfClassicListItem(
     fragment: Fragment?,
     lifecycle: Lifecycle?,
     onClick: (BookshelfItemUi) -> Unit,
-    onLongClick: (BookshelfItemUi) -> Unit
+    onLongClick: (BookshelfItemUi) -> Unit,
+    onMoreClick: ((BookshelfItemUi) -> Unit)? = null
 ) {
     val palette = renderConfig.palette
     BookListCardSurface(
@@ -235,6 +240,7 @@ private fun BookshelfClassicListItem(
             introMaxLines = introMaxLines
         )
         BookshelfListStatus(item = item, palette = palette)
+        BookshelfMoreButton(item = item, palette = palette, onMoreClick = onMoreClick)
     }
 }
 
@@ -249,7 +255,8 @@ private fun BookshelfRoundedCardListItem(
     fragment: Fragment?,
     lifecycle: Lifecycle?,
     onClick: (BookshelfItemUi) -> Unit,
-    onLongClick: (BookshelfItemUi) -> Unit
+    onLongClick: (BookshelfItemUi) -> Unit,
+    onMoreClick: ((BookshelfItemUi) -> Unit)? = null
 ) {
     val palette = renderConfig.palette
     BookListCardSurface(
@@ -279,7 +286,26 @@ private fun BookshelfRoundedCardListItem(
             introMaxLines = introMaxLines
         )
         BookshelfListStatus(item = item, palette = palette)
+        BookshelfMoreButton(item = item, palette = palette, onMoreClick = onMoreClick)
     }
+}
+
+@Composable
+private fun BookshelfMoreButton(
+    item: BookshelfItemUi,
+    palette: BookshelfListPalette,
+    onMoreClick: ((BookshelfItemUi) -> Unit)?
+) {
+    if (onMoreClick == null || item !is BookshelfBookItemUi) return
+    Icon(
+        painter = painterResource(R.drawable.ic_more_vert),
+        contentDescription = null,
+        tint = palette.secondaryText,
+        modifier = Modifier
+            .clickable { onMoreClick(item) }
+            .padding(start = 2.dp)
+            .size(20.dp)
+    )
 }
 
 @Composable
@@ -299,6 +325,9 @@ private fun BookshelfCoverBlock(
             fragment = fragment,
             lifecycle = lifecycle
         )
+        if (item is BookshelfBookItemUi && item.pinned) {
+            BookshelfPinBadge(modifier = Modifier.align(Alignment.TopStart))
+        }
     }
 }
 
@@ -361,15 +390,29 @@ private fun BookshelfListTextContent(
     introMaxLines: Int
 ) {
     Column(modifier = modifier) {
-        Text(
-            text = item.displayName,
-            color = palette.primaryText,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = palette.titleFontFamily,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = item.displayName,
+                color = palette.primaryText,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = palette.titleFontFamily,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            val progress = (item as? BookshelfBookItemUi)?.progressText
+            if (progress != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = progress,
+                    color = palette.accent,
+                    fontSize = 11.sp,
+                    fontFamily = palette.bodyFontFamily,
+                    maxLines = 1
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
         when (item) {
             is BookshelfBookItemUi -> BookshelfBookMeta(

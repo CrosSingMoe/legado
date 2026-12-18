@@ -1161,6 +1161,11 @@
     <string name="menu_refresh_after">刷新之后章节</string>
     <string name="menu_refresh_all">刷新全部章节</string>
     <string name="edit_content">编辑内容</string>
+    <string name="bookshelf_pin">置顶</string>
+    <string name="bookshelf_unpin">取消置顶</string>
+    <string name="bookshelf_pinned_toast">已置顶</string>
+    <string name="bookshelf_unpinned_toast">已取消置顶</string>
+    <string name="bookshelf_pin_badge">置顶</string>
     <string name="edit_main_js">编辑主脚本</string>
     <string name="js_main_js_updated">主脚本已更新，保存后生效</string>
     <string name="js_source_script_hint">JS 源：脚本通过菜单「编辑主脚本」修改</string>

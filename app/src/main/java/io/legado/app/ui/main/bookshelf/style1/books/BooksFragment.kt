@@ -52,12 +52,15 @@ import io.legado.app.ui.main.bookshelf.compose.BookshelfBookItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfGridItem
 import io.legado.app.ui.main.bookshelf.compose.BookshelfItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListItem
+import io.legado.app.ui.main.bookshelf.filter.BookshelfFilter
 import io.legado.app.ui.main.bookshelf.compose.BookshelfSnapshotStore
 import io.legado.app.ui.main.bookshelf.compose.buildBookshelfItems
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
 import io.legado.app.ui.main.bookshelf.compose.updateBookshelfItemUpdating
 import io.legado.app.ui.widget.compose.ComposeLazyGridFastScroller
 import io.legado.app.ui.widget.compose.ComposeLazyListFastScroller
+import io.legado.app.lib.dialogs.selector
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.cnCompare
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChangeFirst
@@ -107,7 +110,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
     private var upLastUpdateTimeJob: Job? = null
     private var enableRefresh = true
     private var onlyUpdateRead = false
-    private var bookTagFilter = ""
+    private var filter: BookshelfFilter = BookshelfFilter()
     private var bookshelfMargin by mutableIntStateOf(AppConfig.bookshelfMargin)
     private var itemCount = 0
     private var totalRows = 0
@@ -251,7 +254,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
                         fragment = this@BooksFragment,
                         lifecycle = viewLifecycleOwner.lifecycle,
                         onClick = ::onComposeItemClick,
-                        onLongClick = ::onComposeItemLongClick
+                        onLongClick = ::onComposeItemLongClick,
+                        onMoreClick = ::onComposeItemLongClick
                     )
                 }
             }
@@ -341,7 +345,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
                         fragment = this@BooksFragment,
                         lifecycle = viewLifecycleOwner.lifecycle,
                         onClick = ::onComposeItemClick,
-                        onLongClick = ::onComposeItemLongClick
+                        onLongClick = ::onComposeItemLongClick,
+                        onMoreClick = ::onComposeItemLongClick
                     )
                 }
             }
@@ -387,11 +392,21 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
         binding.refreshLayout.isEnabled = enable
     }
 
+    /** 新的组合筛选（标签/阅读状态/来源/分类/作者 + QuickFilter） */
+    fun setFilter(value: BookshelfFilter) {
+        if (filter == value) return
+        filter = value
+        upRecyclerData()
+    }
+
     fun setBookTagFilter(tag: String) {
         val normalized = tag.trim()
-        if (bookTagFilter == normalized) return
-        bookTagFilter = normalized
-        upRecyclerData()
+        setFilter(
+            filter.copy(
+                tags = if (normalized.isBlank()) emptySet() else setOf(normalized),
+                untaggedOnly = false
+            )
+        )
     }
 
     /**
@@ -404,10 +419,10 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
             restoreComposeSnapshot(snapshotKey)
             appDb.bookDao.flowShelfByGroup(groupId).map { list ->
                 val sortedList = sortShelfDisplays(list, bookSort)
-                val filteredList = if (bookTagFilter.isBlank()) {
+                val filteredList = if (filter.isEmpty) {
                     sortedList
                 } else {
-                    sortedList.filter { it.hasCustomTag(bookTagFilter) }
+                    sortedList.filter { filter.matches(it) }
                 }
                 Triple(
                     sortedList,
@@ -514,7 +529,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
             style = "style1",
             groupId = groupId,
             sort = bookSort,
-            tagFilter = bookTagFilter,
+            tagFilter = filter.toSnapshotKey(),
             groups = emptyList()
         )
     }
@@ -572,10 +587,31 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
 
     private fun onComposeItemLongClick(item: BookshelfItemUi) {
         val bookUrl = (item as? BookshelfBookItemUi)?.display?.bookUrl ?: return
-        lifecycleScope.launch {
-            val book = withContext(IO) { appDb.bookDao.getBook(bookUrl) } ?: return@launch
-            openBookInfo(book)
+        val pinned = bookUrl in AppConfig.bookshelfPinnedBooks
+        val actions = listOf(
+            if (pinned) getString(R.string.bookshelf_unpin) else getString(R.string.bookshelf_pin),
+            getString(R.string.book_info)
+        )
+        activity?.selector(actions) { _, _, index ->
+            when (index) {
+                0 -> togglePin(bookUrl)
+                else -> lifecycleScope.launch {
+                    val book = withContext(IO) { appDb.bookDao.getBook(bookUrl) } ?: return@launch
+                    openBookInfo(book)
+                }
+            }
         }
+    }
+
+    /** 置顶：只影响排序，不改书籍数据；置顶的书始终排最前 */
+    private fun togglePin(bookUrl: String) {
+        val pinned = AppConfig.bookshelfPinnedBooks
+        AppConfig.bookshelfPinnedBooks = if (bookUrl in pinned) pinned - bookUrl else pinned + bookUrl
+        toastOnUi(
+            if (bookUrl in AppConfig.bookshelfPinnedBooks) R.string.bookshelf_pinned_toast
+            else R.string.bookshelf_unpinned_toast
+        )
+        upRecyclerData()
     }
 
     private fun updateComposeItemUpdating(bookUrl: String) {
@@ -605,13 +641,30 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
         list: List<BookShelfDisplay>,
         sort: Int
     ): List<BookShelfDisplay> {
-        return when (sort) {
+        val sorted = when (sort) {
             1 -> list.sortedByDescending { it.latestChapterTime }
             2 -> list.sortedWith { o1, o2 -> o1.name.cnCompare(o2.name) }
             3 -> list.sortedBy { it.order }
             4 -> list.sortedByDescending { max(it.latestChapterTime, it.durChapterTime) }
             5 -> list.sortedWith { o1, o2 -> o1.author.cnCompare(o2.author) }
             else -> list.sortedByDescending { it.durChapterTime }
+        }
+        // 置顶的书始终排最前，其余保持所选排序
+        val pinned = AppConfig.bookshelfPinnedBooks
+        if (pinned.isEmpty()) return sorted
+        return sorted.sortedByDescending { it.bookUrl in pinned }
+    }
+
+    /** 快照键要能区分不同筛选条件，否则换筛选会读到旧快照 */
+    private fun BookshelfFilter.toSnapshotKey(): String {
+        if (isEmpty) return ""
+        return buildString {
+            if (untaggedOnly) append("#untagged;")
+            tags.sorted().forEach { append(it).append(';') }
+            readStates.sortedBy { it.ordinal }.forEach { append("r:").append(it.name).append(';') }
+            sourceFilter?.let { append("s:").append(it.name).append(';') }
+            groupIds.sorted().forEach { append("g:").append(it).append(';') }
+            authors.sorted().forEach { append("a:").append(it).append(';') }
         }
     }
 

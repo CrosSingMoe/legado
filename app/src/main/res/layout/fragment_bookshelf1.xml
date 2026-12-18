@@ -6,8 +6,8 @@
     android:clipChildren="false"
     android:clipToPadding="false">
 
-    <io.legado.app.ui.widget.MainTopBarView
-        android:id="@+id/top_bar"
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/compose_bookshelf_header"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         app:layout_constraintEnd_toEndOf="parent"
@@ -18,10 +18,9 @@
         android:id="@+id/view_pager_bookshelf"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginTop="@dimen/bookshelf_content_margin_top"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/top_bar" />
+        app:layout_constraintTop_toBottomOf="@id/compose_bookshelf_header" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

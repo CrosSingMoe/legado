@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
+import io.legado.app.R
+import splitties.init.appCtx
 import io.legado.app.data.dao.BookShelfDisplay
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.help.book.BookTagHelper
@@ -56,7 +58,9 @@ data class BookshelfBookItemUi(
     val unreadCount: Int,
     val hasNewChapter: Boolean,
     val tags: List<String>,
-    val lastUpdateText: String?
+    val lastUpdateText: String?,
+    val pinned: Boolean = false,
+    val progressText: String? = null
 ) : BookshelfItemUi {
     override val key: String = "book:${display.bookUrl}"
     override val contentType: String = "book"
@@ -71,25 +75,39 @@ fun buildBookshelfItems(
 ): List<BookshelfItemUi> {
     val configuredTags = AppConfig.bookshelfGroupTags[groupId].orEmpty()
     val hiddenTags = AppConfig.bookshelfHiddenTags[groupId].orEmpty()
+    val pinnedBooks = AppConfig.bookshelfPinnedBooks
     val bookItems = books.map { book ->
+        val userTags = book.displayUserTags(configuredTags, hiddenTags)
         BookshelfBookItemUi(
             display = book,
             isUpdating = !book.isLocal && isUpdating(book.bookUrl),
             unreadCount = book.getUnreadChapterNum(),
             hasNewChapter = book.lastCheckCount > 0,
-            tags = book.displayUserTags(configuredTags, hiddenTags)
-                .take(4),
+            tags = userTags.take(4),
             lastUpdateText = if (AppConfig.showLastUpdateTime && !book.isLocal) {
                 book.latestChapterTime.toTimeAgo()
             } else {
                 null
-            }
+            },
+            pinned = book.bookUrl in pinnedBooks,
+            progressText = book.progressText()
         )
     }
     if (!isRootGroup) {
         return bookItems
     }
     return groups.map(::BookshelfFolderItemUi) + bookItems
+}
+
+/** 阅读进度文案：已读完 / 读至 x/总 / null（没进度不显示） */
+private fun BookShelfDisplay.progressText(): String? {
+    val total = totalChapterNum
+    if (total <= 0) return null
+    return when {
+        durChapterIndex >= total - 1 -> "已读完"
+        durChapterTime <= 0L && durChapterIndex <= 0 -> null
+        else -> "读至 ${durChapterIndex + 1}/$total"
+    }
 }
 
 private fun BookShelfDisplay.displayUserTags(
@@ -135,7 +153,8 @@ fun BookshelfGridItem(
     fragment: Fragment? = null,
     lifecycle: Lifecycle? = null,
     onClick: (BookshelfItemUi) -> Unit,
-    onLongClick: (BookshelfItemUi) -> Unit
+    onLongClick: (BookshelfItemUi) -> Unit,
+    onMoreClick: ((BookshelfItemUi) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val themeSignature = rememberThemeUiPalette().signature
@@ -171,6 +190,9 @@ fun BookshelfGridItem(
             )
             if (item is BookshelfBookItemUi) {
                 BookshelfStatusBadge(item)
+                if (item.pinned) {
+                    BookshelfPinBadge(modifier = Modifier.align(Alignment.TopStart))
+                }
             }
             if (showBookName == 2) {
                 Text(
@@ -203,6 +225,21 @@ fun BookshelfGridItem(
                 minLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            val progress = (item as? BookshelfBookItemUi)?.progressText
+            if (progress != null) {
+                Text(
+                    text = progress,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 1.dp),
+                    color = titleColor.copy(alpha = 0.6f),
+                    fontSize = 10.sp,
+                    fontFamily = titleFontFamily,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -261,3 +298,20 @@ private val BookshelfItemUi.displayName: String
         is BookshelfBookItemUi -> display.name
         is BookshelfFolderItemUi -> group.groupName
     }
+
+/** 置顶角标，网格和列表共用 */
+@Composable
+fun BookshelfPinBadge(modifier: Modifier = Modifier) {
+    Text(
+        text = appCtx.getString(R.string.bookshelf_pin_badge),
+        modifier = modifier
+            .padding(4.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color.Black.copy(alpha = 0.55f))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+        color = Color.White,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1
+    )
+}

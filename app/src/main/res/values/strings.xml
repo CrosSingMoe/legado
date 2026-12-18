@@ -1396,6 +1396,11 @@
     <string name="menu_refresh_after">Refresh the chapter after</string>
     <string name="menu_refresh_all">Refresh all chapters</string>
     <string name="edit_content">Edit Content</string>
+    <string name="bookshelf_pin">Pin to top</string>
+    <string name="bookshelf_unpin">Unpin</string>
+    <string name="bookshelf_pinned_toast">Pinned to top</string>
+    <string name="bookshelf_unpinned_toast">Unpinned</string>
+    <string name="bookshelf_pin_badge">Pinned</string>
     <string name="edit_main_js">Edit main script</string>
     <string name="js_main_js_updated">Main script updated, save to apply</string>
     <string name="js_source_script_hint">JS source: edit the main script via menu</string>

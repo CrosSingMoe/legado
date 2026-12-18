@@ -234,7 +234,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                         fragment = this@BookshelfFragment2,
                         lifecycle = viewLifecycleOwner.lifecycle,
                         onClick = ::onComposeItemClick,
-                        onLongClick = ::onComposeItemLongClick
+                        onLongClick = ::onComposeItemLongClick,
+                        onMoreClick = ::onComposeItemLongClick
                     )
                 }
             }
@@ -325,7 +326,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                         fragment = this@BookshelfFragment2,
                         lifecycle = viewLifecycleOwner.lifecycle,
                         onClick = ::onComposeItemClick,
-                        onLongClick = ::onComposeItemLongClick
+                        onLongClick = ::onComposeItemLongClick,
+                        onMoreClick = ::onComposeItemLongClick
                     )
                 }
             }
