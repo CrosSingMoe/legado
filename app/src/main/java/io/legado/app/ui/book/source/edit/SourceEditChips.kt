@@ -44,11 +44,14 @@ class ToggleChip @JvmOverloads constructor(
     }
 
     init {
-        textSize = 13f
+        // 对齐 Material3 Filter Chip：小圆角、32dp 高、14sp
+        textSize = 14f
         gravity = Gravity.CENTER
-        setPadding(12.dpToPx(), 6.dpToPx(), 12.dpToPx(), 6.dpToPx())
+        minimumHeight = 32.dpToPx()
+        setPadding(12.dpToPx(), 0, 12.dpToPx(), 0)
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
+        compoundDrawablePadding = 4.dpToPx()
         isClickable = true
         setOnClickListener { isChecked = !isChecked }
         refreshStyle()
@@ -57,10 +60,23 @@ class ToggleChip @JvmOverloads constructor(
     private fun refreshStyle() {
         val accent = context.accentColor
         val onAccent = if (ColorUtils.isColorLight(accent)) Color.BLACK else Color.WHITE
-        setTextColor(if (checked) onAccent else context.secondaryTextColor)
+        val textColor = if (checked) onAccent else context.secondaryTextColor
+        setTextColor(textColor)
         background = GradientDrawable().apply {
-            cornerRadius = 999f
+            cornerRadius = 8.dpToPx().toFloat()
             setColor(if (checked) accent else context.themeCardColorOrDefault())
+        }
+        // 选中时前面加勾，模仿 Material Filter Chip 的选中态
+        if (checked) {
+            val size = 16.dpToPx()
+            val check = ContextCompat.getDrawable(context, R.drawable.ic_check)?.mutate()
+            if (check != null) {
+                androidx.core.graphics.drawable.DrawableCompat.setTint(check, textColor)
+                check.setBounds(0, 0, size, size)
+                setCompoundDrawables(check, null, null, null)
+            }
+        } else {
+            setCompoundDrawables(null, null, null, null)
         }
     }
 }

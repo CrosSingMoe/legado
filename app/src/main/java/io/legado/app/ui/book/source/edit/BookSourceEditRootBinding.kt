@@ -72,7 +72,8 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
         }
         val cardContent = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(ctx, 16), 0, dp(ctx, 16), 0)
+            // 对齐 T：内容左右 padding = space_m(12dp)，上下 0
+            setPadding(dp(ctx, 12), 0, dp(ctx, 12), 0)
         }
         topCard.addView(cardContent)
 
@@ -111,6 +112,8 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
         val typeRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            // 对齐 T：类型行上边距 = space_xs(4dp)
+            setPadding(0, dp(ctx, 4), 0, 0)
         }
         typeRow.addView(TextView(ctx).apply {
             text = ctx.getString(R.string.book_type)
@@ -119,9 +122,10 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
             )
         })
         cgType = SingleChoiceChipGroup(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(
+            // 装在 HorizontalScrollView（FrameLayout）里，必须用 FrameLayout.LayoutParams
+            layoutParams = android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(ctx, 16) }
+            )
         }
         chipTypeText = chatChip(ctx, R.id.chip_type_text).apply { text = "Text"; isChecked = true }
         chipTypeAudio = chatChip(ctx, R.id.chip_type_audio).apply { text = "Audio" }
@@ -133,7 +137,14 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
         cgType.addView(chipTypeImage)
         cgType.addView(chipTypeFile)
         cgType.addView(chipTypeVideo)
-        typeRow.addView(cgType)
+        // 5 个类型 chip 在窄屏会溢出，套一层横向滚动
+        typeRow.addView(android.widget.HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(ctx, 12) }
+            addView(cgType)
+        })
         llTopExpand.addView(typeRow)
 
         // 开关 chips
@@ -160,6 +171,10 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
         // ---------- Tab ----------
         tabLayout = TabLayout(ctx).apply {
             id = R.id.tab_layout
+            // 对齐 T：背景 background、40dp 高、elevation 2dp
+            setBackgroundColor(
+                androidx.core.content.ContextCompat.getColor(ctx, R.color.background)
+            )
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 40)
             )
@@ -190,15 +205,20 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
 
     private fun chatChip(ctx: Context, id: Int) = ToggleChip(ctx).apply {
         this.id = id
+        // 单选组是 LinearLayout，chip 之间留 8dp
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(ctx, 8) }
     }
 
     private fun switchChip(ctx: Context, id: Int, textRes: Int, checked: Boolean) = ToggleChip(ctx).apply {
         this.id = id
         text = ctx.getString(textRes)
         isChecked = checked
-        layoutParams = ViewGroup.MarginLayoutParams(
+        // FlexboxLayout 内部会把子 View 的 LayoutParams 强转成 FlexItem，这里必须用它自己的类型
+        layoutParams = com.google.android.flexbox.FlexboxLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { marginEnd = dp(ctx, 6) }
+        ).apply { rightMargin = dp(ctx, 8); bottomMargin = dp(ctx, 8) }
     }
 
     override fun getRoot(): View = root

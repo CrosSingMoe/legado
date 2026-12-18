@@ -207,3 +207,17 @@ fun Context.filletTopBackground(@ColorInt color: Int): GradientDrawable {
         setColor(color)
     }
 }
+
+
+fun tabTextColors(barIsLight: Boolean): TabTextColors {
+    return if (barIsLight) {
+        TabTextColors(selected = 0xFF000000.toInt(), unselected = 0x8A000000.toInt())
+    } else {
+        TabTextColors(selected = 0xFFFFFFFF.toInt(), unselected = 0xB3FFFFFF.toInt())
+    }
+}
+
+data class TabTextColors(
+    @get:ColorInt val selected: Int,
+    @get:ColorInt val unselected: Int,
+)

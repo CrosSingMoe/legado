@@ -270,6 +270,11 @@ class BookSourceEditActivity :
         }
         binding.tabLayout.setBackgroundColor(backgroundColor)
         binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
+        // 对齐 T：tab 文字选中/未选中配色
+        val tabColors = io.legado.app.lib.theme.tabTextColors(
+            io.legado.app.utils.ColorUtils.isColorLight(backgroundColor)
+        )
+        binding.tabLayout.setTabTextColors(tabColors.unselected, tabColors.selected)
         binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabReselected(tab: TabLayout.Tab?) {
 
@@ -459,14 +464,14 @@ class BookSourceEditActivity :
         contentEntities.clear()
         contentEntities.apply {
             add(EditEntity("content", cr.content, R.string.rule_book_content))
-            add(EditEntity("nextContentUrl", cr.nextContentUrl, R.string.rule_next_content))
             add(EditEntity("subContent", cr.subContent, R.string.rule_sub_content))
-            add(EditEntity("replaceRegex", cr.replaceRegex, R.string.rule_replace_regex))
             add(EditEntity("title", cr.title, R.string.rule_chapter_name))
+            add(EditEntity("nextContentUrl", cr.nextContentUrl, R.string.rule_next_content))
+            add(EditEntity("webJs", cr.webJs, R.string.rule_web_js))
             add(EditEntity("sourceRegex", cr.sourceRegex, R.string.rule_source_regex))
+            add(EditEntity("replaceRegex", cr.replaceRegex, R.string.rule_replace_regex))
             add(EditEntity("imageStyle", cr.imageStyle, R.string.rule_image_style))
             add(EditEntity("imageDecode", cr.imageDecode, R.string.rule_image_decode))
-            add(EditEntity("webJs", cr.webJs, R.string.rule_web_js))
             add(EditEntity("payAction", cr.payAction, R.string.rule_pay_action))
             add(EditEntity("callBackJs", cr.callBackJs, R.string.rule_call_back))
         }
@@ -478,8 +483,8 @@ class BookSourceEditActivity :
             add(EditEntity("reviewSummaryUrl", rr.reviewSummaryUrl, R.string.review_rule_summary_url))
             add(EditEntity("summaryListRule", rr.summaryListRule, R.string.review_rule_summary_list))
             add(EditEntity("summaryParagraphIndexRule", rr.summaryParagraphIndexRule, R.string.review_rule_summary_paragraph_index))
-            add(EditEntity("summaryParagraphDataRule", rr.summaryParagraphDataRule, R.string.review_rule_summary_paragraph_data))
             add(EditEntity("summaryCountRule", rr.summaryCountRule, R.string.review_rule_summary_count))
+            add(EditEntity("summaryParagraphDataRule", rr.summaryParagraphDataRule, R.string.review_rule_summary_paragraph_data))
             add(EditEntity("reviewDetailUrl", rr.reviewDetailUrl, R.string.review_rule_detail_url))
             add(EditEntity("reviewDetailNextPageUrl", rr.reviewDetailNextPageUrl, R.string.review_rule_detail_next_url))
             add(EditEntity("detailListRule", rr.detailListRule, R.string.review_rule_detail_list))
