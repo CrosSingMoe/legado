@@ -350,7 +350,13 @@ class HandleFileActivity :
             allowExtensions.forEach {
                 when (it) {
                     "*" -> types.add("*/*")
-                    "txt", "xml" -> types.add("text/*")
+                    "txt", "xml", "js" -> {
+                        // js 单文件书源在各家文件管理器里的 MIME 不统一，全都放进来
+                        types.add("text/*")
+                        types.add("application/javascript")
+                        types.add("application/x-javascript")
+                        types.add("text/javascript")
+                    }
                     else -> {
                         val mime = MimeTypeMap.getSingleton()
                             .getMimeTypeFromExtension(it)

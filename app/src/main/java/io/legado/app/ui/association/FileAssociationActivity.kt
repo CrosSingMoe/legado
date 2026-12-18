@@ -80,6 +80,10 @@ class FileAssociationActivity :
         viewModel.importBubbleLiveData.observe(this) { uri ->
             importBubble(uri)
         }
+        viewModel.importSourceJsLiveData.observe(this) { text ->
+            binding.rotateLoading.gone()
+            showDialogFragment(ImportBookSourceDialog(text, true))
+        }
         viewModel.onLineImportLive.observe(this) {
             startActivity<OnLineImportActivity> {
                 data = it

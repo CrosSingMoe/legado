@@ -315,7 +315,7 @@ class BookSourceActivity : VMBaseActivity<ComposeRootBinding, BookSourceViewMode
             R.id.menu_group_manage -> showDialogFragment<GroupManageDialog>()
             R.id.menu_import_local -> importDoc.launch {
                 mode = HandleFileContract.FILE
-                allowExtensions = arrayOf("txt", "json")
+                allowExtensions = arrayOf("txt", "json", "js")
             }
 
             R.id.menu_import_onLine -> showImportDialog()
@@ -496,7 +496,7 @@ class BookSourceActivity : VMBaseActivity<ComposeRootBinding, BookSourceViewMode
             AppManagementMenuAction(getString(R.string.import_local)) {
                 importDoc.launch {
                     mode = HandleFileContract.FILE
-                    allowExtensions = arrayOf("txt", "json")
+                    allowExtensions = arrayOf("txt", "json", "js")
                 }
             },
             AppManagementMenuAction(getString(R.string.import_on_line)) {

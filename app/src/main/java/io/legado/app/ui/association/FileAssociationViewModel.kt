@@ -19,6 +19,7 @@ class FileAssociationViewModel(application: Application) : BaseAssociationViewMo
     val importBubbleLiveData = MutableLiveData<Uri>()
     val onLineImportLive = MutableLiveData<Uri>()
     val openBookLiveData = MutableLiveData<Book>()
+    val importSourceJsLiveData = MutableLiveData<String>()
     val notSupportedLiveData = MutableLiveData<Pair<Uri, String>>()
 
     fun dispatchIntent(uri: Uri) {
@@ -83,6 +84,13 @@ class FileAssociationViewModel(application: Application) : BaseAssociationViewMo
         }
         if (fileDoc.name.matches(bookFileRegex)) {
             importBookLiveData.postValue(fileDoc.uri)
+            return
+        }
+        // 外部直接打开/分享 .js 文件：按 JS 单文件书源导入
+        if (fileDoc.name.endsWith(".js", ignoreCase = true)) {
+            fileDoc.openInputStream().getOrThrow().use { input ->
+                importSourceJsLiveData.postValue(input.reader().readText())
+            }
             return
         }
         notSupportedLiveData.postValue(Pair(fileDoc.uri, fileDoc.name))
