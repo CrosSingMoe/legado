@@ -2419,4 +2419,15 @@ bookUrl：%7$s
     <string name="theme_search_border">搜索框显示边框</string>
     <string name="theme_switch_border">开关显示边框</string>
     <string name="theme_tab_border">选项卡显示边框</string>
+    <string name="theme_section_global_color">全局色彩</string>
+    <string name="theme_section_dialog">弹窗</string>
+    <string name="theme_section_menu">菜单</string>
+    <string name="theme_section_wallpaper">壁纸</string>
+    <string name="theme_section_card">卡片</string>
+    <string name="theme_section_input">输入框</string>
+    <string name="theme_section_search">搜索框</string>
+    <string name="theme_section_switch">开关</string>
+    <string name="theme_section_tab">选项卡</string>
+    <string name="theme_section_shelf">仿真书架</string>
+    <string name="theme_section_binding">资源绑定</string>
 </resources>

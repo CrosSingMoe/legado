@@ -18,13 +18,17 @@ import io.legado.app.databinding.ItemThemePackageOptionBinding
 import io.legado.app.utils.dpToPx
 
 /**
- * 主题编辑弹窗的视图容器（以代码构建，取代 dialog_theme_package_edit.xml）。
+ * 主题编辑弹窗的视图容器（代码构建）。
+ *
+ * 分组按「控件结构」组织，不再按颜色/图片/界面/字体分 Tab：
+ * 全局色彩 → 弹窗 → 菜单 → 壁纸 → 卡片 → 输入框 → 搜索框 → 开关 → 选项卡 → 仿真书架 → 资源绑定
  *
  * 暴露与原 ViewBinding 相同的属性名，方便 ThemeManageActivity 现有表单逻辑复用。
  */
 class ThemePackageEditView(context: Context) {
 
     private val inflater = LayoutInflater.from(context)
+    private val ctx: Context = context
 
     val root: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -57,83 +61,102 @@ class ThemePackageEditView(context: Context) {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
     }
 
-    val tabGroup: LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER
-        setPadding(4.dpToPx(), 4.dpToPx(), 4.dpToPx(), 4.dpToPx())
-        setBackgroundResource(R.drawable.bg_bookshelf_tag_track)
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            42.dpToPx()
-        ).apply { topMargin = 10.dpToPx() }
-    }
-
+    // 旧的 Tab 结构保留成隐藏控件，避免调用方引用报错，实际不再显示
+    val tabGroup: LinearLayout = LinearLayout(context).apply { visibility = View.GONE }
     val btnColorGroup: TextView = tabButton(context, R.string.theme_group_color)
     val btnImageGroup: TextView = tabButton(context, R.string.theme_group_image)
     val btnInterfaceGroup: TextView = tabButton(context, R.string.theme_group_interface)
     val btnFontGroup: TextView = tabButton(context, R.string.theme_group_font)
 
-    val llColorGroup: LinearLayout = group(context)
-    val llImageGroup: LinearLayout = group(context)
-    val llInterfaceGroup: LinearLayout = group(context)
-    val llFontGroup: LinearLayout = group(context)
+    // 旧分组别名（不再加入页面，仅作占位）
+    val llColorGroup: LinearLayout = LinearLayout(context).apply { visibility = View.GONE }
+    val llImageGroup: LinearLayout = LinearLayout(context).apply { visibility = View.GONE }
+    val llInterfaceGroup: LinearLayout = LinearLayout(context).apply { visibility = View.GONE }
+    val llFontGroup: LinearLayout = LinearLayout(context).apply { visibility = View.GONE }
 
-    // 颜色
-    val rowPrimary = row(llColorGroup)
-    val rowAccent = row(llColorGroup)
-    val rowBackground = row(llColorGroup)
-    val rowBottomBackground = row(llColorGroup)
-    val rowCardColor = row(llColorGroup)
-    val rowMutedColor = row(llColorGroup)
-    val rowSearchFieldBackgroundColor = row(llColorGroup)
-    val rowTabBackgroundColor = row(llColorGroup)
-    val rowShelfColor = row(llColorGroup)
+    // ---------------- 新分组：按控件结构 ----------------
+    val llGlobalColor: LinearLayout = group(context)
+    val llDialogGroup: LinearLayout = group(context)
+    val llMenuGroup: LinearLayout = group(context)
+    val llWallpaperGroup: LinearLayout = group(context)
+    val llCardGroup: LinearLayout = group(context)
+    val llInputGroup: LinearLayout = group(context)
+    val llSearchGroup: LinearLayout = group(context)
+    val llSwitchGroup: LinearLayout = group(context)
+    val llTabGroup: LinearLayout = group(context)
+    val llShelfGroup: LinearLayout = group(context)
+    val llBindingGroup: LinearLayout = group(context)
 
-    // 图片
-    val rowMainBackground = row(llImageGroup)
-    val rowMainBackgroundMode = row(llImageGroup)
-    val rowMainBackgroundSettings = row(llImageGroup)
-    val rowBookInfoBackground = row(llImageGroup)
-    val rowBookInfoBackgroundMode = row(llImageGroup)
-    val rowBookInfoBackgroundSettings = row(llImageGroup)
-    val rowPanelBackground = row(llImageGroup)
-    val rowPanelBackgroundMode = row(llImageGroup)
-    val rowPanelBackgroundSettings = row(llImageGroup)
+    // 全局色彩
+    val rowPrimary = row(llGlobalColor)
+    val rowAccent = row(llGlobalColor)
+    val rowBackground = row(llGlobalColor)
+    val rowMutedColor = row(llGlobalColor)
+    val rowBottomBackground = row(llGlobalColor)
+    val rowUiFontColor = row(llGlobalColor)
+    val rowTitleFontColor = row(llGlobalColor)
+    val rowUiSecondTextColor = row(llGlobalColor)
+    val rowPanelBorderColor = row(llGlobalColor)
+    val rowPanelBorderAlpha = row(llGlobalColor)
+    val rowDividerColor = row(llGlobalColor)
+    val rowCornerScale = row(llGlobalColor)
+    val rowLayoutAlpha = row(llGlobalColor)
 
-    // 界面
-    val rowCornerScale = row(llInterfaceGroup)
-    val rowLayoutAlpha = row(llInterfaceGroup)
-    val rowDialogAlpha = row(llInterfaceGroup)
-    val rowDialogFontScale = row(llInterfaceGroup)
-    val rowUiSecondTextColor = row(llColorGroup)
-    val rowDividerColor = row(llColorGroup)
-    val rowDialogBgColor = row(llColorGroup)
-    val rowMenuBgColor = row(llColorGroup)
-    val rowCardTextColor = row(llColorGroup)
-    val rowInputBgColor = row(llColorGroup)
-    val rowInputBorderColor = row(llColorGroup)
-    val rowCardCorner = row(llInterfaceGroup)
-    val rowCardPaddingH = row(llInterfaceGroup)
-    val rowCardPaddingV = row(llInterfaceGroup)
-    val rowDialogBlur = row(llInterfaceGroup)
-    val rowMenuBlur = row(llInterfaceGroup)
-    val rowCardBorder = row(llInterfaceGroup)
-    val rowSearchBorder = row(llInterfaceGroup)
-    val rowSwitchBorder = row(llInterfaceGroup)
-    val rowTabBorder = row(llInterfaceGroup)
-    val rowPanelBorderColor = row(llInterfaceGroup)
-    val rowPanelBorderAlpha = row(llInterfaceGroup)
-    val rowCardShadow = row(llInterfaceGroup)
-    val rowCardBackgroundBlur = row(llInterfaceGroup)
-    val rowSearchFollow = row(llInterfaceGroup)
-    val rowReplyFollow = row(llInterfaceGroup)
+    // 弹窗
+    val rowDialogBgColor = row(llDialogGroup)
+    val rowDialogBlur = row(llDialogGroup)
+    val rowDialogAlpha = row(llDialogGroup)
+    val rowDialogFontScale = row(llDialogGroup)
 
-    // 字体
-    val rowFontScale = row(llFontGroup)
-    val rowUiFont = row(llFontGroup)
-    val rowUiFontColor = row(llFontGroup)
-    val rowTitleFont = row(llFontGroup)
-    val rowTitleFontColor = row(llFontGroup)
+    // 菜单
+    val rowMenuBgColor = row(llMenuGroup)
+    val rowMenuBlur = row(llMenuGroup)
+
+    // 壁纸
+    val rowMainBackground = row(llWallpaperGroup)
+    val rowMainBackgroundMode = row(llWallpaperGroup)
+    val rowMainBackgroundSettings = row(llWallpaperGroup)
+    val rowBookInfoBackground = row(llWallpaperGroup)
+    val rowBookInfoBackgroundMode = row(llWallpaperGroup)
+    val rowBookInfoBackgroundSettings = row(llWallpaperGroup)
+    val rowPanelBackground = row(llWallpaperGroup)
+    val rowPanelBackgroundMode = row(llWallpaperGroup)
+    val rowPanelBackgroundSettings = row(llWallpaperGroup)
+
+    // 卡片
+    val rowCardColor = row(llCardGroup)
+    val rowCardTextColor = row(llCardGroup)
+    val rowCardCorner = row(llCardGroup)
+    val rowCardPaddingH = row(llCardGroup)
+    val rowCardPaddingV = row(llCardGroup)
+    val rowCardShadow = row(llCardGroup)
+    val rowCardBorder = row(llCardGroup)
+    val rowCardBackgroundBlur = row(llCardGroup)
+    val rowSearchFollow = row(llCardGroup)
+    val rowReplyFollow = row(llCardGroup)
+
+    // 输入框
+    val rowInputBgColor = row(llInputGroup)
+    val rowInputBorderColor = row(llInputGroup)
+
+    // 搜索框
+    val rowSearchBorder = row(llSearchGroup)
+    val rowSearchFieldBackgroundColor = row(llSearchGroup)
+
+    // 开关
+    val rowSwitchBorder = row(llSwitchGroup)
+
+    // 选项卡
+    val rowTabBorder = row(llTabGroup)
+    val rowTabBackgroundColor = row(llTabGroup)
+
+    // 仿真书架
+    val rowShelfColor = row(llShelfGroup)
+
+    // 资源绑定（全局字体）
+    val rowFontScale = row(llBindingGroup)
+    val rowUiFont = row(llBindingGroup)
+    val rowTitleFont = row(llBindingGroup)
 
     private val actionBar = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -171,17 +194,19 @@ class ThemePackageEditView(context: Context) {
     }
 
     init {
-        tabGroup.addView(btnColorGroup)
-        tabGroup.addView(btnImageGroup)
-        tabGroup.addView(btnInterfaceGroup)
-        tabGroup.addView(btnFontGroup)
-
         contentColumn.addView(etName)
-        contentColumn.addView(tabGroup)
-        contentColumn.addView(llColorGroup)
-        contentColumn.addView(llImageGroup)
-        contentColumn.addView(llInterfaceGroup)
-        contentColumn.addView(llFontGroup)
+
+        addSection(R.string.theme_section_global_color, llGlobalColor)
+        addSection(R.string.theme_section_dialog, llDialogGroup)
+        addSection(R.string.theme_section_menu, llMenuGroup)
+        addSection(R.string.theme_section_wallpaper, llWallpaperGroup)
+        addSection(R.string.theme_section_card, llCardGroup)
+        addSection(R.string.theme_section_input, llInputGroup)
+        addSection(R.string.theme_section_search, llSearchGroup)
+        addSection(R.string.theme_section_switch, llSwitchGroup)
+        addSection(R.string.theme_section_tab, llTabGroup)
+        addSection(R.string.theme_section_shelf, llShelfGroup)
+        addSection(R.string.theme_section_binding, llBindingGroup)
 
         scrollContent.addView(
             contentColumn,
@@ -207,6 +232,11 @@ class ThemePackageEditView(context: Context) {
         root.addView(actionBar)
     }
 
+    private fun addSection(titleRes: Int, group: LinearLayout) {
+        contentColumn.addView(sectionTitle(ctx, titleRes))
+        contentColumn.addView(group)
+    }
+
     private fun row(group: LinearLayout): ItemThemePackageOptionBinding {
         val binding = ItemThemePackageOptionBinding.inflate(inflater, group, false)
         group.addView(binding.root)
@@ -218,7 +248,19 @@ class ThemePackageEditView(context: Context) {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 10.dpToPx() }
+        ).apply { topMargin = 4.dpToPx() }
+    }
+
+    private fun sectionTitle(context: Context, textRes: Int): TextView = TextView(context).apply {
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 18.dpToPx() }
+        setPadding(6.dpToPx(), 0, 6.dpToPx(), 4.dpToPx())
+        setText(textRes)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTextColor(ContextCompat.getColor(context, R.color.secondaryText))
+        setTypeface(typeface, Typeface.BOLD)
     }
 
     private fun tabButton(context: Context, textRes: Int): TextView = TextView(context).apply {

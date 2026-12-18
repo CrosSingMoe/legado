@@ -2670,4 +2670,15 @@ Selected text or question:
     <string name="theme_search_border">Search field border</string>
     <string name="theme_switch_border">Switch border</string>
     <string name="theme_tab_border">Tab border</string>
+    <string name="theme_section_global_color">Global colors</string>
+    <string name="theme_section_dialog">Dialogs</string>
+    <string name="theme_section_menu">Menus</string>
+    <string name="theme_section_wallpaper">Wallpaper</string>
+    <string name="theme_section_card">Cards</string>
+    <string name="theme_section_input">Input fields</string>
+    <string name="theme_section_search">Search field</string>
+    <string name="theme_section_switch">Switches</string>
+    <string name="theme_section_tab">Tabs</string>
+    <string name="theme_section_shelf">Skeuomorphic shelf</string>
+    <string name="theme_section_binding">Resource bindings</string>
 </resources>
