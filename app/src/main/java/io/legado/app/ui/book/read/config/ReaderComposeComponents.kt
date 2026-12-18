@@ -44,6 +44,7 @@ import io.legado.app.R
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.lib.theme.bottomBackground
+import io.legado.app.utils.ColorUtils
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
@@ -78,9 +79,15 @@ fun rememberReaderMenuDialogStyle(bgColor: Int): AppDialogStyle {
     val context = LocalContext.current
     val base = rememberAppDialogStyle()
     val palette = ReaderSheetStyle.resolve(context, bgColor)
+    // 「菜单不透明度」：阅读菜单/面板统一按这个系数做半透明（EInk 保持不透明）
+    val menuAlpha = if (AppConfig.isEInkMode) {
+        1f
+    } else {
+        AppConfig.readMenuAlpha.coerceIn(35, 100) / 100f
+    }
     return base.copy(
-        surface = Color(palette.surface),
-        fieldSurface = Color(palette.panel),
+        surface = Color(ColorUtils.adjustAlpha(palette.surface, menuAlpha)),
+        fieldSurface = Color(ColorUtils.adjustAlpha(palette.panel, menuAlpha)),
         primaryText = Color(palette.textColor),
         secondaryText = Color(palette.secondaryTextColor),
         accent = Color(palette.accentColor),

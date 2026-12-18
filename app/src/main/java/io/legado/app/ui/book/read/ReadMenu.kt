@@ -345,9 +345,15 @@ class ReadMenu @JvmOverloads constructor(
             androidx.compose.ui.text.font.FontFamily(context.titleTypeface())
         }
 
+        val baseDensity = androidx.compose.ui.platform.LocalDensity.current
         CompositionLocalProvider(
             androidx.compose.material3.LocalTextStyle provides
-                androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = bodyFontFamily)
+                androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = bodyFontFamily),
+            // 跟随「弹窗字号」统一缩放（只影响 sp）
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                density = baseDensity.density,
+                fontScale = baseDensity.fontScale * style.fontScale
+            )
         ) {
         Box(modifier = Modifier.fillMaxSize()) {
             // 点击空白区域关闭菜单（只响应 tap，不干扰拖拽）
