@@ -605,6 +605,12 @@
                 <data android:mimeType="text/plain" />
                 <!-- json -->
                 <data android:mimeType="application/json" />
+                <!-- js 单文件书源 -->
+                <data android:mimeType="application/javascript" />
+                <data android:mimeType="application/x-javascript" />
+                <data android:mimeType="text/javascript" />
+                <data android:mimeType="application/ecmascript" />
+                <data android:mimeType="text/ecmascript" />
                 <!-- EPUB -->
                 <data android:mimeType="application/epub+zip" />
                 <!-- pdf -->
@@ -640,6 +646,10 @@
                 <data android:pathAdvancedPattern=".*\\.[jJ][sS][oO][nN]" />
                 <data android:pathPattern=".*\\.json" />
                 <data android:pathPattern=".*\\.JSON" />
+                <!--JS 单文件书源-->
+                <data android:pathAdvancedPattern=".*\\.[jJ][sS]" />
+                <data android:pathPattern=".*\\.js" />
+                <data android:pathPattern=".*\\.JS" />
                 <!-- EPUB -->
                 <data android:pathAdvancedPattern=".*\\.[eE][pP][uU][bB]" />
                 <data android:pathPattern=".*\\.epub" />
@@ -684,6 +694,12 @@
 
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />
+                <!-- js 单文件书源：下载器里「分享」也能进来 -->
+                <data android:mimeType="application/javascript" />
+                <data android:mimeType="application/x-javascript" />
+                <data android:mimeType="text/javascript" />
+                <data android:mimeType="application/ecmascript" />
+                <data android:mimeType="text/ecmascript" />
             </intent-filter>
         </activity>
 
