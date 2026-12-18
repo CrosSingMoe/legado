@@ -104,6 +104,7 @@ class ThemePackageEditView(context: Context) {
     val rowCornerScale = row(llInterfaceGroup)
     val rowLayoutAlpha = row(llInterfaceGroup)
     val rowDialogAlpha = row(llInterfaceGroup)
+    val rowDialogFontScale = row(llInterfaceGroup)
     val rowPanelBorderColor = row(llInterfaceGroup)
     val rowPanelBorderAlpha = row(llInterfaceGroup)
     val rowCardShadow = row(llInterfaceGroup)

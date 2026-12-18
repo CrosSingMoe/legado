@@ -149,7 +149,10 @@ internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<Ale
     override fun build(): AlertDialog {
         val dialog = builder.create()
         dialog.setOnShowListener {
-            dialog.window?.decorView?.applyUiBodyTypefaceDeep(ctx.uiTypeface())
+            dialog.window?.decorView?.run {
+                applyUiBodyTypefaceDeep(ctx.uiTypeface())
+                applyDialogFontScale(dialogFontScale)
+            }
         }
         dialog.window?.run {
             if (AppConfig.isEInkMode) {
@@ -170,6 +173,7 @@ internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<Ale
 
     override fun show(): AlertDialog {
         val dialog = builder.show().applyTint()
+        dialog.window?.decorView?.applyDialogFontScale(dialogFontScale)
         dialog.window?.run {
             if (AppConfig.isEInkMode) {
                 val attr = attributes
@@ -185,5 +189,22 @@ internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<Ale
             }
         }
         return dialog
+    }
+}
+
+/** 统一弹窗字号：把弹窗内所有 TextView 的字号按系数缩放 */
+private val dialogFontScale: Float
+    get() = if (AppConfig.isEInkMode) 1f else AppConfig.dialogFontScale.coerceIn(0.6f, 2f)
+
+private fun View.applyDialogFontScale(scale: Float) {
+    if (scale == 1f) return
+    if (this is android.widget.TextView) {
+        // getTextSize 是 px，setTextSize(float) 默认按 sp，必须显式指定 PX
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textSize * scale)
+    }
+    if (this is android.view.ViewGroup) {
+        for (index in 0 until childCount) {
+            getChildAt(index).applyDialogFontScale(scale)
+        }
     }
 }

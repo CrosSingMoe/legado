@@ -2232,6 +2232,19 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), value.coerceIn(0, 100))
         }
 
+    /** 弹窗字号缩放系数（统一作用于所有弹窗的文字，1 = 原样） */
+    var dialogFontScale: Float
+        get() = appCtx.getPrefString(ThemeRuntimeKeys.dialogFontScale(isNightTheme), "1")
+            ?.toFloatOrNull()
+            ?.coerceIn(0.6f, 2f)
+            ?: 1f
+        set(value) {
+            appCtx.putPrefString(
+                ThemeRuntimeKeys.dialogFontScale(isNightTheme),
+                value.coerceIn(0.6f, 2f).toPlainScale()
+            )
+        }
+
     @Deprecated("Use uiLayoutAlpha")
     var uiCornerEffectMode: String
         get() = "solid"

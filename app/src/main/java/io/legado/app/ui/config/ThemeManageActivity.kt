@@ -142,6 +142,7 @@ import java.net.URLDecoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     ColorPickerDialogListener,
@@ -177,6 +178,7 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     private var pendingUiCornerScale = 1f
     private var pendingUiLayoutAlpha = 100
     private var pendingDialogAlpha = 100
+    private var pendingDialogFontScale = 1f
     private var pendingCardColor: String? = null
     private var pendingMutedColor: String? = null
     private var pendingSearchFieldBackgroundColor: String? = null
@@ -524,6 +526,7 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         pendingUiCornerScale = current.uiCornerScale ?: themeUiCornerScale(configNight)
         pendingUiLayoutAlpha = current.uiLayoutAlpha ?: themeUiLayoutAlpha(configNight)
         pendingDialogAlpha = current.dialogAlpha ?: themeDialogAlpha(configNight)
+        pendingDialogFontScale = current.dialogFontScale ?: themeDialogFontScale(configNight)
         pendingCardColor = normalizeOptionalColor(current.cardColor)
         pendingMutedColor = normalizeOptionalColor(current.mutedColor)
         pendingSearchFieldBackgroundColor = normalizeOptionalColor(current.searchFieldBackgroundColor)
@@ -670,6 +673,7 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         setupCornerScaleRow(rowCornerScale)
         setupLayoutAlphaRow(rowLayoutAlpha)
         setupDialogAlphaRow(rowDialogAlpha)
+        setupDialogFontScaleRow(rowDialogFontScale)
         setupPanelBorderColorRow(rowPanelBorderColor)
         setupPanelBorderAlphaRow(rowPanelBorderAlpha)
         setupOptionalIntRow(rowCardShadow, R.string.theme_card_shadow, 0, 24, pendingCardShadow) {
@@ -846,6 +850,37 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                     pendingDialogAlpha = it.coerceIn(0, 100)
                     row.tvValue.text = getString(R.string.ui_layout_alpha_value, pendingDialogAlpha)
                 }
+        }
+    }
+
+    private fun setupDialogFontScaleRow(row: ItemThemePackageOptionBinding) {
+        applyOptionRowBackground(row)
+        row.tvTitle.text = getString(R.string.dialog_font_scale)
+        row.viewSwatch.visibility = View.INVISIBLE
+        row.tvValue.text = formatDialogFontScale(pendingDialogFontScale)
+        row.root.setOnClickListener {
+            NumberPickerDialog(this)
+                .setTitle(getString(R.string.dialog_font_scale))
+                .setMaxValue(200)
+                .setMinValue(60)
+                .setValue((pendingDialogFontScale * 100).roundToInt())
+                .setCustomButton(R.string.btn_default_s) {
+                    pendingDialogFontScale = 1f
+                    row.tvValue.text = formatDialogFontScale(pendingDialogFontScale)
+                }
+                .show {
+                    pendingDialogFontScale = (it.coerceIn(60, 200) / 100f)
+                    row.tvValue.text = formatDialogFontScale(pendingDialogFontScale)
+                }
+        }
+    }
+
+    private fun formatDialogFontScale(scale: Float): String {
+        val percent = (scale.coerceIn(0.6f, 2f) * 100).roundToInt()
+        return if (percent == 100) {
+            getString(R.string.btn_default_s)
+        } else {
+            "$percent%"
         }
     }
 
@@ -1444,6 +1479,7 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                 uiCornerScale = pendingUiCornerScale,
                 uiLayoutAlpha = pendingUiLayoutAlpha,
                 dialogAlpha = pendingDialogAlpha,
+                dialogFontScale = pendingDialogFontScale,
                 cardColor = pendingCardColor,
                 mutedColor = pendingMutedColor,
                 searchFieldBackgroundColor = pendingSearchFieldBackgroundColor,
@@ -1660,6 +1696,13 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
 
     private fun themeDialogAlpha(isNight: Boolean): Int {
         return getPrefInt(ThemeRuntimeKeys.dialogAlpha(isNight), 100).coerceIn(0, 100)
+    }
+
+    private fun themeDialogFontScale(isNight: Boolean): Float {
+        return getPrefString(ThemeRuntimeKeys.dialogFontScale(isNight), "1")
+            ?.toFloatOrNull()
+            ?.coerceIn(0.6f, 2f)
+            ?: 1f
     }
 
     private fun themeUiCornerSearchFollow(isNight: Boolean): Boolean {

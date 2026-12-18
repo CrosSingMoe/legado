@@ -449,6 +449,12 @@ object ThemeConfig {
             config.dialogAlpha?.let {
                 context.putPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), it.coerceIn(0, 100))
             }
+            config.dialogFontScale?.let {
+                context.putPrefString(
+                    ThemeRuntimeKeys.dialogFontScale(isNightTheme),
+                    it.coerceIn(0.6f, 2f).toPlainScale()
+                )
+            }
             applyExtendedInterfaceColors(context, config)
             config.uiCornerSearchFollow?.let {
                 context.putPrefBoolean(ThemeRuntimeKeys.uiCornerSearchFollow(isNightTheme), it)
@@ -602,6 +608,13 @@ object ThemeConfig {
         return getPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), 100).coerceIn(0, 100)
     }
 
+    private fun Context.themeDialogFontScale(isNightTheme: Boolean): Float {
+        return getPrefString(ThemeRuntimeKeys.dialogFontScale(isNightTheme), "1")
+            ?.toFloatOrNull()
+            ?.coerceIn(0.6f, 2f)
+            ?: 1f
+    }
+
     private fun Context.themeUiCornerSearchFollow(isNightTheme: Boolean): Boolean {
         return getPrefBoolean(ThemeRuntimeKeys.uiCornerSearchFollow(isNightTheme), false)
     }
@@ -659,6 +672,7 @@ object ThemeConfig {
                 uiCornerScale = stored?.uiCornerScale ?: context.themeUiCornerScale(false),
                 uiLayoutAlpha = stored?.uiLayoutAlpha ?: context.themeUiLayoutAlpha(false),
                 dialogAlpha = stored?.dialogAlpha ?: context.themeDialogAlpha(false),
+                dialogFontScale = stored?.dialogFontScale ?: context.themeDialogFontScale(false),
                 uiCornerSearchFollow = stored?.uiCornerSearchFollow ?: context.themeUiCornerSearchFollow(false),
                 uiCornerReplyFollow = stored?.uiCornerReplyFollow ?: context.themeUiCornerReplyFollow(false),
                 fontScale = stored?.fontScale ?: context.getPrefInt(ThemeRuntimeKeys.fontScale(false), 0),
@@ -731,6 +745,7 @@ object ThemeConfig {
                 uiCornerScale = stored?.uiCornerScale ?: context.themeUiCornerScale(true),
                 uiLayoutAlpha = stored?.uiLayoutAlpha ?: context.themeUiLayoutAlpha(true),
                 dialogAlpha = stored?.dialogAlpha ?: context.themeDialogAlpha(true),
+                dialogFontScale = stored?.dialogFontScale ?: context.themeDialogFontScale(true),
                 uiCornerSearchFollow = stored?.uiCornerSearchFollow ?: context.themeUiCornerSearchFollow(true),
                 uiCornerReplyFollow = stored?.uiCornerReplyFollow ?: context.themeUiCornerReplyFollow(true),
                 fontScale = stored?.fontScale ?: context.getPrefInt(ThemeRuntimeKeys.fontScale(true), 0),
@@ -775,6 +790,7 @@ object ThemeConfig {
             uiCornerScale = config.uiCornerScale ?: stored.uiCornerScale,
             uiLayoutAlpha = config.uiLayoutAlpha ?: stored.uiLayoutAlpha,
             dialogAlpha = config.dialogAlpha ?: stored.dialogAlpha,
+            dialogFontScale = config.dialogFontScale ?: stored.dialogFontScale,
             cardColor = config.cardColor,
             mutedColor = config.mutedColor,
             searchFieldBackgroundColor = config.searchFieldBackgroundColor,
@@ -1173,6 +1189,7 @@ object ThemeConfig {
         var uiCornerScale: Float? = null,
         var uiLayoutAlpha: Int? = null,
         var dialogAlpha: Int? = null,
+        var dialogFontScale: Float? = null,
         var cardColor: String? = null,
         var mutedColor: String? = null,
         var searchFieldBackgroundColor: String? = null,
@@ -1214,6 +1231,7 @@ object ThemeConfig {
                         && other.uiCornerScale == uiCornerScale
                         && other.uiLayoutAlpha == uiLayoutAlpha
                         && other.dialogAlpha == dialogAlpha
+                        && other.dialogFontScale == dialogFontScale
                         && other.cardColor == cardColor
                         && other.mutedColor == mutedColor
                         && other.searchFieldBackgroundColor == searchFieldBackgroundColor
@@ -1251,6 +1269,7 @@ object ThemeConfig {
             "uiCornerScale" to uiCornerScale,
             "uiLayoutAlpha" to uiLayoutAlpha,
             "dialogAlpha" to dialogAlpha,
+            "dialogFontScale" to dialogFontScale,
             "cardColor" to cardColor,
             "mutedColor" to mutedColor,
             "searchFieldBackgroundColor" to searchFieldBackgroundColor,

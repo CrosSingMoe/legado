@@ -246,6 +246,8 @@ object PreferKey {
     const val uiLayoutAlphaN = "uiLayoutAlphaNight"
     const val dialogAlpha = "dialogAlpha"
     const val dialogAlphaN = "dialogAlphaNight"
+    const val dialogFontScale = "dialogFontScale"
+    const val dialogFontScaleN = "dialogFontScaleNight"
     const val themeCardColor = "themeCardColor"
     const val themeCardColorN = "themeCardColorNight"
     const val themeMutedColor = "themeMutedColor"

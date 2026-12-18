@@ -197,7 +197,14 @@ val Context.dialogSurfaceBackground: GradientDrawable
     get() {
         val surfaceColor = themeColorOrNull(PreferKey.themeCardColor)
             ?: ContextCompat.getColor(this, R.color.dialog_surface)
-        return UiCorner.opaqueRounded(surfaceColor, UiCorner.panelRadius(this))
+        // 老式 AlertDialog 也跟随「弹窗不透明度」
+        val alpha = if (AppConfig.isEInkMode) {
+            1f
+        } else {
+            AppConfig.dialogAlpha.coerceIn(0, 100) / 100f
+        }
+        val color = androidx.core.graphics.ColorUtils.setAlphaComponent(surfaceColor, (alpha * 255).toInt())
+        return UiCorner.opaqueRounded(color, UiCorner.panelRadius(this))
     }
 
 fun Context.filletTopBackground(@ColorInt color: Int): GradientDrawable {

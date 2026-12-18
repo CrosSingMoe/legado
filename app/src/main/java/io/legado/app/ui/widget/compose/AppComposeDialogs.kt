@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,7 +113,9 @@ data class AppDialogStyle(
     val panelRadius: androidx.compose.ui.unit.Dp,
     val actionRadius: androidx.compose.ui.unit.Dp,
     val bodyFontFamily: FontFamily,
-    val titleFontFamily: FontFamily
+    val titleFontFamily: FontFamily,
+    /** 统一弹窗字号系数，1 = 原样 */
+    val fontScale: Float = 1f
 )
 
 @Composable
@@ -153,7 +157,12 @@ fun rememberAppDialogStyle(): AppDialogStyle {
         panelRadius = context.composePanelRadius(),
         actionRadius = context.composeActionRadius(),
         bodyFontFamily = FontFamily(context.uiTypeface()),
-        titleFontFamily = FontFamily(context.titleTypeface())
+        titleFontFamily = FontFamily(context.titleTypeface()),
+        fontScale = if (AppConfig.isEInkMode) {
+            1f
+        } else {
+            AppConfig.dialogFontScale.coerceIn(0.6f, 2f)
+        }
     )
 }
 
@@ -169,8 +178,14 @@ fun AppDialogFrame(
 ) {
     val style = rememberAppDialogStyle()
     val frameShape = RoundedCornerShape(style.panelRadius)
+    val baseDensity = LocalDensity.current
     CompositionLocalProvider(
-        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = style.bodyFontFamily)
+        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = style.bodyFontFamily),
+        // 统一字号系数：只影响 sp，不影响 dp
+        LocalDensity provides Density(
+            density = baseDensity.density,
+            fontScale = baseDensity.fontScale * style.fontScale
+        )
     ) {
         LegadoMiuixCard(
             modifier = modifier

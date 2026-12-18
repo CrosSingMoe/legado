@@ -75,6 +75,9 @@ object ThemeRuntimeKeys {
     fun dialogAlpha(isNight: Boolean = AppConfig.isNightTheme): String =
         if (isNight) PreferKey.dialogAlphaN else PreferKey.dialogAlpha
 
+    fun dialogFontScale(isNight: Boolean = AppConfig.isNightTheme): String =
+        if (isNight) PreferKey.dialogFontScaleN else PreferKey.dialogFontScale
+
     fun uiCornerSearchFollow(isNight: Boolean = AppConfig.isNightTheme): String =
         if (isNight) PreferKey.uiCornerSearchFollowN else PreferKey.uiCornerSearchFollow
 

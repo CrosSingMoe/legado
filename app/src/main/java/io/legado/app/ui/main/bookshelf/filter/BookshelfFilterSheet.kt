@@ -21,6 +21,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,17 +29,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.data.entities.BookGroup
-import io.legado.app.ui.widget.compose.AppManagementPalette
+import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
-import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 
 /**
  * 书架筛选面板：标签 / 分类 / 作者 三个 Tab，外加可保存的 QuickFilter。
+ *
+ * 外观统一走 [AppDialogStyle]：主题里的圆角系数、弹窗不透明度、弹窗字号、卡片颜色、字体都生效。
  * 文案暂用中文字面量，避免一次引入大量 string 资源。
  */
 private enum class FilterTab(val label: String) {
@@ -65,103 +71,114 @@ fun BookshelfFilterSheet(
     onDeleteQuickFilter: (BookshelfQuickFilter) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val palette = rememberAppManagementPalette()
+    val style = rememberAppDialogStyle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tab by remember { mutableStateOf(FilterTab.TAG) }
+    val baseDensity = LocalDensity.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        containerColor = palette.settings.page
+        shape = RoundedCornerShape(style.panelRadius),
+        containerColor = style.surface,
+        contentColor = style.primaryText
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        CompositionLocalProvider(
+            LocalDensity provides Density(
+                density = baseDensity.density,
+                fontScale = baseDensity.fontScale * style.fontScale
+            )
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "筛选书籍",
-                    color = palette.settings.primaryText,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                if (!filter.isEmpty) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "清除",
-                        color = palette.settings.accent,
-                        fontSize = 14.sp,
-                        modifier = Modifier
-                            .clickable { onFilterChange(filter.clear()) }
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                        text = "筛选书籍",
+                        color = style.primaryText,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = style.titleFontFamily,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (!filter.isEmpty) {
+                        Text(
+                            text = "清除",
+                            color = style.accent,
+                            fontSize = 14.sp,
+                            fontFamily = style.bodyFontFamily,
+                            modifier = Modifier
+                                .clickable { onFilterChange(filter.clear()) }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                // Tab 切换
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterTab.entries.forEach { item ->
+                        FilterChip(
+                            text = item.label,
+                            count = null,
+                            selected = item == tab,
+                            style = style
+                        ) { tab = item }
+                    }
+                }
+
+                HorizontalDivider(color = style.stroke)
+
+                when (tab) {
+                    FilterTab.TAG -> TagTabContent(
+                        filter = filter,
+                        counts = counts,
+                        customTags = customTags,
+                        style = style,
+                        onFilterChange = onFilterChange,
+                        onAddTag = onAddTag
+                    )
+
+                    FilterTab.GROUP -> GroupTabContent(
+                        counts = counts,
+                        groups = groups,
+                        currentGroupId = currentGroupId,
+                        style = style,
+                        onSelectGroup = onSelectGroup,
+                        onToggleGroupShow = onToggleGroupShow,
+                        onEditGroup = onEditGroup,
+                        onManageGroups = onManageGroups
+                    )
+
+                    FilterTab.AUTHOR -> AuthorTabContent(
+                        filter = filter,
+                        counts = counts,
+                        style = style,
+                        onFilterChange = onFilterChange
                     )
                 }
-            }
 
-            // Tab 切换
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterTab.entries.forEach { item ->
-                    FilterChip(
-                        text = item.label,
-                        count = null,
-                        selected = item == tab,
-                        palette = palette
-                    ) { tab = item }
-                }
-            }
+                HorizontalDivider(color = style.stroke)
 
-            HorizontalDivider(color = Color(palette.settings.row))
-
-            when (tab) {
-                FilterTab.TAG -> TagTabContent(
-                    filter = filter,
-                    counts = counts,
-                    customTags = customTags,
-                    palette = palette,
-                    onFilterChange = onFilterChange,
-                    onAddTag = onAddTag
-                )
-
-                FilterTab.GROUP -> GroupTabContent(
-                    counts = counts,
-                    groups = groups,
-                    currentGroupId = currentGroupId,
-                    palette = palette,
-                    onSelectGroup = onSelectGroup,
-                    onToggleGroupShow = onToggleGroupShow,
-                    onEditGroup = onEditGroup,
-                    onManageGroups = onManageGroups
-                )
-
-                FilterTab.AUTHOR -> AuthorTabContent(
-                    filter = filter,
-                    counts = counts,
-                    palette = palette,
-                    onFilterChange = onFilterChange
+                QuickFilterContent(
+                    quickFilters = quickFilters,
+                    style = style,
+                    onSaveQuickFilter = onSaveQuickFilter,
+                    onApplyQuickFilter = onApplyQuickFilter,
+                    onDeleteQuickFilter = onDeleteQuickFilter
                 )
             }
-
-            HorizontalDivider(color = Color(palette.settings.row))
-
-            QuickFilterContent(
-                quickFilters = quickFilters,
-                palette = palette,
-                onSaveQuickFilter = onSaveQuickFilter,
-                onApplyQuickFilter = onApplyQuickFilter,
-                onDeleteQuickFilter = onDeleteQuickFilter
-            )
         }
     }
 }
@@ -172,7 +189,7 @@ private fun TagTabContent(
     filter: BookshelfFilter,
     counts: BookshelfFilterCounts,
     customTags: List<String>,
-    palette: AppManagementPalette,
+    style: AppDialogStyle,
     onFilterChange: (BookshelfFilter) -> Unit,
     onAddTag: () -> Unit
 ) {
@@ -181,10 +198,10 @@ private fun TagTabContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip("全部", counts.total, filter.isEmpty, palette) {
+            FilterChip("全部", counts.total, filter.isEmpty, style) {
                 onFilterChange(filter.clear())
             }
-            FilterChip("#无标签", counts.untagged, filter.untaggedOnly, palette) {
+            FilterChip("#无标签", counts.untagged, filter.untaggedOnly, style) {
                 onFilterChange(filter.toggleUntagged())
             }
             BookshelfReadState.entries.forEach { state ->
@@ -192,20 +209,30 @@ private fun TagTabContent(
                     text = state.label(),
                     count = counts.readStateCount(state),
                     selected = state in filter.readStates,
-                    palette = palette
+                    style = style
                 ) {
                     onFilterChange(filter.toggleReadState(state))
                 }
             }
-            FilterChip("本地", counts.local, filter.sourceFilter == BookshelfSourceFilter.LOCAL, palette) {
+            FilterChip(
+                "本地",
+                counts.local,
+                filter.sourceFilter == BookshelfSourceFilter.LOCAL,
+                style
+            ) {
                 onFilterChange(filter.toggleSource(BookshelfSourceFilter.LOCAL))
             }
-            FilterChip("在线", counts.online, filter.sourceFilter == BookshelfSourceFilter.ONLINE, palette) {
+            FilterChip(
+                "在线",
+                counts.online,
+                filter.sourceFilter == BookshelfSourceFilter.ONLINE,
+                style
+            ) {
                 onFilterChange(filter.toggleSource(BookshelfSourceFilter.ONLINE))
             }
         }
 
-        SectionTitle("我的标签", palette)
+        SectionTitle("我的标签", style)
         val allTags = (customTags + counts.tags.map { it.first }).distinct()
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -216,18 +243,19 @@ private fun TagTabContent(
                     text = tag,
                     count = counts.tagCount(tag),
                     selected = tag in filter.tags,
-                    palette = palette
+                    style = style
                 ) {
                     onFilterChange(filter.toggleTag(tag))
                 }
             }
-            FilterChip("＋ 标签", null, false, palette, onClick = onAddTag)
+            FilterChip("＋ 标签", null, false, style, onClick = onAddTag)
         }
         if (allTags.isEmpty()) {
             Text(
                 text = "还没有自定义标签，点「＋ 标签」建一个",
-                color = palette.settings.secondaryText,
-                fontSize = 13.sp
+                color = style.secondaryText,
+                fontSize = 13.sp,
+                fontFamily = style.bodyFontFamily
             )
         }
     }
@@ -238,7 +266,7 @@ private fun GroupTabContent(
     counts: BookshelfFilterCounts,
     groups: List<BookGroup>,
     currentGroupId: Long?,
-    palette: AppManagementPalette,
+    style: AppDialogStyle,
     onSelectGroup: (BookGroup) -> Unit,
     onToggleGroupShow: (BookGroup, Boolean) -> Unit,
     onEditGroup: (BookGroup) -> Unit,
@@ -247,25 +275,26 @@ private fun GroupTabContent(
     val systemGroups = groups.filter { it.groupId < 0 && it.groupId != BookGroup.IdRoot }
     val userGroups = groups.filter { it.groupId > 0 }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("系统分类", palette)
+        SectionTitle("系统分类", style)
         systemGroups.forEach { group ->
             GroupRow(
                 name = group.groupName,
                 count = counts.groups[group.groupId] ?: 0,
                 selected = group.groupId == currentGroupId,
                 shown = group.show,
-                palette = palette,
+                style = style,
                 onSelect = { onSelectGroup(group) },
                 onShowChange = { onToggleGroupShow(group, it) },
                 onEdit = { onEditGroup(group) }
             )
         }
-        SectionTitle("自定义分类", palette)
+        SectionTitle("自定义分类", style)
         if (userGroups.isEmpty()) {
             Text(
                 text = "还没有自定义分类",
-                color = palette.settings.secondaryText,
-                fontSize = 13.sp
+                color = style.secondaryText,
+                fontSize = 13.sp,
+                fontFamily = style.bodyFontFamily
             )
         }
         userGroups.forEach { group ->
@@ -274,13 +303,13 @@ private fun GroupTabContent(
                 count = counts.groups[group.groupId] ?: 0,
                 selected = group.groupId == currentGroupId,
                 shown = group.show,
-                palette = palette,
+                style = style,
                 onSelect = { onSelectGroup(group) },
                 onShowChange = { onToggleGroupShow(group, it) },
                 onEdit = { onEditGroup(group) }
             )
         }
-        FilterChip("分组管理", null, false, palette, onClick = onManageGroups)
+        FilterChip("分组管理", null, false, style, onClick = onManageGroups)
     }
 }
 
@@ -289,14 +318,15 @@ private fun GroupTabContent(
 private fun AuthorTabContent(
     filter: BookshelfFilter,
     counts: BookshelfFilterCounts,
-    palette: AppManagementPalette,
+    style: AppDialogStyle,
     onFilterChange: (BookshelfFilter) -> Unit
 ) {
     if (counts.authors.isEmpty()) {
         Text(
             text = "书架上还没有作者信息",
-            color = palette.settings.secondaryText,
-            fontSize = 13.sp
+            color = style.secondaryText,
+            fontSize = 13.sp,
+            fontFamily = style.bodyFontFamily
         )
         return
     }
@@ -305,7 +335,7 @@ private fun AuthorTabContent(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         counts.authors.forEach { (author, count) ->
-            FilterChip(author, count, author in filter.authors, palette) {
+            FilterChip(author, count, author in filter.authors, style) {
                 onFilterChange(filter.toggleAuthor(author))
             }
         }
@@ -316,18 +346,19 @@ private fun AuthorTabContent(
 @Composable
 private fun QuickFilterContent(
     quickFilters: List<BookshelfQuickFilter>,
-    palette: AppManagementPalette,
+    style: AppDialogStyle,
     onSaveQuickFilter: () -> Unit,
     onApplyQuickFilter: (BookshelfQuickFilter) -> Unit,
     onDeleteQuickFilter: (BookshelfQuickFilter) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("快捷筛选", palette)
+        SectionTitle("快捷筛选", style)
         if (quickFilters.isEmpty()) {
             Text(
                 text = "还没有快捷筛选。调好条件后点「＋ 创建筛选」，下次一点就能用",
-                color = palette.settings.secondaryText,
-                fontSize = 13.sp
+                color = style.secondaryText,
+                fontSize = 13.sp,
+                fontFamily = style.bodyFontFamily
             )
         } else {
             FlowRow(
@@ -340,12 +371,13 @@ private fun QuickFilterContent(
                             text = quickFilter.name,
                             count = null,
                             selected = false,
-                            palette = palette
+                            style = style
                         ) { onApplyQuickFilter(quickFilter) }
                         Text(
                             text = "✕",
-                            color = palette.settings.secondaryText,
+                            color = style.secondaryText,
                             fontSize = 12.sp,
+                            fontFamily = style.bodyFontFamily,
                             modifier = Modifier
                                 .clickable { onDeleteQuickFilter(quickFilter) }
                                 .padding(horizontal = 6.dp, vertical = 4.dp)
@@ -354,7 +386,7 @@ private fun QuickFilterContent(
                 }
             }
         }
-        FilterChip("＋ 创建筛选", null, false, palette, onClick = onSaveQuickFilter)
+        FilterChip("＋ 创建筛选", null, false, style, onClick = onSaveQuickFilter)
     }
 }
 
@@ -364,18 +396,18 @@ private fun GroupRow(
     count: Int,
     selected: Boolean,
     shown: Boolean,
-    palette: AppManagementPalette,
+    style: AppDialogStyle,
     onSelect: () -> Unit,
     onShowChange: (Boolean) -> Unit,
     onEdit: () -> Unit
 ) {
+    val shape = RoundedCornerShape(style.actionRadius)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                color = if (selected) palette.settings.accent.copy(alpha = 0.14f)
-                else Color.Transparent,
-                shape = RoundedCornerShape(10.dp)
+                color = if (selected) style.accent.copy(alpha = 0.14f) else Color.Transparent,
+                shape = shape
             )
             .clickable(onClick = onSelect)
             .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -383,22 +415,25 @@ private fun GroupRow(
     ) {
         Text(
             text = name,
-            color = if (selected) palette.settings.accent else palette.settings.primaryText,
+            color = if (selected) style.accent else style.primaryText,
             fontSize = 14.sp,
+            fontFamily = style.bodyFontFamily,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = count.toString(),
-            color = palette.settings.secondaryText,
+            color = style.secondaryText,
             fontSize = 13.sp,
+            fontFamily = style.bodyFontFamily,
             modifier = Modifier.padding(horizontal = 8.dp)
         )
         Text(
             text = "编辑",
-            color = palette.settings.secondaryText,
+            color = style.secondaryText,
             fontSize = 13.sp,
+            fontFamily = style.bodyFontFamily,
             modifier = Modifier
                 .clickable(onClick = onEdit)
                 .padding(horizontal = 8.dp, vertical = 2.dp)
@@ -406,38 +441,38 @@ private fun GroupRow(
         LegadoMiuixSwitch(
             checked = shown,
             onCheckedChange = onShowChange,
-            palette = palette.miuix,
+            palette = style.toMiuixPalette(),
             modifier = Modifier.size(width = 42.dp, height = 24.dp)
         )
     }
 }
 
 @Composable
-private fun SectionTitle(text: String, palette: AppManagementPalette) {
+private fun SectionTitle(text: String, style: AppDialogStyle) {
     Text(
         text = text,
-        color = palette.settings.secondaryText,
+        color = style.secondaryText,
         fontSize = 13.sp,
+        fontFamily = style.bodyFontFamily,
         fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(top = 2.dp)
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterChip(
     text: String,
     count: Int?,
     selected: Boolean,
-    palette: AppManagementPalette,
+    style: AppDialogStyle,
     onClick: () -> Unit
 ) {
-    val accent = palette.settings.accent
-    val bg = if (selected) accent else Color(palette.settings.row)
-    val fg = if (selected) Color.White else palette.settings.primaryText
+    val shape = RoundedCornerShape(style.actionRadius)
+    val bg = if (selected) style.accent else style.fieldSurface
+    val fg = if (selected) style.onAccent else style.primaryText
     Box(
         modifier = Modifier
-            .background(bg, RoundedCornerShape(50))
+            .background(bg, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
@@ -445,6 +480,7 @@ private fun FilterChip(
             text = if (count == null) text else "$text $count",
             color = fg,
             fontSize = 13.sp,
+            fontFamily = style.bodyFontFamily,
             maxLines = 1
         )
     }
