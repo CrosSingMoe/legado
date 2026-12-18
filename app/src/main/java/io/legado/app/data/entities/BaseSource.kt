@@ -69,6 +69,9 @@ interface BaseSource : JsExtensions {
         return this
     }
 
+    /** 是否为 JS 单文件源（mainJs 非空） */
+    fun isJsSource(): Boolean = false
+
     fun getLoginJs(): String? {
         val loginJs = loginUrl
         return when {

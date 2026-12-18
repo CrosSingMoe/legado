@@ -219,7 +219,8 @@ class ReviewListActivity : BaseActivity<ComposeRootBinding>() {
             chapter = loaded.second
             source = loaded.third
             val rule = source?.ruleReview
-            if (rule == null || !rule.enabled) {
+            val jsReview = source?.isJsSource() == true
+            if (!jsReview && (rule == null || !rule.enabled)) {
                 ruleMissing = true
                 loading = false
                 return@launch

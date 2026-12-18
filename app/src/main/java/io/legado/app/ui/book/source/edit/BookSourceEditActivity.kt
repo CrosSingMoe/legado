@@ -22,6 +22,7 @@ import io.legado.app.data.entities.rule.ContentRule
 import io.legado.app.data.entities.rule.ExploreRule
 import io.legado.app.data.entities.rule.SearchRule
 import io.legado.app.data.entities.rule.TocRule
+import io.legado.app.help.CacheManager
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.dialogs.alert
@@ -105,6 +106,10 @@ class BookSourceEditActivity :
         initView()
         viewModel.initData(intent) {
             upSourceView(viewModel.bookSource)
+            // JS 单文件源：规则字段无意义，进页即开主脚本编辑器
+            if (viewModel.bookSource?.isJsSource() == true) {
+                editMainJs()
+            }
         }
     }
 
@@ -121,7 +126,9 @@ class BookSourceEditActivity :
     }
 
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_login)?.isVisible = !getSource().loginUrl.isNullOrBlank()
+        val jsSource = viewModel.bookSource?.isJsSource() == true
+        menu.findItem(R.id.menu_edit_main_js)?.isVisible = jsSource
+        menu.findItem(R.id.menu_login)?.isVisible = jsSource || !getSource().loginUrl.isNullOrBlank()
         menu.findItem(R.id.menu_auto_complete)?.isChecked = viewModel.autoComplete
         return super.onMenuOpened(featureId, menu)
     }
@@ -151,6 +158,34 @@ class BookSourceEditActivity :
         }
     }
 
+    /**
+     * 主脚本编辑器：JS 单文件源的整篇脚本（config + search/getChapters/getContent 等函数）。
+     * 只回填到当前编辑态，落库仍走「保存」，保存时由 JsSourceConfig 提取校验并同步元字段。
+     */
+    private val mainJsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val data = result.data ?: return@registerForActivityResult
+            val text = data.getStringExtra("text")
+                ?: data.getStringExtra("cacheKey")?.let { CacheManager.getFromMemory(it) as? String }
+                ?: return@registerForActivityResult
+            viewModel.bookSource?.mainJs = text
+            toastOnUi(R.string.js_main_js_updated)
+        }
+    }
+
+    private fun editMainJs() {
+        val source = viewModel.bookSource ?: return
+        val intent = Intent(this, CodeEditActivity::class.java).apply {
+            putExtra("text", source.mainJs.orEmpty())
+            putExtra("title", getString(R.string.edit_main_js))
+            putExtra("languageName", "source.js")
+            putExtra("writable", true)
+        }
+        mainJsLauncher.launch(intent)
+    }
+
     private fun onFullEditClicked() {
         val view = window.decorView.findFocus()
         if (view is EditText) {
@@ -171,6 +206,8 @@ class BookSourceEditActivity :
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.menu_fullscreen_edit -> onFullEditClicked()
+
+            R.id.menu_edit_main_js -> editMainJs()
 
             R.id.menu_save -> viewModel.save(getSource()) {
                 setResult(RESULT_OK, Intent().putExtra("origin", it.bookSourceUrl))

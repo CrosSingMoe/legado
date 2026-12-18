@@ -219,7 +219,7 @@ class CheckSourceService : BaseService() {
         //校验搜索书籍
         if (CheckSource.checkSearch) {
             val searchWord = source.getCheckKeyword(CheckSource.keyword)
-            if (!source.searchUrl.isNullOrBlank()) {
+            if (!source.searchUrl.isNullOrBlank() || source.isJsSource()) {
                 source.removeGroupSafe("搜索链接规则为空")
                 val searchBooks = WebBook.searchBookAwait(
                     source,

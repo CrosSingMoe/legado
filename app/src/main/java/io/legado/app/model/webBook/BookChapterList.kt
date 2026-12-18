@@ -155,6 +155,15 @@ object BookChapterList {
                 }
             }
         }
+        updateBookTocInfo(book, list)
+        return list
+    }
+
+    /**
+     * 目录解析后回写 book 的目录元信息（totalChapterNum / latestChapterTitle / durChapterTitle 等）。
+     * JS 单文件书源也走这里，与声明式目录保持同一套字段口径。
+     */
+    suspend fun updateBookTocInfo(book: Book, list: List<BookChapter>) {
         val replaceRules = ContentProcessor.get(book).getTitleReplaceRules()
         val replaceBook = book.toReplaceBook()
         book.durChapterTitle = list.getOrElse(book.durChapterIndex) { list.last() }
@@ -177,8 +186,8 @@ object BookChapterList {
                     replaceBook = replaceBook
                 )
         currentCoroutineContext().ensureActive()
-        upChapterInfo(list, book)
-        return list
+        val arrayList = if (list is ArrayList<BookChapter>) list else ArrayList(list)
+        upChapterInfo(arrayList, book)
     }
 
     private suspend fun analyzeChapterList(

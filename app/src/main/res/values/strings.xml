@@ -1396,6 +1396,9 @@
     <string name="menu_refresh_after">Refresh the chapter after</string>
     <string name="menu_refresh_all">Refresh all chapters</string>
     <string name="edit_content">Edit Content</string>
+    <string name="edit_main_js">Edit main script</string>
+    <string name="js_main_js_updated">Main script updated, save to apply</string>
+    <string name="js_source_script_hint">JS source: edit the main script via menu</string>
     <string name="chapter_change_source">Single chapter source switching</string>
     <string name="book_change_source">Change the source of the whole book</string>
     <string name="sort_by_time">Sort by time</string>

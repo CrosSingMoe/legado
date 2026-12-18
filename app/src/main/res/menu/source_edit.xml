@@ -11,6 +11,12 @@
         app:showAsAction="always" />
 
     <item
+        android:id="@+id/menu_edit_main_js"
+        android:icon="@drawable/ic_code"
+        android:title="@string/edit_main_js"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_save"
         android:icon="@drawable/ic_save"
         android:title="@string/action_save"

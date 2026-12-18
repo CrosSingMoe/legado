@@ -99,7 +99,9 @@ data class BookSource(
     @ColumnInfo(defaultValue = "0")
     var eventListener: Boolean = false, // 是否监听事件来执行回调规则
     @ColumnInfo(defaultValue = "0")
-    var customButton: Boolean = false //由书源控制的自定义按钮
+    var customButton: Boolean = false, //由书源控制的自定义按钮
+    // JS 源主脚本；非空即为 JS 单文件书源（search/getChapters/getContent 等函数住在这里）
+    var mainJs: String? = null
 ) : Parcelable, BaseSource {
 
     override fun getTag(): String {
@@ -108,6 +110,16 @@ data class BookSource(
 
     override fun getKey(): String {
         return bookSourceUrl
+    }
+
+    override fun isJsSource(): Boolean {
+        return !mainJs.isNullOrBlank()
+    }
+
+    /** JS 源的登录脚本载体是 mainJs：login 函数与 search 等同居顶层 */
+    override fun getLoginJs(): String? {
+        if (isJsSource()) return mainJs
+        return super.getLoginJs()
     }
 
     override fun hashCode(): Int {
@@ -247,6 +259,7 @@ data class BookSource(
                 && equal(variableComment, source.variableComment)
                 && equal(concurrentRate, source.concurrentRate)
                 && equal(jsLib, source.jsLib)
+                && equal(mainJs, source.mainJs)
                 && equal(header, source.header)
                 && equal(loginUrl, source.loginUrl)
                 && equal(loginUi, source.loginUi)

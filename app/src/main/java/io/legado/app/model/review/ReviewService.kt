@@ -6,6 +6,7 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.rule.ReviewRule
 import io.legado.app.model.analyzeRule.AnalyzeRule
 import io.legado.app.model.analyzeRule.AnalyzeUrl
+import io.legado.app.model.jsSource.JsSourceReview
 
 /**
  * 段评抓取：按书源 ruleReview 用 AnalyzeUrl + AnalyzeRule 解析统计与详情。
@@ -35,6 +36,12 @@ object ReviewService {
         book: Book,
         chapter: BookChapter
     ): List<SummaryItem> {
+        if (source.isJsSource()) {
+            val map = JsSourceReview.getReviewSummaryAwait(source, book, chapter)
+            return map?.map { (index, pair) ->
+                SummaryItem(paragraphIndex = index, paragraphData = pair.second, count = pair.first)
+            } ?: emptyList()
+        }
         val rule = source.ruleReview ?: return emptyList()
         if (!rule.enabled) return emptyList()
         val url = buildUrl(rule.reviewSummaryUrl, book, chapter) ?: return emptyList()
@@ -67,6 +74,12 @@ object ReviewService {
         paragraphIndex: Int,
         paragraphData: String? = null
     ): List<ReviewItem> {
+        if (source.isJsSource()) {
+            val result = JsSourceReview.getReviewDetailAwait(
+                source, book, chapter, paragraphIndex, paragraphData.orEmpty(), page = 1
+            ) ?: return emptyList()
+            return result.first.map { it.toReviewItem() }
+        }
         val rule = source.ruleReview ?: return emptyList()
         if (!rule.enabled) return emptyList()
         val url = buildUrl(
@@ -111,6 +124,15 @@ object ReviewService {
             )
         }
     }
+
+    private fun JsSourceReview.ReviewDetailItem.toReviewItem(): ReviewItem = ReviewItem(
+        id = id,
+        avatar = avatar,
+        name = name,
+        badge = badge,
+        content = content,
+        replies = replies.map { it.toReviewItem() }
+    )
 
     private suspend fun fetchBody(
         source: BookSource,

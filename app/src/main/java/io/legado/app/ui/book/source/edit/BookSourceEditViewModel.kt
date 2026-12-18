@@ -17,6 +17,7 @@ import io.legado.app.help.source.SourceHelp
 import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.storage.ImportOldData
 import io.legado.app.model.SharedJsScope
+import io.legado.app.model.jsSource.JsSourceConfig
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.fromJsonObject
@@ -51,6 +52,20 @@ class BookSourceEditViewModel(application: Application) : BaseViewModel(applicat
 
     fun save(source: BookSource, success: ((BookSource) -> Unit)? = null) {
         execute {
+            // JS 单文件源：脚本是元数据真理源，保存前先提取校验(必备函数/config)，
+            // 再把脚本声明但界面留空的元字段回填，避免保存出跑不起来的源
+            if (source.isJsSource()) {
+                val parsed = JsSourceConfig.extract(source.mainJs!!)
+                if (source.bookSourceUrl.isBlank()) source.bookSourceUrl = parsed.bookSourceUrl
+                if (source.bookSourceName.isBlank()) source.bookSourceName = parsed.bookSourceName
+                if (source.bookSourceGroup.isNullOrBlank()) {
+                    source.bookSourceGroup = parsed.bookSourceGroup
+                }
+                if (source.exploreUrl.isNullOrBlank()) source.exploreUrl = parsed.exploreUrl
+                if (source.loginUi.isNullOrBlank()) source.loginUi = parsed.loginUi
+                if (source.loginUrl.isNullOrBlank()) source.loginUrl = parsed.loginUrl
+                source.mainJs = parsed.mainJs
+            }
             if (source.bookSourceUrl.isBlank() || source.bookSourceName.isBlank()) {
                 throw NoStackTraceException(context.getString(R.string.non_null_name_url))
             }
@@ -135,7 +150,10 @@ class BookSourceEditViewModel(application: Application) : BaseViewModel(applicat
                 }
             }
 
-            else -> throw NoStackTraceException("格式不对")
+            else -> {
+                // 非 JSON/链接：按 JS 单文件书源解析（粘贴脚本即可导入）
+                JsSourceConfig.extract(text)
+            }
         }
     }
 
