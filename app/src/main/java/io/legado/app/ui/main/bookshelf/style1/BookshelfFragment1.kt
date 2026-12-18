@@ -45,8 +45,10 @@ import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 书架界面（style1：单页 ViewPager 分组）
@@ -76,6 +78,8 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     private var filterCounts by mutableStateOf(BookshelfFilterCounts())
     private var customTags by mutableStateOf(AppConfig.bookshelfCustomTags)
     private var quickFilters by mutableStateOf(loadQuickFilters())
+    /** 数据库里全部分组（含没有书的系统分类），筛选面板用；分页仍用 bookGroups（只有有书的） */
+    private var allGroups by mutableStateOf<List<BookGroup>>(emptyList())
 
     override val groupId: Long get() = selectedGroup?.groupId ?: 0
 
@@ -97,6 +101,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
 
     private fun initView() {
         initComposeHeader()
+        loadAllGroups()
         binding.viewPagerBookshelf.setEdgeEffectColor(primaryColor)
         binding.viewPagerBookshelf.offscreenPageLimit = 1
         binding.viewPagerBookshelf.swipeEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
@@ -155,7 +160,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
                 BookshelfFilterSheet(
                     filter = filter,
                     counts = filterCounts,
-                    groups = bookGroups,
+                    groups = allGroups,
                     currentGroupId = selectedGroup?.groupId,
                     customTags = customTags,
                     quickFilters = quickFilters,
@@ -253,6 +258,16 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     private fun setGroupShow(group: BookGroup, show: Boolean) {
         lifecycleScope.launch(IO) {
             appDb.bookGroupDao.update(group.copy(show = show))
+            val groups = appDb.bookGroupDao.all
+            withContext(Dispatchers.Main) { allGroups = groups }
+        }
+    }
+
+    /** 读全部分组（`show` 那个 LiveData 只给有书的，面板要能看到默认分类） */
+    private fun loadAllGroups() {
+        lifecycleScope.launch(IO) {
+            val groups = appDb.bookGroupDao.all
+            withContext(Dispatchers.Main) { allGroups = groups }
         }
     }
 
@@ -268,6 +283,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
             adapter.notifyDataSetChanged()
             selectSavedGroup()
         }
+        loadAllGroups()
         updateHeaderTitle()
     }
 
@@ -315,6 +331,8 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         val index = bookGroups.indexOfFirst { it.groupId == groupId }
         if (index >= 0) {
             switchToGroup(index)
+        } else {
+            toastOnUi("这个分类下还没有书")
         }
     }
 

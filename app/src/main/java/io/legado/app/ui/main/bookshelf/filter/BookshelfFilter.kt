@@ -1,6 +1,8 @@
 package io.legado.app.ui.main.bookshelf.filter
 
+import io.legado.app.constant.BookType
 import io.legado.app.data.dao.BookShelfDisplay
+import io.legado.app.data.entities.BookGroup
 import io.legado.app.help.book.BookTagHelper
 
 /**
@@ -152,6 +154,25 @@ fun computeBookshelfFilterCounts(
         val author = book.author.trim().ifBlank { "-" }
         authorCounts[author] = (authorCounts[author] ?: 0) + 1
         groupCounts[book.group] = (groupCounts[book.group] ?: 0) + 1
+        // 系统分类的计数按书籍类型/分组位算（不是 book.group 字段）
+        if (book.isLocal) {
+            groupCounts[BookGroup.IdLocal] = (groupCounts[BookGroup.IdLocal] ?: 0) + 1
+            if (book.group == 0L) {
+                groupCounts[BookGroup.IdLocalNone] = (groupCounts[BookGroup.IdLocalNone] ?: 0) + 1
+            }
+        } else if (book.group == 0L) {
+            groupCounts[BookGroup.IdNetNone] = (groupCounts[BookGroup.IdNetNone] ?: 0) + 1
+        }
+        if (book.isAudio) {
+            groupCounts[BookGroup.IdAudio] = (groupCounts[BookGroup.IdAudio] ?: 0) + 1
+        }
+        if (book.isVideo) {
+            groupCounts[BookGroup.IdVideo] = (groupCounts[BookGroup.IdVideo] ?: 0) + 1
+        }
+        if (book.type and BookType.updateError > 0) {
+            groupCounts[BookGroup.IdError] = (groupCounts[BookGroup.IdError] ?: 0) + 1
+        }
+        groupCounts[BookGroup.IdAll] = (groupCounts[BookGroup.IdAll] ?: 0) + 1
     }
 
     return BookshelfFilterCounts(
