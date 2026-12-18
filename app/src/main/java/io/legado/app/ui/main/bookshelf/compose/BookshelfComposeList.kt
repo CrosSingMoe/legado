@@ -46,6 +46,7 @@ import io.legado.app.R
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.lib.theme.cardTextColorOrNull
 import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.lib.theme.composePanelRadius
 import io.legado.app.lib.theme.secondaryTextColor
@@ -98,7 +99,7 @@ fun rememberBookshelfListPalette(): BookshelfListPalette {
     val rowBaseColor = themeUiPalette.cardColor
     val rowColor = UiCorner.surfaceColor(rowBaseColor)
     val rowPressedColor = UiCorner.surfaceColor(rowBaseColor, pressed = true)
-    val primaryText = Color(context.titleTextColor)
+    val primaryText = Color(context.cardTextColorOrNull() ?: context.titleTextColor)
     val secondaryText = Color(context.secondaryTextColor)
     val accent = Color(context.accentColor)
     val border = UiCorner.panelBorderColor(context)

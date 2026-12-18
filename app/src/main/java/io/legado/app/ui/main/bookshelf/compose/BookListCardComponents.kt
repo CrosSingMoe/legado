@@ -1,6 +1,7 @@
 package io.legado.app.ui.main.bookshelf.compose
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.widget.compose.appSettingPanelBackground
 
 data class BookListCardMetrics(
@@ -61,7 +63,15 @@ fun BookListCardSurface(
     } else {
         renderConfig.classicCardMetrics(compact)
     }
-    val shape = RoundedCornerShape(if (rounded) palette.panelRadius else metrics.cornerRadius)
+    val customCorner = AppConfig.cardCorner.takeIf { it >= 0 }?.dp
+    val shape = if (customCorner != null) {
+        RoundedCornerShape(customCorner)
+    } else {
+        RoundedCornerShape(if (rounded) palette.panelRadius else metrics.cornerRadius)
+    }
+    val padH = AppConfig.cardPaddingH.takeIf { it >= 0 }?.dp ?: metrics.horizontalPadding
+    val padV = AppConfig.cardPaddingV.takeIf { it >= 0 }?.dp ?: metrics.verticalPadding
+    val cardBorder = AppConfig.cardBorder
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -78,15 +88,19 @@ fun BookListCardSurface(
                     Modifier
                 }
             )
+            .then(
+                if (cardBorder) {
+                    Modifier.border(1.dp, palette.borderColor?.let { androidx.compose.ui.graphics.Color(it) } ?: androidx.compose.ui.graphics.Color.Transparent, shape)
+                } else {
+                    Modifier
+                }
+            )
             .heightIn(min = metrics.minHeight)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(
-                horizontal = metrics.horizontalPadding,
-                vertical = metrics.verticalPadding
-            ),
+            .padding(horizontal = padH, vertical = padV),
         verticalAlignment = Alignment.CenterVertically
     ) {
         content(metrics)

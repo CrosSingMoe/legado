@@ -179,6 +179,23 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     private var pendingUiLayoutAlpha = 100
     private var pendingDialogAlpha = 100
     private var pendingDialogFontScale = 1f
+
+    private var pendingUiSecondTextColor: String? = null
+    private var pendingDividerColor: String? = null
+    private var pendingDialogBgColor: String? = null
+    private var pendingMenuBgColor: String? = null
+    private var pendingCardTextColor: String? = null
+    private var pendingInputBgColor: String? = null
+    private var pendingInputBorderColor: String? = null
+    private var pendingCardCorner = -1
+    private var pendingCardPaddingH = -1
+    private var pendingCardPaddingV = -1
+    private var pendingDialogBlur = 0
+    private var pendingMenuBlur = 0
+    private var pendingCardBorder = false
+    private var pendingSearchBorder = false
+    private var pendingSwitchBorder = false
+    private var pendingTabBorder = false
     private var pendingCardColor: String? = null
     private var pendingMutedColor: String? = null
     private var pendingSearchFieldBackgroundColor: String? = null
@@ -527,6 +544,22 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         pendingUiLayoutAlpha = current.uiLayoutAlpha ?: themeUiLayoutAlpha(configNight)
         pendingDialogAlpha = current.dialogAlpha ?: themeDialogAlpha(configNight)
         pendingDialogFontScale = current.dialogFontScale ?: themeDialogFontScale(configNight)
+        pendingUiSecondTextColor = normalizeOptionalColor(current.uiSecondTextColor)
+        pendingDividerColor = normalizeOptionalColor(current.themeDividerColor)
+        pendingDialogBgColor = normalizeOptionalColor(current.themeDialogBgColor)
+        pendingMenuBgColor = normalizeOptionalColor(current.themeMenuBgColor)
+        pendingCardTextColor = normalizeOptionalColor(current.cardTextColor)
+        pendingInputBgColor = normalizeOptionalColor(current.inputBgColor)
+        pendingInputBorderColor = normalizeOptionalColor(current.inputBorderColor)
+        pendingCardCorner = current.cardCorner ?: -1
+        pendingCardPaddingH = current.cardPaddingH ?: -1
+        pendingCardPaddingV = current.cardPaddingV ?: -1
+        pendingDialogBlur = current.dialogBlur ?: 0
+        pendingMenuBlur = current.menuBlur ?: 0
+        pendingCardBorder = current.cardBorder ?: false
+        pendingSearchBorder = current.searchBorder ?: false
+        pendingSwitchBorder = current.switchBorder ?: false
+        pendingTabBorder = current.tabBorder ?: false
         pendingCardColor = normalizeOptionalColor(current.cardColor)
         pendingMutedColor = normalizeOptionalColor(current.mutedColor)
         pendingSearchFieldBackgroundColor = normalizeOptionalColor(current.searchFieldBackgroundColor)
@@ -594,6 +627,13 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                 colorTabBackground
             )
             setupOptionalColorRow(rowShelfColor, R.string.theme_color_shelf, pendingShelfColor, colorShelf)
+            setupOptionalColorRow(rowUiSecondTextColor, R.string.theme_color_second_text, pendingUiSecondTextColor, colorUiSecondText)
+            setupOptionalColorRow(rowDividerColor, R.string.theme_color_divider, pendingDividerColor, colorDivider)
+            setupOptionalColorRow(rowDialogBgColor, R.string.theme_dialog_background, pendingDialogBgColor, colorDialogBg)
+            setupOptionalColorRow(rowMenuBgColor, R.string.theme_menu_background, pendingMenuBgColor, colorMenuBg)
+            setupOptionalColorRow(rowCardTextColor, R.string.theme_card_text_color, pendingCardTextColor, colorCardText)
+            setupOptionalColorRow(rowInputBgColor, R.string.theme_input_background, pendingInputBgColor, colorInputBg)
+            setupOptionalColorRow(rowInputBorderColor, R.string.theme_input_border, pendingInputBorderColor, colorInputBorder)
             setupImageRow(rowMainBackground, R.string.theme_image_main_background, ThemeImageTarget.MAIN)
             setupImageRow(rowBookInfoBackground, R.string.theme_image_book_info_background, ThemeImageTarget.BOOK_INFO)
             setupImageRow(rowPanelBackground, R.string.theme_image_panel_background, ThemeImageTarget.PANEL)
@@ -694,9 +734,79 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         setupSwitchRow(rowReplyFollow, R.string.ui_corner_reply_follow) {
             pendingUiCornerReplyFollow = !pendingUiCornerReplyFollow
             updateSwitchRow(rowReplyFollow, pendingUiCornerReplyFollow)
+        setupOptionalIntRow(rowCardCorner, R.string.theme_card_corner, -1, 40, pendingCardCorner.takeIf { it >= 0 }) {
+            pendingCardCorner = it ?: -1
+        }
+        setupOptionalIntRow(rowCardPaddingH, R.string.theme_card_padding_h, -1, 40, pendingCardPaddingH.takeIf { it >= 0 }) {
+            pendingCardPaddingH = it ?: -1
+        }
+        setupOptionalIntRow(rowCardPaddingV, R.string.theme_card_padding_v, -1, 40, pendingCardPaddingV.takeIf { it >= 0 }) {
+            pendingCardPaddingV = it ?: -1
+        }
+        setupOptionalIntRow(rowDialogBlur, R.string.theme_dialog_blur, 0, 100, pendingDialogBlur) {
+            pendingDialogBlur = it ?: 0
+        }
+        setupOptionalIntRow(rowMenuBlur, R.string.theme_menu_blur, 0, 100, pendingMenuBlur) {
+            pendingMenuBlur = it ?: 0
+        }
+        setupSwitchRow(rowCardBorder, R.string.theme_card_border) {
+            pendingCardBorder = !pendingCardBorder
+            updateSwitchRow(rowCardBorder, pendingCardBorder)
+        }
+        setupSwitchRow(rowSearchBorder, R.string.theme_search_border) {
+            pendingSearchBorder = !pendingSearchBorder
+            updateSwitchRow(rowSearchBorder, pendingSearchBorder)
+        }
+        setupSwitchRow(rowSwitchBorder, R.string.theme_switch_border) {
+            pendingSwitchBorder = !pendingSwitchBorder
+            updateSwitchRow(rowSwitchBorder, pendingSwitchBorder)
+        }
+        setupSwitchRow(rowTabBorder, R.string.theme_tab_border) {
+            pendingTabBorder = !pendingTabBorder
+            updateSwitchRow(rowTabBorder, pendingTabBorder)
+        }
+        updateSwitchRow(rowCardBorder, pendingCardBorder)
+        updateSwitchRow(rowSearchBorder, pendingSearchBorder)
+        updateSwitchRow(rowSwitchBorder, pendingSwitchBorder)
+        updateSwitchRow(rowTabBorder, pendingTabBorder)
         }
         updateSwitchRow(rowSearchFollow, pendingUiCornerSearchFollow)
         updateSwitchRow(rowReplyFollow, pendingUiCornerReplyFollow)
+        setupOptionalIntRow(rowCardCorner, R.string.theme_card_corner, -1, 40, pendingCardCorner.takeIf { it >= 0 }) {
+            pendingCardCorner = it ?: -1
+        }
+        setupOptionalIntRow(rowCardPaddingH, R.string.theme_card_padding_h, -1, 40, pendingCardPaddingH.takeIf { it >= 0 }) {
+            pendingCardPaddingH = it ?: -1
+        }
+        setupOptionalIntRow(rowCardPaddingV, R.string.theme_card_padding_v, -1, 40, pendingCardPaddingV.takeIf { it >= 0 }) {
+            pendingCardPaddingV = it ?: -1
+        }
+        setupOptionalIntRow(rowDialogBlur, R.string.theme_dialog_blur, 0, 100, pendingDialogBlur) {
+            pendingDialogBlur = it ?: 0
+        }
+        setupOptionalIntRow(rowMenuBlur, R.string.theme_menu_blur, 0, 100, pendingMenuBlur) {
+            pendingMenuBlur = it ?: 0
+        }
+        setupSwitchRow(rowCardBorder, R.string.theme_card_border) {
+            pendingCardBorder = !pendingCardBorder
+            updateSwitchRow(rowCardBorder, pendingCardBorder)
+        }
+        setupSwitchRow(rowSearchBorder, R.string.theme_search_border) {
+            pendingSearchBorder = !pendingSearchBorder
+            updateSwitchRow(rowSearchBorder, pendingSearchBorder)
+        }
+        setupSwitchRow(rowSwitchBorder, R.string.theme_switch_border) {
+            pendingSwitchBorder = !pendingSwitchBorder
+            updateSwitchRow(rowSwitchBorder, pendingSwitchBorder)
+        }
+        setupSwitchRow(rowTabBorder, R.string.theme_tab_border) {
+            pendingTabBorder = !pendingTabBorder
+            updateSwitchRow(rowTabBorder, pendingTabBorder)
+        }
+        updateSwitchRow(rowCardBorder, pendingCardBorder)
+        updateSwitchRow(rowSearchBorder, pendingSearchBorder)
+        updateSwitchRow(rowSwitchBorder, pendingSwitchBorder)
+        updateSwitchRow(rowTabBorder, pendingTabBorder)
         applyThemeEditFonts(this)
     }
 
@@ -1013,6 +1123,13 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
             colorShelf -> pendingShelfColor
             colorUiFont -> pendingUiFontColor
             colorTitleFont -> pendingTitleFontColor
+            colorUiSecondText -> pendingUiSecondTextColor
+            colorDivider -> pendingDividerColor
+            colorDialogBg -> pendingDialogBgColor
+            colorMenuBg -> pendingMenuBgColor
+            colorCardText -> pendingCardTextColor
+            colorInputBg -> pendingInputBgColor
+            colorInputBorder -> pendingInputBorderColor
             else -> null
         }
     }
@@ -1480,6 +1597,22 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                 uiLayoutAlpha = pendingUiLayoutAlpha,
                 dialogAlpha = pendingDialogAlpha,
                 dialogFontScale = pendingDialogFontScale,
+                uiSecondTextColor = pendingUiSecondTextColor,
+                themeDividerColor = pendingDividerColor,
+                themeDialogBgColor = pendingDialogBgColor,
+                themeMenuBgColor = pendingMenuBgColor,
+                cardTextColor = pendingCardTextColor,
+                inputBgColor = pendingInputBgColor,
+                inputBorderColor = pendingInputBorderColor,
+                cardCorner = pendingCardCorner,
+                cardPaddingH = pendingCardPaddingH,
+                cardPaddingV = pendingCardPaddingV,
+                dialogBlur = pendingDialogBlur,
+                menuBlur = pendingMenuBlur,
+                cardBorder = pendingCardBorder,
+                searchBorder = pendingSearchBorder,
+                switchBorder = pendingSwitchBorder,
+                tabBorder = pendingTabBorder,
                 cardColor = pendingCardColor,
                 mutedColor = pendingMutedColor,
                 searchFieldBackgroundColor = pendingSearchFieldBackgroundColor,
@@ -2318,6 +2451,34 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                 pendingTitleFontColor = hex
                 binding.rowTitleFontColor
             }
+            colorUiSecondText -> {
+                pendingUiSecondTextColor = hex
+                binding.rowUiSecondTextColor
+            }
+            colorDivider -> {
+                pendingDividerColor = hex
+                binding.rowDividerColor
+            }
+            colorDialogBg -> {
+                pendingDialogBgColor = hex
+                binding.rowDialogBgColor
+            }
+            colorMenuBg -> {
+                pendingMenuBgColor = hex
+                binding.rowMenuBgColor
+            }
+            colorCardText -> {
+                pendingCardTextColor = hex
+                binding.rowCardTextColor
+            }
+            colorInputBg -> {
+                pendingInputBgColor = hex
+                binding.rowInputBgColor
+            }
+            colorInputBorder -> {
+                pendingInputBorderColor = hex
+                binding.rowInputBorderColor
+            }
             else -> return false
         }
         if (hex == null) {
@@ -2360,6 +2521,14 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         private const val colorShelf = 410
         private const val colorUiFont = 411
         private const val colorTitleFont = 412
+
+        private const val colorUiSecondText = 413
+        private const val colorDivider = 414
+        private const val colorDialogBg = 415
+        private const val colorMenuBg = 416
+        private const val colorCardText = 417
+        private const val colorInputBg = 418
+        private const val colorInputBorder = 419
         private const val CLOUD_SCOPE = "theme"
         private const val MENU_CONTAINER = 0x5401
         private const val MENU_SYNC_TASKS = 0x5402

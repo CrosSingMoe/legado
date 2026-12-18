@@ -455,6 +455,57 @@ object ThemeConfig {
                     it.coerceIn(0.6f, 2f).toPlainScale()
                 )
             }
+            config.uiSecondTextColor?.let {
+                context.putPrefString(ThemeRuntimeKeys.uiSecondTextColor(isNightTheme), it)
+            }
+            config.themeDividerColor?.let {
+                context.putPrefString(ThemeRuntimeKeys.themeDividerColor(isNightTheme), it)
+            }
+            config.themeDialogBgColor?.let {
+                context.putPrefString(ThemeRuntimeKeys.themeDialogBgColor(isNightTheme), it)
+            }
+            config.themeMenuBgColor?.let {
+                context.putPrefString(ThemeRuntimeKeys.themeMenuBgColor(isNightTheme), it)
+            }
+            config.cardTextColor?.let {
+                context.putPrefString(ThemeRuntimeKeys.cardTextColor(isNightTheme), it)
+            }
+            config.inputBgColor?.let {
+                context.putPrefString(ThemeRuntimeKeys.inputBgColor(isNightTheme), it)
+            }
+            config.inputBorderColor?.let {
+                context.putPrefString(ThemeRuntimeKeys.inputBorderColor(isNightTheme), it)
+            }
+            config.cardCorner?.let {
+                context.putPrefInt(PreferKey.cardCorner, it)
+            }
+            config.cardPaddingH?.let {
+                context.putPrefInt(PreferKey.cardPaddingH, it)
+            }
+            config.cardPaddingV?.let {
+                context.putPrefInt(PreferKey.cardPaddingV, it)
+            }
+            config.dialogBlur?.let {
+                context.putPrefInt(PreferKey.dialogBlur, it)
+            }
+            config.menuBlur?.let {
+                context.putPrefInt(PreferKey.menuBlur, it)
+            }
+            config.cardBorder?.let {
+                context.putPrefBoolean(PreferKey.cardBorder, it)
+            }
+            config.searchBorder?.let {
+                context.putPrefBoolean(PreferKey.searchBorder, it)
+            }
+            config.switchBorder?.let {
+                context.putPrefBoolean(PreferKey.switchBorder, it)
+            }
+            config.tabBorder?.let {
+                context.putPrefBoolean(PreferKey.tabBorder, it)
+            }
+            config.cardBackgroundImgPath?.let {
+                context.putPrefString(PreferKey.cardBackgroundImgPath, it)
+            }
             applyExtendedInterfaceColors(context, config)
             config.uiCornerSearchFollow?.let {
                 context.putPrefBoolean(ThemeRuntimeKeys.uiCornerSearchFollow(isNightTheme), it)
@@ -673,6 +724,23 @@ object ThemeConfig {
                 uiLayoutAlpha = stored?.uiLayoutAlpha ?: context.themeUiLayoutAlpha(false),
                 dialogAlpha = stored?.dialogAlpha ?: context.themeDialogAlpha(false),
                 dialogFontScale = stored?.dialogFontScale ?: context.themeDialogFontScale(false),
+                uiSecondTextColor = stored?.uiSecondTextColor ?: context.getPrefString(ThemeRuntimeKeys.uiSecondTextColor(false) )?.takeIf { it.isNotBlank() },
+                themeDividerColor = stored?.themeDividerColor ?: context.getPrefString(ThemeRuntimeKeys.themeDividerColor(false) )?.takeIf { it.isNotBlank() },
+                themeDialogBgColor = stored?.themeDialogBgColor ?: context.getPrefString(ThemeRuntimeKeys.themeDialogBgColor(false) )?.takeIf { it.isNotBlank() },
+                themeMenuBgColor = stored?.themeMenuBgColor ?: context.getPrefString(ThemeRuntimeKeys.themeMenuBgColor(false) )?.takeIf { it.isNotBlank() },
+                cardTextColor = stored?.cardTextColor ?: context.getPrefString(ThemeRuntimeKeys.cardTextColor(false) )?.takeIf { it.isNotBlank() },
+                inputBgColor = stored?.inputBgColor ?: context.getPrefString(ThemeRuntimeKeys.inputBgColor(false) )?.takeIf { it.isNotBlank() },
+                inputBorderColor = stored?.inputBorderColor ?: context.getPrefString(ThemeRuntimeKeys.inputBorderColor(false) )?.takeIf { it.isNotBlank() },
+                cardCorner = stored?.cardCorner ?: context.getPrefInt(PreferKey.cardCorner, -1),
+                cardPaddingH = stored?.cardPaddingH ?: context.getPrefInt(PreferKey.cardPaddingH, -1),
+                cardPaddingV = stored?.cardPaddingV ?: context.getPrefInt(PreferKey.cardPaddingV, -1),
+                dialogBlur = stored?.dialogBlur ?: context.getPrefInt(PreferKey.dialogBlur, 0),
+                menuBlur = stored?.menuBlur ?: context.getPrefInt(PreferKey.menuBlur, 0),
+                cardBorder = stored?.cardBorder ?: context.getPrefBoolean(PreferKey.cardBorder, false),
+                searchBorder = stored?.searchBorder ?: context.getPrefBoolean(PreferKey.searchBorder, false),
+                switchBorder = stored?.switchBorder ?: context.getPrefBoolean(PreferKey.switchBorder, false),
+                tabBorder = stored?.tabBorder ?: context.getPrefBoolean(PreferKey.tabBorder, false),
+                cardBackgroundImgPath = stored?.cardBackgroundImgPath ?: context.getPrefString(PreferKey.cardBackgroundImgPath),
                 uiCornerSearchFollow = stored?.uiCornerSearchFollow ?: context.themeUiCornerSearchFollow(false),
                 uiCornerReplyFollow = stored?.uiCornerReplyFollow ?: context.themeUiCornerReplyFollow(false),
                 fontScale = stored?.fontScale ?: context.getPrefInt(ThemeRuntimeKeys.fontScale(false), 0),
@@ -746,6 +814,23 @@ object ThemeConfig {
                 uiLayoutAlpha = stored?.uiLayoutAlpha ?: context.themeUiLayoutAlpha(true),
                 dialogAlpha = stored?.dialogAlpha ?: context.themeDialogAlpha(true),
                 dialogFontScale = stored?.dialogFontScale ?: context.themeDialogFontScale(true),
+                uiSecondTextColor = stored?.uiSecondTextColor ?: context.getPrefString(ThemeRuntimeKeys.uiSecondTextColor(true) )?.takeIf { it.isNotBlank() },
+                themeDividerColor = stored?.themeDividerColor ?: context.getPrefString(ThemeRuntimeKeys.themeDividerColor(true) )?.takeIf { it.isNotBlank() },
+                themeDialogBgColor = stored?.themeDialogBgColor ?: context.getPrefString(ThemeRuntimeKeys.themeDialogBgColor(true) )?.takeIf { it.isNotBlank() },
+                themeMenuBgColor = stored?.themeMenuBgColor ?: context.getPrefString(ThemeRuntimeKeys.themeMenuBgColor(true) )?.takeIf { it.isNotBlank() },
+                cardTextColor = stored?.cardTextColor ?: context.getPrefString(ThemeRuntimeKeys.cardTextColor(true) )?.takeIf { it.isNotBlank() },
+                inputBgColor = stored?.inputBgColor ?: context.getPrefString(ThemeRuntimeKeys.inputBgColor(true) )?.takeIf { it.isNotBlank() },
+                inputBorderColor = stored?.inputBorderColor ?: context.getPrefString(ThemeRuntimeKeys.inputBorderColor(true) )?.takeIf { it.isNotBlank() },
+                cardCorner = stored?.cardCorner ?: context.getPrefInt(PreferKey.cardCorner, -1),
+                cardPaddingH = stored?.cardPaddingH ?: context.getPrefInt(PreferKey.cardPaddingH, -1),
+                cardPaddingV = stored?.cardPaddingV ?: context.getPrefInt(PreferKey.cardPaddingV, -1),
+                dialogBlur = stored?.dialogBlur ?: context.getPrefInt(PreferKey.dialogBlur, 0),
+                menuBlur = stored?.menuBlur ?: context.getPrefInt(PreferKey.menuBlur, 0),
+                cardBorder = stored?.cardBorder ?: context.getPrefBoolean(PreferKey.cardBorder, false),
+                searchBorder = stored?.searchBorder ?: context.getPrefBoolean(PreferKey.searchBorder, false),
+                switchBorder = stored?.switchBorder ?: context.getPrefBoolean(PreferKey.switchBorder, false),
+                tabBorder = stored?.tabBorder ?: context.getPrefBoolean(PreferKey.tabBorder, false),
+                cardBackgroundImgPath = stored?.cardBackgroundImgPath ?: context.getPrefString(PreferKey.cardBackgroundImgPath),
                 uiCornerSearchFollow = stored?.uiCornerSearchFollow ?: context.themeUiCornerSearchFollow(true),
                 uiCornerReplyFollow = stored?.uiCornerReplyFollow ?: context.themeUiCornerReplyFollow(true),
                 fontScale = stored?.fontScale ?: context.getPrefInt(ThemeRuntimeKeys.fontScale(true), 0),
@@ -791,6 +876,23 @@ object ThemeConfig {
             uiLayoutAlpha = config.uiLayoutAlpha ?: stored.uiLayoutAlpha,
             dialogAlpha = config.dialogAlpha ?: stored.dialogAlpha,
             dialogFontScale = config.dialogFontScale ?: stored.dialogFontScale,
+            uiSecondTextColor = config.uiSecondTextColor ?: stored.uiSecondTextColor,
+            themeDividerColor = config.themeDividerColor ?: stored.themeDividerColor,
+            themeDialogBgColor = config.themeDialogBgColor ?: stored.themeDialogBgColor,
+            themeMenuBgColor = config.themeMenuBgColor ?: stored.themeMenuBgColor,
+            cardTextColor = config.cardTextColor ?: stored.cardTextColor,
+            inputBgColor = config.inputBgColor ?: stored.inputBgColor,
+            inputBorderColor = config.inputBorderColor ?: stored.inputBorderColor,
+            cardCorner = config.cardCorner ?: stored.cardCorner,
+            cardPaddingH = config.cardPaddingH ?: stored.cardPaddingH,
+            cardPaddingV = config.cardPaddingV ?: stored.cardPaddingV,
+            dialogBlur = config.dialogBlur ?: stored.dialogBlur,
+            menuBlur = config.menuBlur ?: stored.menuBlur,
+            cardBorder = config.cardBorder ?: stored.cardBorder,
+            searchBorder = config.searchBorder ?: stored.searchBorder,
+            switchBorder = config.switchBorder ?: stored.switchBorder,
+            tabBorder = config.tabBorder ?: stored.tabBorder,
+            cardBackgroundImgPath = config.cardBackgroundImgPath ?: stored.cardBackgroundImgPath,
             cardColor = config.cardColor,
             mutedColor = config.mutedColor,
             searchFieldBackgroundColor = config.searchFieldBackgroundColor,
@@ -1190,6 +1292,23 @@ object ThemeConfig {
         var uiLayoutAlpha: Int? = null,
         var dialogAlpha: Int? = null,
         var dialogFontScale: Float? = null,
+        var uiSecondTextColor: String? = null,
+        var themeDividerColor: String? = null,
+        var themeDialogBgColor: String? = null,
+        var themeMenuBgColor: String? = null,
+        var cardTextColor: String? = null,
+        var inputBgColor: String? = null,
+        var inputBorderColor: String? = null,
+        var cardCorner: Int? = null,
+        var cardPaddingH: Int? = null,
+        var cardPaddingV: Int? = null,
+        var dialogBlur: Int? = null,
+        var menuBlur: Int? = null,
+        var cardBorder: Boolean? = null,
+        var searchBorder: Boolean? = null,
+        var switchBorder: Boolean? = null,
+        var tabBorder: Boolean? = null,
+        var cardBackgroundImgPath: String? = null,
         var cardColor: String? = null,
         var mutedColor: String? = null,
         var searchFieldBackgroundColor: String? = null,
@@ -1232,6 +1351,23 @@ object ThemeConfig {
                         && other.uiLayoutAlpha == uiLayoutAlpha
                         && other.dialogAlpha == dialogAlpha
                         && other.dialogFontScale == dialogFontScale
+                        && other.uiSecondTextColor == uiSecondTextColor
+                        && other.themeDividerColor == themeDividerColor
+                        && other.themeDialogBgColor == themeDialogBgColor
+                        && other.themeMenuBgColor == themeMenuBgColor
+                        && other.cardTextColor == cardTextColor
+                        && other.inputBgColor == inputBgColor
+                        && other.inputBorderColor == inputBorderColor
+                        && other.cardCorner == cardCorner
+                        && other.cardPaddingH == cardPaddingH
+                        && other.cardPaddingV == cardPaddingV
+                        && other.dialogBlur == dialogBlur
+                        && other.menuBlur == menuBlur
+                        && other.cardBorder == cardBorder
+                        && other.searchBorder == searchBorder
+                        && other.switchBorder == switchBorder
+                        && other.tabBorder == tabBorder
+                        && other.cardBackgroundImgPath == cardBackgroundImgPath
                         && other.cardColor == cardColor
                         && other.mutedColor == mutedColor
                         && other.searchFieldBackgroundColor == searchFieldBackgroundColor
@@ -1270,6 +1406,23 @@ object ThemeConfig {
             "uiLayoutAlpha" to uiLayoutAlpha,
             "dialogAlpha" to dialogAlpha,
             "dialogFontScale" to dialogFontScale,
+            "uiSecondTextColor" to uiSecondTextColor,
+            "themeDividerColor" to themeDividerColor,
+            "themeDialogBgColor" to themeDialogBgColor,
+            "themeMenuBgColor" to themeMenuBgColor,
+            "cardTextColor" to cardTextColor,
+            "inputBgColor" to inputBgColor,
+            "inputBorderColor" to inputBorderColor,
+            "cardCorner" to cardCorner,
+            "cardPaddingH" to cardPaddingH,
+            "cardPaddingV" to cardPaddingV,
+            "dialogBlur" to dialogBlur,
+            "menuBlur" to menuBlur,
+            "cardBorder" to cardBorder,
+            "searchBorder" to searchBorder,
+            "switchBorder" to switchBorder,
+            "tabBorder" to tabBorder,
+            "cardBackgroundImgPath" to cardBackgroundImgPath,
             "cardColor" to cardColor,
             "mutedColor" to mutedColor,
             "searchFieldBackgroundColor" to searchFieldBackgroundColor,

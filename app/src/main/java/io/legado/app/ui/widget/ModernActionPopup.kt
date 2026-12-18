@@ -59,6 +59,14 @@ import io.legado.app.ui.widget.compose.installViewTreeOwnersFrom
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.core.graphics.toColorInt
+import io.legado.app.utils.stackBlur
 import io.legado.app.utils.dpToPx
 
 object ModernActionPopup {
@@ -178,12 +186,14 @@ object ModernActionPopup {
             anchorDetachListener = anchorDetachListener,
             hostDetachListener = hostDetachListener
         )
+        val blurredBackdrop = captureBlurredBackdrop(host, AppConfig.menuBlur)
         overlay.setContent {
             ModernActionPopupOverlay(
                 snapshot = snapshot,
                 actions = actions,
                 visible = visibleState.value,
-                onDismiss = handle::dismiss
+                onDismiss = handle::dismiss,
+                blurredBackdrop = blurredBackdrop
             )
         }
         host.addView(
@@ -303,12 +313,14 @@ object ModernActionPopup {
             },
             hostDetachListener = hostDetachListener
         )
+        val blurredBackdrop = captureBlurredBackdrop(host, AppConfig.menuBlur)
         overlay.setContent {
             ModernActionPopupOverlay(
                 snapshot = snapshot,
                 actions = actions,
                 visible = visibleState.value,
-                onDismiss = handle::dismiss
+                onDismiss = handle::dismiss,
+                blurredBackdrop = blurredBackdrop
             )
         }
         host.addView(
@@ -411,14 +423,37 @@ object ModernActionPopup {
         )
     }
 
+    /** 菜单背景模糊：抓一张宿主当前的画面，模糊后当弹出菜单的背景底 */
+    private fun captureBlurredBackdrop(host: ViewGroup, blurRadius: Int): ImageBitmap? {
+        if (blurRadius <= 0 || AppConfig.isEInkMode) return null
+        val width = host.width
+        val height = host.height
+        if (width <= 0 || height <= 0) return null
+        return runCatching {
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            host.draw(Canvas(bitmap))
+            bitmap.stackBlur(blurRadius.coerceIn(1, 25)).asImageBitmap()
+        }.getOrNull()
+    }
+
     @Composable
     private fun ModernActionPopupOverlay(
         snapshot: AnchorSnapshot,
         actions: List<Action>,
         visible: Boolean,
-        onDismiss: () -> Unit
+        onDismiss: () -> Unit,
+        blurredBackdrop: androidx.compose.ui.graphics.ImageBitmap? = null
     ) {
-        val style = rememberAppDialogStyle()
+        val baseStyle = rememberAppDialogStyle()
+        // 菜单背景色：设置了就覆盖弹出菜单底色
+        val menuBgColor = AppConfig.themeMenuBgColor
+        val style = if (menuBgColor.isNotEmpty()) {
+            runCatching {
+                baseStyle.copy(surface = androidx.compose.ui.graphics.Color(menuBgColor.toColorInt()))
+            }.getOrDefault(baseStyle)
+        } else {
+            baseStyle
+        }
         val palette = style.toMiuixPalette()
         val panelShape = RoundedCornerShape(style.panelRadius)
         val context = LocalContext.current
@@ -454,6 +489,14 @@ object ModernActionPopup {
                     }
                 }
         ) {
+            if (blurredBackdrop != null) {
+                Image(
+                    bitmap = blurredBackdrop,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             CompositionLocalProvider(
                 LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = style.bodyFontFamily)
             ) {

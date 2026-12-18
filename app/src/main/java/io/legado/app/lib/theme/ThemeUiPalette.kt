@@ -227,6 +227,10 @@ fun Context.themeShelfColorOrDefault(): Int {
 
 @ColorInt
 fun Context.themeDividerColorOrDefault(): Int {
+    val custom = getPrefString(ThemeRuntimeKeys.themeDividerColor()).toThemeColorIntOrNull()
+    if (custom != null) {
+        return custom
+    }
     if (!hasCustomThemeSurfaceColors()) {
         return ContextCompat.getColor(this, R.color.bg_divider_line)
     }
@@ -234,6 +238,26 @@ fun Context.themeDividerColorOrDefault(): Int {
     val edge = if (ColorUtils.isColorLight(surface)) Color.BLACK else Color.WHITE
     return ColorUtils.withAlpha(edge, if (ColorUtils.isColorLight(surface)) 0.10f else 0.16f)
 }
+
+@ColorInt
+fun Context.themeDialogBgColorOrNull(): Int? =
+    getPrefString(ThemeRuntimeKeys.themeDialogBgColor()).toThemeColorIntOrNull()
+
+@ColorInt
+fun Context.themeMenuBgColorOrNull(): Int? =
+    getPrefString(ThemeRuntimeKeys.themeMenuBgColor()).toThemeColorIntOrNull()
+
+@ColorInt
+fun Context.cardTextColorOrNull(): Int? =
+    getPrefString(ThemeRuntimeKeys.cardTextColor()).toThemeColorIntOrNull()
+
+@ColorInt
+fun Context.inputBgColorOrNull(): Int? =
+    getPrefString(ThemeRuntimeKeys.inputBgColor()).toThemeColorIntOrNull()
+
+@ColorInt
+fun Context.inputBorderColorOrNull(): Int? =
+    getPrefString(ThemeRuntimeKeys.inputBorderColor()).toThemeColorIntOrNull()
 
 fun Context.hasCustomThemeSurfaceColors(): Boolean {
     return themeColorOrNull(PreferKey.themeCardColor) != null ||

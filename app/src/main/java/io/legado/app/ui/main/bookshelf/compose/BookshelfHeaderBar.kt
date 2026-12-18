@@ -1,6 +1,7 @@
 package io.legado.app.ui.main.bookshelf.compose
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.R
+import io.legado.app.help.config.AppConfig
 
 /**
  * 书架头部：左上角标题（点击弹出底部筛选）+ 正下方固定搜索栏（显示 「搜索 N 本书」）。
@@ -97,6 +99,17 @@ fun BookshelfHeaderBar(
                 .fillMaxWidth()
                 .height(38.dp)
                 .background(searchBarColor, RoundedCornerShape(50))
+                .then(
+                    if (AppConfig.searchBorder) {
+                        Modifier.border(
+                            1.dp,
+                            secondaryColor.copy(alpha = 0.45f),
+                            RoundedCornerShape(50)
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
                 .clickable(onClick = onSearchClick)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,

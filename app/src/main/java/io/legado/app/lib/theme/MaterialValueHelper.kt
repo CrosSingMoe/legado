@@ -94,8 +94,9 @@ val Context.transparentNavBar: Boolean
     get() = ThemeStore.transparentNavBar(this)
 
 val Context.secondaryTextColor: Int
-    get() = AppConfig.uiFontColor.toThemeTextColorOrNull()
-        ?.let { ColorUtils.withAlpha(it, 0.72f) }
+    get() = AppConfig.uiSecondTextColor.toThemeTextColorOrNull()
+        ?: AppConfig.uiFontColor.toThemeTextColorOrNull()
+            ?.let { ColorUtils.withAlpha(it, 0.72f) }
         ?: ColorUtils.withAlpha(defaultThemeTextColor(AppConfig.isNightTheme), 0.72f)
 
 val Context.primaryDisabledTextColor: Int

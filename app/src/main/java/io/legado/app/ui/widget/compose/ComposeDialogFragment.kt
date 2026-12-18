@@ -21,6 +21,7 @@ import io.legado.app.utils.dpToPx
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.setBackgroundKeepPadding
 import io.legado.app.utils.setLayout
+import io.legado.app.utils.applyBackgroundBlur
 import io.legado.app.utils.windowSize
 import splitties.systemservices.windowManager
 
@@ -90,6 +91,7 @@ abstract class ComposeDialogFragment : DialogFragment() {
             window.attributes = attr
             window.setBackgroundDrawableResource(R.color.transparent)
             window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
+            window.applyBackgroundBlur(AppConfig.dialogBlur)
             if (AppConfig.isEInkMode) {
                 window.decorView.setBackgroundKeepPadding(R.color.transparent)
             }

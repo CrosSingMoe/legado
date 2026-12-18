@@ -2245,6 +2245,125 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             )
         }
 
+    /** 辅助文字色（空 = 跟随主文字派生） */
+    var uiSecondTextColor: String
+        get() = appCtx.getPrefString(ThemeRuntimeKeys.uiSecondTextColor(isNightTheme)).orEmpty()
+        set(value) {
+            appCtx.putPrefString(ThemeRuntimeKeys.uiSecondTextColor(isNightTheme), value)
+        }
+
+    /** 分割线颜色（空 = 跟随强调色推导） */
+    var themeDividerColor: String
+        get() = appCtx.getPrefString(ThemeRuntimeKeys.themeDividerColor(isNightTheme)).orEmpty()
+        set(value) {
+            appCtx.putPrefString(ThemeRuntimeKeys.themeDividerColor(isNightTheme), value)
+        }
+
+    /** 弹窗背景色（空 = 跟随底栏色） */
+    var themeDialogBgColor: String
+        get() = appCtx.getPrefString(ThemeRuntimeKeys.themeDialogBgColor(isNightTheme)).orEmpty()
+        set(value) {
+            appCtx.putPrefString(ThemeRuntimeKeys.themeDialogBgColor(isNightTheme), value)
+        }
+
+    /** 菜单（右键/下拉/输入框菜单）背景色（空 = 跟随卡片色） */
+    var themeMenuBgColor: String
+        get() = appCtx.getPrefString(ThemeRuntimeKeys.themeMenuBgColor(isNightTheme)).orEmpty()
+        set(value) {
+            appCtx.putPrefString(ThemeRuntimeKeys.themeMenuBgColor(isNightTheme), value)
+        }
+
+    /** 卡片文字色（空 = 跟随主题文字色） */
+    var cardTextColor: String
+        get() = appCtx.getPrefString(ThemeRuntimeKeys.cardTextColor(isNightTheme)).orEmpty()
+        set(value) {
+            appCtx.putPrefString(ThemeRuntimeKeys.cardTextColor(isNightTheme), value)
+        }
+
+    /** 普通输入框背景色（空 = 跟随主题推导） */
+    var inputBgColor: String
+        get() = appCtx.getPrefString(ThemeRuntimeKeys.inputBgColor(isNightTheme)).orEmpty()
+        set(value) {
+            appCtx.putPrefString(ThemeRuntimeKeys.inputBgColor(isNightTheme), value)
+        }
+
+    /** 普通输入框未聚焦边框色（空 = 跟随主题推导） */
+    var inputBorderColor: String
+        get() = appCtx.getPrefString(ThemeRuntimeKeys.inputBorderColor(isNightTheme)).orEmpty()
+        set(value) {
+            appCtx.putPrefString(ThemeRuntimeKeys.inputBorderColor(isNightTheme), value)
+        }
+
+    /** 卡片背景图（空 = 无） */
+    var cardBackgroundImgPath: String?
+        get() = appCtx.getPrefString(PreferKey.cardBackgroundImgPath)
+        set(value) {
+            appCtx.putPrefString(PreferKey.cardBackgroundImgPath, value)
+        }
+
+    /** 卡片圆角（dp，-1 = 跟随全局圆角系数） */
+    var cardCorner: Int
+        get() = appCtx.getPrefInt(PreferKey.cardCorner, -1)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.cardCorner, value)
+        }
+
+    /** 卡片左右内边距（dp，-1 = 默认） */
+    var cardPaddingH: Int
+        get() = appCtx.getPrefInt(PreferKey.cardPaddingH, -1)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.cardPaddingH, value)
+        }
+
+    /** 卡片上下内边距（dp，-1 = 默认） */
+    var cardPaddingV: Int
+        get() = appCtx.getPrefInt(PreferKey.cardPaddingV, -1)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.cardPaddingV, value)
+        }
+
+    /** 卡片是否显示边框 */
+    var cardBorder: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.cardBorder, false)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.cardBorder, value)
+        }
+
+    /** 弹窗背后背景模糊半径（px，0 = 关；需要 Android 12+） */
+    var dialogBlur: Int
+        get() = appCtx.getPrefInt(PreferKey.dialogBlur, 0).coerceIn(0, 100)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.dialogBlur, value.coerceIn(0, 100))
+        }
+
+    /** 菜单背后背景模糊半径（px，0 = 关；需要 Android 12+） */
+    var menuBlur: Int
+        get() = appCtx.getPrefInt(PreferKey.menuBlur, 0).coerceIn(0, 100)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.menuBlur, value.coerceIn(0, 100))
+        }
+
+    /** 搜索框显示边框 */
+    var searchBorder: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.searchBorder, false)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.searchBorder, value)
+        }
+
+    /** 开关显示边框 */
+    var switchBorder: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.switchBorder, false)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.switchBorder, value)
+        }
+
+    /** 选项卡显示边框 */
+    var tabBorder: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.tabBorder, false)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.tabBorder, value)
+        }
+
     @Deprecated("Use uiLayoutAlpha")
     var uiCornerEffectMode: String
         get() = "solid"

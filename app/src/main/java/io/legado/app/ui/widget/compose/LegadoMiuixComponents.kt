@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import io.legado.app.help.config.AppConfig
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -273,11 +274,23 @@ fun LegadoMiuixSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    val switchModifier = modifier.shadow(
-        elevation = if (enabled) 3.dp else 1.dp,
-        shape = RoundedCornerShape(50),
-        clip = false
-    )
+    val switchModifier = modifier
+        .then(
+            if (AppConfig.switchBorder) {
+                Modifier.border(
+                    width = 1.dp,
+                    color = palette.secondaryText.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(50)
+                )
+            } else {
+                Modifier
+            }
+        )
+        .shadow(
+            elevation = if (enabled) 3.dp else 1.dp,
+            shape = RoundedCornerShape(50),
+            clip = false
+        )
     if (canUseRealMiuix()) {
         MiuixSwitch(
             checked = checked,

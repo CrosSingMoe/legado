@@ -76,9 +76,12 @@ import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.lib.theme.composePanelRadius
+import io.legado.app.lib.theme.inputBgColorOrNull
+import io.legado.app.lib.theme.inputBorderColorOrNull
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.rememberThemeUiPalette
+import io.legado.app.lib.theme.themeDialogBgColorOrNull
 import io.legado.app.lib.theme.themeDividerColorOrDefault
 import io.legado.app.lib.theme.titleTypeface
 import io.legado.app.lib.theme.uiTypeface
@@ -129,9 +132,10 @@ fun rememberAppDialogStyle(): AppDialogStyle {
         AppConfig.dialogAlpha.coerceIn(0, 100) / 100f
     }
     val themeUiPalette = rememberThemeUiPalette()
+    val customDialogSurface = context.themeDialogBgColorOrNull()
     val customSurface = themeUiPalette.cardColor.takeIf { themeUiPalette.hasCustomCardColor }
     val customFieldSurface = themeUiPalette.mutedColor.takeIf { themeUiPalette.hasCustomMutedColor }
-    val surfaceBase = customSurface ?: context.bottomBackground
+    val surfaceBase = customDialogSurface ?: customSurface ?: context.bottomBackground
     val fieldSurface = customFieldSurface ?: ColorUtils.blendColors(
         surfaceBase,
         accent,
@@ -328,12 +332,15 @@ private fun AppDialogTextField(
                 focusedTextColor = style.primaryText,
                 unfocusedTextColor = style.primaryText,
                 disabledTextColor = style.secondaryText,
-                focusedContainerColor = style.fieldSurface,
-                unfocusedContainerColor = style.fieldSurface,
+                focusedContainerColor = LocalContext.current.inputBgColorOrNull()
+                    ?.let { Color(it) } ?: style.fieldSurface,
+                unfocusedContainerColor = LocalContext.current.inputBgColorOrNull()
+                    ?.let { Color(it) } ?: style.fieldSurface,
                 disabledContainerColor = style.fieldSurface.copy(alpha = 0.58f),
                 cursorColor = style.accent,
                 focusedBorderColor = style.accent.copy(alpha = 0.55f),
-                unfocusedBorderColor = style.stroke,
+                unfocusedBorderColor = LocalContext.current.inputBorderColorOrNull()
+                    ?.let { Color(it) } ?: style.stroke,
                 disabledBorderColor = style.stroke.copy(alpha = 0.38f),
                 focusedPlaceholderColor = style.secondaryText,
                 unfocusedPlaceholderColor = style.secondaryText

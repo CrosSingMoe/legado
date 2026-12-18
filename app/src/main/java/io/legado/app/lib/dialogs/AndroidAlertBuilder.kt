@@ -11,6 +11,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
 import io.legado.app.lib.theme.dialogSurfaceBackground
 import io.legado.app.lib.theme.uiTypeface
+import io.legado.app.utils.applyBackgroundBlur
 import io.legado.app.utils.applyTint
 
 internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<AlertDialog> {
@@ -167,6 +168,7 @@ internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<Ale
                 attributes = attr
                 setBackgroundDrawable(ctx.dialogSurfaceBackground)
             }
+            applyBackgroundBlur(AppConfig.dialogBlur)
         }
         return dialog
     }
@@ -187,6 +189,7 @@ internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<Ale
                 attributes = attr
                 setBackgroundDrawable(ctx.dialogSurfaceBackground)
             }
+            applyBackgroundBlur(AppConfig.dialogBlur)
         }
         return dialog
     }

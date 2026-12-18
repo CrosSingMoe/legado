@@ -2653,4 +2653,21 @@ Selected text or question:
     <string name="reader_assets_filter_image">Images</string>
     <string name="reader_assets_filter_font">Fonts</string>
     <string name="reader_assets_filter_folder">Folders</string>    <string name="reader_assets_refresh">Refresh</string>
-    <string name="reader_assets_search_hint">Search assets</string></resources>
+    <string name="reader_assets_search_hint">Search assets</string>
+    <string name="theme_color_second_text">Secondary text</string>
+    <string name="theme_color_divider">Divider</string>
+    <string name="theme_dialog_background">Dialog background</string>
+    <string name="theme_menu_background">Menu background</string>
+    <string name="theme_card_text_color">Card text</string>
+    <string name="theme_input_background">Input background</string>
+    <string name="theme_input_border">Input border</string>
+    <string name="theme_card_corner">Card corner radius</string>
+    <string name="theme_card_padding_h">Card horizontal padding</string>
+    <string name="theme_card_padding_v">Card vertical padding</string>
+    <string name="theme_dialog_blur">Dialog background blur</string>
+    <string name="theme_menu_blur">Menu background blur</string>
+    <string name="theme_card_border">Card border</string>
+    <string name="theme_search_border">Search field border</string>
+    <string name="theme_switch_border">Switch border</string>
+    <string name="theme_tab_border">Tab border</string>
+</resources>

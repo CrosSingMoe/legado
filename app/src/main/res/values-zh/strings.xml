@@ -2403,4 +2403,20 @@ bookUrl：%7$s
     <string name="auto_task_debug_missing">未找到任务</string>
     <string name="auto_task_debug_duration">耗时：%1$d 毫秒</string>
     <string name="auto_task_debug_result">结果：%1$s</string>
+    <string name="theme_color_second_text">主题辅助文字</string>
+    <string name="theme_color_divider">主题分割线</string>
+    <string name="theme_dialog_background">弹窗背景</string>
+    <string name="theme_menu_background">菜单背景</string>
+    <string name="theme_card_text_color">卡片文字</string>
+    <string name="theme_input_background">输入框背景</string>
+    <string name="theme_input_border">输入框边框</string>
+    <string name="theme_card_corner">卡片圆角</string>
+    <string name="theme_card_padding_h">卡片左右内边距</string>
+    <string name="theme_card_padding_v">卡片上下内边距</string>
+    <string name="theme_dialog_blur">弹窗背景模糊</string>
+    <string name="theme_menu_blur">菜单背景模糊</string>
+    <string name="theme_card_border">卡片显示边框</string>
+    <string name="theme_search_border">搜索框显示边框</string>
+    <string name="theme_switch_border">开关显示边框</string>
+    <string name="theme_tab_border">选项卡显示边框</string>
 </resources>

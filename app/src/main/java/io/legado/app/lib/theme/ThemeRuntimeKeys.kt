@@ -77,6 +77,20 @@ object ThemeRuntimeKeys {
 
     fun dialogFontScale(isNight: Boolean = AppConfig.isNightTheme): String =
         if (isNight) PreferKey.dialogFontScaleN else PreferKey.dialogFontScale
+    fun uiSecondTextColor(isNight: Boolean = AppConfig.isNightTheme): String =
+        if (isNight) PreferKey.uiSecondTextColorN else PreferKey.uiSecondTextColor
+    fun themeDividerColor(isNight: Boolean = AppConfig.isNightTheme): String =
+        if (isNight) PreferKey.themeDividerColorN else PreferKey.themeDividerColor
+    fun themeDialogBgColor(isNight: Boolean = AppConfig.isNightTheme): String =
+        if (isNight) PreferKey.themeDialogBgColorN else PreferKey.themeDialogBgColor
+    fun themeMenuBgColor(isNight: Boolean = AppConfig.isNightTheme): String =
+        if (isNight) PreferKey.themeMenuBgColorN else PreferKey.themeMenuBgColor
+    fun cardTextColor(isNight: Boolean = AppConfig.isNightTheme): String =
+        if (isNight) PreferKey.cardTextColorN else PreferKey.cardTextColor
+    fun inputBgColor(isNight: Boolean = AppConfig.isNightTheme): String =
+        if (isNight) PreferKey.inputBgColorN else PreferKey.inputBgColor
+    fun inputBorderColor(isNight: Boolean = AppConfig.isNightTheme): String =
+        if (isNight) PreferKey.inputBorderColorN else PreferKey.inputBorderColor
 
     fun uiCornerSearchFollow(isNight: Boolean = AppConfig.isNightTheme): String =
         if (isNight) PreferKey.uiCornerSearchFollowN else PreferKey.uiCornerSearchFollow
