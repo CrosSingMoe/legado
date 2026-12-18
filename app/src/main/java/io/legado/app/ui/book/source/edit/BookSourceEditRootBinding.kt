@@ -179,9 +179,11 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
         recyclerView = RecyclerView(ctx).apply {
             id = R.id.recycler_view
             clipToPadding = false
+            // 原 XML 用 app:layoutManager 指定，缺了它 RecyclerView 完全不渲染（下面一片空白）
+            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(ctx)
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            )
+                ViewGroup.LayoutParams.MATCH_PARENT, 0
+            ).apply { weight = 1f }
         }
         root.addView(recyclerView)
     }
