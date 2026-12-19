@@ -161,17 +161,18 @@ data class TextLine(
         return visible
     }
 
-    fun draw(view: ContentTextView, canvas: Canvas) {
+    fun draw(view: ContentTextView, canvas: Canvas, chapterIndex: Int = -1) {
         if (AppConfig.optimizeRender) {
             canvasRecorder.recordIfNeededThenDraw(canvas, view.width, height.toInt()) {
-                drawTextLine(view, this)
+                drawTextLine(view, this, chapterIndex)
             }
         } else {
-            drawTextLine(view, canvas)
+            drawTextLine(view, canvas, chapterIndex)
         }
     }
 
-    private fun drawTextLine(view: ContentTextView, canvas: Canvas) {
+    private fun drawTextLine(view: ContentTextView, canvas: Canvas, chapterIndex: Int) {
+        drawLocalHighlights(canvas, chapterIndex)
         if (checkFastDraw()) {
             fastDrawTextLine(view, canvas)
         } else {
@@ -240,6 +241,56 @@ data class TextLine(
                 view.drawSelectedRect(canvas, column.start, 0f, column.end, height)
             }
         }
+    }
+
+
+    /** 本地高亮 / 批注：在文字下面铺一层半透明底色 */
+    private fun drawLocalHighlights(canvas: Canvas, chapterIndex: Int) {
+        if (chapterIndex < 0) return
+        val highlights: List<io.legado.app.data.entities.BookHighlight> =
+            io.legado.app.help.book.highlight.LocalHighlights.rangesAt(chapterIndex)
+        if (highlights.isEmpty()) return
+        val paint = PaintPool.obtain()
+        paint.style = Paint.Style.FILL
+        var runStart = -1f
+        var runColor = 0
+        fun flush(end: Float) {
+            if (runStart >= 0f && end > runStart) {
+                paint.color = runColor
+                canvas.drawRect(runStart, 0f, end, height, paint)
+            }
+            runStart = -1f
+        }
+        for (index in columns.indices) {
+            val column = columns[index]
+            val pos = chapterPosition + index
+            val hit = highlights.firstOrNull { pos >= it.startPos && pos < it.endPos }
+            val color = hit?.let {
+                val base = if (it.color != 0) it.color else ReadBookConfig.textAccentColor
+                val alpha = when (it.style) {
+                    "underline", "strike" -> 0x22
+                    else -> 0x3D
+                }
+                (base and 0x00FFFFFF) or (alpha shl 24)
+            }
+            if (color == null) {
+                flush(if (runStart >= 0f) column.start else 0f)
+            } else {
+                if (runStart < 0f) {
+                    runStart = column.start
+                    runColor = color
+                } else if (runColor != color) {
+                    flush(column.start)
+                    runStart = column.start
+                    runColor = color
+                }
+            }
+        }
+        if (runStart >= 0f) {
+            val last = columns.lastOrNull()
+            if (last != null) flush(last.end)
+        }
+        PaintPool.recycle(paint)
     }
 
     /**

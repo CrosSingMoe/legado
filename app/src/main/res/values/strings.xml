@@ -2683,4 +2683,6 @@ Selected text or question:
     <string name="theme_section_binding">Resource bindings</string>
     <string name="theme_bind_cover_collection">Cover collection</string>
     <string name="theme_value_click_select">Tap to select</string>
+    <string name="highlight_action">Highlight</string>
+    <string name="highlight_locate_failed">Could not locate the selection in this chapter</string>
 </resources>

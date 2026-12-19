@@ -561,7 +561,7 @@ data class TextPage(
             val line = lines[i]
             if (line.isReadAloudOnly) continue
             canvas.withTranslation(0f, line.lineTop) {
-                line.draw(view, this)
+                line.draw(view, this, chapterIndex)
             }
         }
     }

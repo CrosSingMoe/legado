@@ -1596,6 +1596,10 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     override fun onMenuItemSelected(itemId: Int): Boolean {
         when (itemId) {
+            R.id.menu_highlight -> {
+                addLocalHighlight(selectedText)
+                return true
+            }
             R.id.menu_web_search -> {
                 showDialogFragment(SelectionWebSearchDialog(selectedText))
                 return true
@@ -1664,6 +1668,44 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
         }
         return false
+    }
+
+
+    /** 把当前选区存成本地高亮 */
+    private fun addLocalHighlight(text: String) {
+        if (text.isBlank()) return
+        val book = ReadBook.book
+        val chapter = ReadBook.curTextChapter?.chapter
+        if (book == null || chapter == null) return
+        // 选区只有页面坐标，这里用当前页的行文本反查章节偏移
+        val page = runCatching { binding.readView.getCurVisiblePage() }.getOrNull()
+        var start = -1
+        if (page != null) {
+            val firstLine = text.substringBefore("\n")
+            for (line in page.lines) {
+                val index = line.text.indexOf(firstLine)
+                if (index >= 0) {
+                    start = line.chapterPosition + index
+                    break
+                }
+            }
+        }
+        if (start < 0) {
+            toastOnUi(R.string.highlight_locate_failed)
+            return
+        }
+        lifecycleScope.launch {
+            io.legado.app.help.book.highlight.BookHighlightStore.addHighlight(
+                bookUrl = book.bookUrl,
+                chapterIndex = chapter.index,
+                chapterTitle = chapter.title,
+                startPos = start,
+                endPos = start + text.length,
+                text = text
+            )
+            io.legado.app.help.book.highlight.LocalHighlights.refresh(book.bookUrl, chapter.index)
+            binding.readView.invalidate()
+        }
     }
 
     private fun handleSelectedTextReadAloud() {
@@ -2270,6 +2312,14 @@ class ReadBookActivity : BaseReadBookActivity(),
                 if (!prepareNativeReaderPosition()) {
                     success?.invoke()
                     return@launch
+                }
+                run {
+                    val book = ReadBook.book
+                    val chapterIndex = ReadBook.curTextChapter?.chapter?.index ?: -1
+                    if (book != null && chapterIndex >= 0) {
+                        io.legado.app.help.book.highlight.LocalHighlights
+                            .refresh(book.bookUrl, chapterIndex)
+                    }
                 }
                 binding.readView.upContent(relativePosition, resetPageOffset)
             }

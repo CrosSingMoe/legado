@@ -52,4 +52,8 @@
         android:id="@+id/menu_share_str"
         android:title="@string/share"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_highlight"
+        android:title="@string/highlight_action"
+        app:showAsAction="never" />
 </menu>
