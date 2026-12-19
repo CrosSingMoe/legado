@@ -196,7 +196,9 @@ val Context.filletBackground: Drawable
 
 val Context.dialogSurfaceBackground: GradientDrawable
     get() {
-        val surfaceColor = themeColorOrNull(PreferKey.themeCardColor)
+        // 老式 AlertDialog 也吃「弹窗背景」；没设才退回卡片色 / 默认对话框底色
+        val surfaceColor = themeDialogBgColorOrNull()
+            ?: themeColorOrNull(PreferKey.themeCardColor)
             ?: ContextCompat.getColor(this, R.color.dialog_surface)
         // 老式 AlertDialog 也跟随「弹窗不透明度」
         val alpha = if (AppConfig.isEInkMode) {
