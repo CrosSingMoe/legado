@@ -2430,4 +2430,6 @@ bookUrl：%7$s
     <string name="theme_section_tab">选项卡</string>
     <string name="theme_section_shelf">仿真书架</string>
     <string name="theme_section_binding">资源绑定</string>
+    <string name="theme_bind_cover_collection">封面图库</string>
+    <string name="theme_value_click_select">点击选择</string>
 </resources>

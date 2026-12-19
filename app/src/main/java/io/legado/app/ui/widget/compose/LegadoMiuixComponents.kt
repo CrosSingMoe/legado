@@ -5,6 +5,9 @@ import android.widget.ImageView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.toArgb
+import io.legado.app.lib.theme.AppSurfaceTokens
+import io.legado.app.lib.theme.UiCorner
 import androidx.compose.foundation.border
 import io.legado.app.help.config.AppConfig
 import androidx.compose.foundation.clickable
@@ -157,29 +160,25 @@ fun LegadoMiuixCard(
     insidePadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    if (canUseRealMiuix()) {
-        MiuixCard(
-            modifier = modifier,
-            cornerRadius = cornerRadius,
-            insideMargin = insidePadding,
-            colors = MiuixCardDefaults.defaultColors(
-                color = color,
-                contentColor = contentColor
-            ),
-            content = content
-        )
-        return
+    // 统一走 appSettingPanelBackground：卡片/弹窗同一套绘制（圆角、描边、卡片背景图能力一致）
+    val context = LocalContext.current
+    val radiusPx = with(LocalDensity.current) { cornerRadius.toPx() }
+    val borderColor = if (AppConfig.cardBorder) {
+        UiCorner.panelBorderColor(context) ?: AppSurfaceTokens.borderColor(context)
+    } else {
+        null
     }
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(cornerRadius),
-        color = color,
-        contentColor = contentColor,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Column(modifier = Modifier.padding(insidePadding), content = content)
-    }
+    Column(
+        modifier = modifier
+            .appSettingPanelBackground(
+                normalColor = color.toArgb(),
+                panelImage = null,
+                borderColor = borderColor,
+                radiusPx = radiusPx
+            )
+            .padding(insidePadding),
+        content = content
+    )
 }
 
 @Composable

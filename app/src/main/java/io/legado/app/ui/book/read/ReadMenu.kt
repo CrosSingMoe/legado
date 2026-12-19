@@ -521,7 +521,11 @@ class ReadMenu @JvmOverloads constructor(
             color = style.surface,
             contentColor = style.primaryText,
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp
+            shadowElevation = io.legado.app.lib.theme.AppSurfaceTokens.DialogShadowDp.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                io.legado.app.lib.theme.AppSurfaceTokens.BorderWidthDp.dp,
+                style.stroke
+            )
         ) {
             Column(
                 modifier = Modifier

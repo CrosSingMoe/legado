@@ -2681,4 +2681,6 @@ Selected text or question:
     <string name="theme_section_tab">Tabs</string>
     <string name="theme_section_shelf">Skeuomorphic shelf</string>
     <string name="theme_section_binding">Resource bindings</string>
+    <string name="theme_bind_cover_collection">Cover collection</string>
+    <string name="theme_value_click_select">Tap to select</string>
 </resources>

@@ -764,11 +764,31 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         setupSwitchRow(rowTabBorder, R.string.theme_tab_border) {
             pendingTabBorder = !pendingTabBorder
             updateSwitchRow(rowTabBorder, pendingTabBorder)
+
+        setupSwitchRow(rowCoverCollection, R.string.theme_bind_cover_collection) {
+            startActivity(
+                android.content.Intent(
+                    this@ThemeManageActivity,
+                    CoverCollectionManageActivity::class.java
+                )
+            )
+        }
+        rowCoverCollection.tvValue.text = getString(R.string.theme_value_click_select)
         }
         updateSwitchRow(rowCardBorder, pendingCardBorder)
         updateSwitchRow(rowSearchBorder, pendingSearchBorder)
         updateSwitchRow(rowSwitchBorder, pendingSwitchBorder)
         updateSwitchRow(rowTabBorder, pendingTabBorder)
+
+        setupSwitchRow(rowCoverCollection, R.string.theme_bind_cover_collection) {
+            startActivity(
+                android.content.Intent(
+                    this@ThemeManageActivity,
+                    CoverCollectionManageActivity::class.java
+                )
+            )
+        }
+        rowCoverCollection.tvValue.text = getString(R.string.theme_value_click_select)
         }
         updateSwitchRow(rowSearchFollow, pendingUiCornerSearchFollow)
         updateSwitchRow(rowReplyFollow, pendingUiCornerReplyFollow)
@@ -802,11 +822,31 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         setupSwitchRow(rowTabBorder, R.string.theme_tab_border) {
             pendingTabBorder = !pendingTabBorder
             updateSwitchRow(rowTabBorder, pendingTabBorder)
+
+        setupSwitchRow(rowCoverCollection, R.string.theme_bind_cover_collection) {
+            startActivity(
+                android.content.Intent(
+                    this@ThemeManageActivity,
+                    CoverCollectionManageActivity::class.java
+                )
+            )
+        }
+        rowCoverCollection.tvValue.text = getString(R.string.theme_value_click_select)
         }
         updateSwitchRow(rowCardBorder, pendingCardBorder)
         updateSwitchRow(rowSearchBorder, pendingSearchBorder)
         updateSwitchRow(rowSwitchBorder, pendingSwitchBorder)
         updateSwitchRow(rowTabBorder, pendingTabBorder)
+
+        setupSwitchRow(rowCoverCollection, R.string.theme_bind_cover_collection) {
+            startActivity(
+                android.content.Intent(
+                    this@ThemeManageActivity,
+                    CoverCollectionManageActivity::class.java
+                )
+            )
+        }
+        rowCoverCollection.tvValue.text = getString(R.string.theme_value_click_select)
         applyThemeEditFonts(this)
     }
 

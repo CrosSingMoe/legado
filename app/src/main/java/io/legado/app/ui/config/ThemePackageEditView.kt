@@ -157,6 +157,7 @@ class ThemePackageEditView(context: Context) {
     val rowFontScale = row(llBindingGroup)
     val rowUiFont = row(llBindingGroup)
     val rowTitleFont = row(llBindingGroup)
+    val rowCoverCollection = row(llBindingGroup)
 
     private val actionBar = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL

@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
+import io.legado.app.lib.theme.AppSurfaceTokens
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.bottomBackground
@@ -195,8 +196,8 @@ fun AppDialogFrame(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 10.dp)
-                .shadow(14.dp, frameShape, clip = false)
-                .border(1.dp, style.stroke, frameShape),
+                .shadow(AppSurfaceTokens.DialogShadowDp.dp, frameShape, clip = false)
+                .border(AppSurfaceTokens.BorderWidthDp.dp, style.stroke, frameShape),
             color = style.surface,
             contentColor = style.primaryText,
             cornerRadius = style.panelRadius,
