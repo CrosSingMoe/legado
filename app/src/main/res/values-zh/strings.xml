@@ -2434,4 +2434,6 @@ bookUrl：%7$s
     <string name="theme_value_click_select">点击选择</string>
     <string name="highlight_action">高亮</string>
     <string name="highlight_locate_failed">未能在本章定位选区</string>
+    <string name="highlight_note_title">高亮批注</string>
+    <string name="highlight_note_hint">写点什么（可留空）</string>
 </resources>

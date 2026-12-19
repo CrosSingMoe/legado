@@ -2685,4 +2685,6 @@ Selected text or question:
     <string name="theme_value_click_select">Tap to select</string>
     <string name="highlight_action">Highlight</string>
     <string name="highlight_locate_failed">Could not locate the selection in this chapter</string>
+    <string name="highlight_note_title">Highlight note</string>
+    <string name="highlight_note_hint">Add a note (optional)</string>
 </resources>

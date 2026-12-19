@@ -253,6 +253,7 @@ import io.legado.app.utils.setLightStatusBar
 import io.legado.app.utils.share
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.spToPx
@@ -1695,7 +1696,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             return
         }
         lifecycleScope.launch {
-            io.legado.app.help.book.highlight.BookHighlightStore.addHighlight(
+            val insertedId = io.legado.app.help.book.highlight.BookHighlightStore.addHighlight(
                 bookUrl = book.bookUrl,
                 chapterIndex = chapter.index,
                 chapterTitle = chapter.title,
@@ -1705,7 +1706,44 @@ class ReadBookActivity : BaseReadBookActivity(),
             )
             io.legado.app.help.book.highlight.LocalHighlights.refresh(book.bookUrl, chapter.index)
             binding.readView.invalidate()
+            val highlight = io.legado.app.help.book.highlight.BookHighlightStore
+                .byChapter(book.bookUrl, chapter.index)
+                .firstOrNull { it.id == insertedId }
+            if (highlight != null) {
+                showHighlightNoteDialog(highlight)
+            }
         }
+    }
+
+
+    /** 高亮批注：可编辑备注，也可直接删除 */
+    private fun showHighlightNoteDialog(highlight: io.legado.app.data.entities.BookHighlight) {
+        showComposeTextInputDialog(
+            title = getString(R.string.highlight_note_title),
+            hint = getString(R.string.highlight_note_hint),
+            initialValue = highlight.note.orEmpty(),
+            positiveText = getString(R.string.ok),
+            negativeText = getString(R.string.cancel),
+            neutralText = getString(R.string.delete),
+            minLines = 2,
+            onNeutral = {
+                lifecycleScope.launch {
+                    io.legado.app.help.book.highlight.BookHighlightStore.delete(highlight)
+                    io.legado.app.help.book.highlight.LocalHighlights.reload()
+                    binding.readView.invalidate()
+                }
+            },
+            onPositive = { note ->
+                lifecycleScope.launch {
+                    io.legado.app.help.book.highlight.BookHighlightStore.updateNote(
+                        highlight,
+                        note.ifBlank { null }
+                    )
+                    io.legado.app.help.book.highlight.LocalHighlights.reload()
+                    binding.readView.invalidate()
+                }
+            }
+        )
     }
 
     private fun handleSelectedTextReadAloud() {
