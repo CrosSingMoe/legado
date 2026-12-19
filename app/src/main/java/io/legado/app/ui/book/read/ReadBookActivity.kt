@@ -1683,23 +1683,31 @@ class ReadBookActivity : BaseReadBookActivity(),
         textChapter: io.legado.app.ui.book.read.page.entities.TextChapter?
     ): String? {
         if (textChapter == null) return null
-        val lines = ArrayList<io.legado.app.help.book.highlight.HighlightTextBuilder.LineInput>()
-        textChapter.pages.forEach { page ->
-            page.lines.forEach { line ->
-                if (line.isReadAloudOnly) return@forEach
-                lines.add(
-                    io.legado.app.help.book.highlight.HighlightTextBuilder.LineInput(
-                        columnTexts = line.columns.map { column ->
-                            (column as? io.legado.app.ui.book.read.page.entities.column.TextBaseColumn)
-                                ?.charData ?: ""
-                        },
-                        charSize = line.charSize,
-                        isParagraphEnd = line.isParagraphEnd
+        // 排版线程可能同时在往 pages/lines 里追加，这里先做快照；
+        // 撞上并发修改就放弃本次重锚定（高亮退回存量偏移，不影响阅读）
+        return runCatching {
+            val pages = textChapter.pages.toList()
+            if (pages.isEmpty()) return null
+            val lines = ArrayList<io.legado.app.help.book.highlight.HighlightTextBuilder.LineInput>()
+            pages.forEach { page ->
+                val pageLines = page.lines.toList()
+                pageLines.forEach { line ->
+                    if (line.isReadAloudOnly) return@forEach
+                    val columns = line.columns.toList()
+                    lines.add(
+                        io.legado.app.help.book.highlight.HighlightTextBuilder.LineInput(
+                            columnTexts = columns.map { column ->
+                                (column as? io.legado.app.ui.book.read.page.entities.column.TextBaseColumn)
+                                    ?.charData ?: ""
+                            },
+                            charSize = line.charSize,
+                            isParagraphEnd = line.isParagraphEnd
+                        )
                     )
-                )
+                }
             }
-        }
-        return io.legado.app.help.book.highlight.HighlightTextBuilder.build(lines)
+            io.legado.app.help.book.highlight.HighlightTextBuilder.build(lines)
+        }.getOrNull()
     }
 
     /** 把当前选区存成本地高亮 */
