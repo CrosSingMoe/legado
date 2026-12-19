@@ -247,7 +247,7 @@ data class TextLine(
     /** 本地高亮 / 批注：在文字下面铺一层半透明底色 */
     private fun drawLocalHighlights(canvas: Canvas, chapterIndex: Int) {
         if (chapterIndex < 0) return
-        val highlights: List<io.legado.app.data.entities.BookHighlight> =
+        val highlights: List<io.legado.app.help.book.highlight.LocalHighlights.Range> =
             io.legado.app.help.book.highlight.LocalHighlights.rangesAt(chapterIndex)
         if (highlights.isEmpty()) return
         val paint = PaintPool.obtain()
@@ -264,7 +264,7 @@ data class TextLine(
         for (index in columns.indices) {
             val column = columns[index]
             val pos = chapterPosition + index
-            val hit = highlights.firstOrNull { pos >= it.startPos && pos < it.endPos }
+            val hit = highlights.firstOrNull { pos >= it.start && pos < it.end }
             val color = hit?.let {
                 val base = if (it.color != 0) it.color else ReadBookConfig.textAccentColor
                 val alpha = when (it.style) {

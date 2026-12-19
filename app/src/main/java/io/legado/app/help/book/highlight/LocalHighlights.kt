@@ -6,9 +6,18 @@ import io.legado.app.data.entities.BookHighlight
  * 当前章节的本地高亮缓存。
  *
  * 阅读页绘制时频繁调用（每行每列），所以这里只做内存命中，
- * 真正的 DB 读取由 [refresh] 在换章/刷新内容时触发。
+ * 真正的 DB 读取与「按原文重锚定」在 [refresh] 时一次算完。
  */
 object LocalHighlights {
+
+    /** 渲染用的高亮区间（已按当前排版重锚定） */
+    data class Range(
+        val id: Long,
+        val start: Int,
+        val end: Int,
+        val color: Int,
+        val style: String
+    )
 
     @Volatile
     private var bookUrl: String = ""
@@ -17,43 +26,78 @@ object LocalHighlights {
     private var chapterIndex: Int = -1
 
     @Volatile
-    private var items: List<BookHighlight> = emptyList()
+    private var ranges: List<Range> = emptyList()
+
+    @Volatile
+    private var rawItems: List<BookHighlight> = emptyList()
 
     @Volatile
     var revision: Long = 0L
         private set
 
-    suspend fun refresh(url: String, chapter: Int) {
+    /**
+     * @param chapterText 重排后的整章文本（口径见 [HighlightTextBuilder]），
+     *                    传 null 表示不重锚定、直接沿用存量偏移
+     */
+    suspend fun refresh(url: String, chapter: Int, chapterText: String? = null) {
         if (url.isBlank() || chapter < 0) {
             clear()
             return
         }
-        val loaded = runCatching { BookHighlightStore.byChapter(url, chapter) }.getOrDefault(emptyList())
+        val loaded = runCatching { BookHighlightStore.byChapter(url, chapter) }
+            .getOrDefault(emptyList())
         bookUrl = url
         chapterIndex = chapter
-        items = loaded
+        rawItems = loaded
+        ranges = if (chapterText == null) {
+            loaded.map { it.toRange() }
+        } else {
+            loaded.mapNotNull { item ->
+                val anchor = HighlightAnchor.reanchor(
+                    text = chapterText,
+                    start = item.startPos,
+                    end = item.endPos,
+                    bookText = item.text
+                ) ?: return@mapNotNull null
+                item.toRange(anchor)
+            }
+        }
         revision++
     }
 
     fun clear() {
         bookUrl = ""
         chapterIndex = -1
-        items = emptyList()
+        ranges = emptyList()
+        rawItems = emptyList()
         revision++
     }
 
     fun currentChapter(): Int = chapterIndex
 
-    /** 该章节的全部高亮（未加载或章节不匹配时为空） */
-    fun rangesAt(chapter: Int): List<BookHighlight> =
-        if (chapter == chapterIndex) items else emptyList()
+    fun rangesAt(chapter: Int): List<Range> =
+        if (chapter == chapterIndex) ranges else emptyList()
 
-    fun findByPos(chapter: Int, pos: Int): BookHighlight? = rangesAt(chapter)
+    fun itemsAt(chapter: Int): List<BookHighlight> =
+        if (chapter == chapterIndex) rawItems else emptyList()
+
+    fun findByPos(chapter: Int, pos: Int): BookHighlight? = itemsAt(chapter)
         .firstOrNull { pos >= it.startPos && pos < it.endPos }
 
     /** 写入/更新后调用，让界面重新绘制 */
-    suspend fun reload() {
+    suspend fun reload(chapterText: String? = null) {
         if (bookUrl.isBlank() || chapterIndex < 0) return
-        refresh(bookUrl, chapterIndex)
+        refresh(bookUrl, chapterIndex, chapterText)
     }
+
+    fun bookUrlOrEmpty(): String = bookUrl
+
+    private fun BookHighlight.toRange(anchor: HighlightAnchor.Anchor? = null): Range =
+        Range(
+            id = id,
+            start = anchor?.start ?: startPos,
+            end = anchor?.end ?: endPos,
+            color = color,
+            style = style
+        )
 }

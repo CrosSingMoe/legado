@@ -1672,6 +1672,31 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
 
+
+    /** 按版面口径重建整章纯文本，供高亮重锚定使用 */
+    private fun buildChapterPlainText(
+        textChapter: io.legado.app.ui.book.read.page.entities.TextChapter?
+    ): String? {
+        if (textChapter == null) return null
+        val lines = ArrayList<io.legado.app.help.book.highlight.HighlightTextBuilder.LineInput>()
+        textChapter.pages.forEach { page ->
+            page.lines.forEach { line ->
+                if (line.isReadAloudOnly) return@forEach
+                lines.add(
+                    io.legado.app.help.book.highlight.HighlightTextBuilder.LineInput(
+                        columnTexts = line.columns.map { column ->
+                            (column as? io.legado.app.ui.book.read.page.entities.column.TextBaseColumn)
+                                ?.charData ?: ""
+                        },
+                        charSize = line.charSize,
+                        isParagraphEnd = line.isParagraphEnd
+                    )
+                )
+            }
+        }
+        return io.legado.app.help.book.highlight.HighlightTextBuilder.build(lines)
+    }
+
     /** 把当前选区存成本地高亮 */
     private fun addLocalHighlight(text: String) {
         if (text.isBlank()) return
@@ -2353,10 +2378,14 @@ class ReadBookActivity : BaseReadBookActivity(),
                 }
                 run {
                     val book = ReadBook.book
-                    val chapterIndex = ReadBook.curTextChapter?.chapter?.index ?: -1
+                    val textChapter = ReadBook.curTextChapter
+                    val chapterIndex = textChapter?.chapter?.index ?: -1
                     if (book != null && chapterIndex >= 0) {
-                        io.legado.app.help.book.highlight.LocalHighlights
-                            .refresh(book.bookUrl, chapterIndex)
+                        io.legado.app.help.book.highlight.LocalHighlights.refresh(
+                            book.bookUrl,
+                            chapterIndex,
+                            buildChapterPlainText(textChapter)
+                        )
                     }
                 }
                 binding.readView.upContent(relativePosition, resetPageOffset)
