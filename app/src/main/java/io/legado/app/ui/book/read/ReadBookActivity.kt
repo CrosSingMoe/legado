@@ -1785,16 +1785,20 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
-    /** 本章高亮/批注列表 */
+    /** 全书高亮/批注列表（在章节内打开时也列出其它章节，方便回看） */
     private fun showHighlightManageDialog() {
-        val chapterIndex = ReadBook.curTextChapter?.chapter?.index ?: return
-        val items = io.legado.app.help.book.highlight.LocalHighlights.itemsAt(chapterIndex)
-        showDialogFragment(
-            HighlightManageDialog().apply {
-                highlights = items
-                onPick = { highlight -> showHighlightActions(highlight) }
-            }
-        )
+        val book = ReadBook.book ?: return
+        lifecycleScope.launch {
+            val items = runCatching {
+                io.legado.app.help.book.highlight.BookHighlightStore.byBook(book.bookUrl)
+            }.getOrDefault(emptyList())
+            showDialogFragment(
+                HighlightManageDialog().apply {
+                    highlights = items
+                    onPick = { highlight -> showHighlightActions(highlight) }
+                }
+            )
+        }
     }
 
     /** 高亮批注：可编辑备注，也可直接删除 */

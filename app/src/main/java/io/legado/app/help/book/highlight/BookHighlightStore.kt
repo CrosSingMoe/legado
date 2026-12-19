@@ -21,6 +21,9 @@ object BookHighlightStore {
 
     fun flowByBook(bookUrl: String) = appDb.bookHighlightDao.flowByBook(bookUrl)
 
+    suspend fun byBook(bookUrl: String): List<BookHighlight> =
+        appDb.bookHighlightDao.byBook(bookUrl)
+
     suspend fun byChapter(bookUrl: String, chapterIndex: Int) =
         appDb.bookHighlightDao.byChapter(bookUrl, chapterIndex)
 
