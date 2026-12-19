@@ -109,7 +109,7 @@ import io.legado.app.help.readaloud.ReadAloudPlaybackState
 import io.legado.app.help.readaloud.ReadAloudProgressState
 import io.legado.app.help.source.getSourceType
 import io.legado.app.help.storage.Backup
-import io.legado.app.lib.dialogs.AndroidAlertBuilder
+import io.legado.app.ui.widget.compose.AppViewHostDialog
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
@@ -4508,16 +4508,20 @@ class ReadBookActivity : BaseReadBookActivity(),
                     )
                 )
             }
-            AlertDialog.Builder(this@ReadBookActivity)
-                .setTitle("书库调试")
-                .setView(debugScrollView)
-                .setNegativeButton("复制") { _, _ ->
-                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("书库调试", message))
-                    toastOnUi("已复制")
+            showDialogFragment(
+                AppViewHostDialog().apply {
+                    hostedView = debugScrollView
+                    dialogTitle = "书库调试"
+                    negativeText = "复制"
+                    onNegative = {
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("书库调试", message))
+                        toastOnUi("已复制")
+                        true
+                    }
+                    positiveText = getString(android.R.string.ok)
                 }
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            )
         }
     }
 
@@ -4605,7 +4609,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         val listLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        var dialog: AlertDialog? = null
+        var dialog: AppViewHostDialog? = null
         items.groupBy { libraryCloudSourceGroupKey(it) }.forEach { (_, sourceItems) ->
             val sourceLabel = libraryCloudSourceLabel(sourceItems.first())
             listLayout.addView(TextView(this).apply {
@@ -4617,7 +4621,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             })
             sourceItems.forEach { item ->
                 listLayout.addView(createLibraryCloudChapterRow(book, session, currentChapter, item) {
-                    dialog?.dismiss()
+                    dialog?.dismissAllowingStateLoss()
                 })
             }
         }
@@ -4637,11 +4641,12 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         content.addView(summaryView)
         content.addView(scrollView)
-        dialog = AndroidAlertBuilder(this).apply {
-            setTitle("选择书库章节")
-            setCustomView(content)
-            negativeButton(android.R.string.cancel)
-        }.show()
+        dialog = AppViewHostDialog().apply {
+            hostedView = content
+            dialogTitle = "选择书库章节"
+            negativeText = getString(android.R.string.cancel)
+        }
+        showDialogFragment(dialog!!)
     }
 
     private fun createLibraryCloudChapterRow(
@@ -4730,22 +4735,35 @@ class ReadBookActivity : BaseReadBookActivity(),
             typeface = uiTypeface()
             setPadding(20.dpToPx(), 8.dpToPx(), 20.dpToPx(), 8.dpToPx())
         }
-        val confirmDialog = AndroidAlertBuilder(this).apply {
-            setTitle("删除云端章节")
-            setMessage("将删除云端章节：${item.payload.title.ifBlank { currentChapter.title }}\n请输入“删除”确认。")
-            setCustomView(input)
-            negativeButton(android.R.string.cancel)
-            positiveButton("删除")
-        }.show()
-        confirmDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            if (input.text?.toString()?.trim() != "删除") {
-                toastOnUi("请输入 删除 后再确认")
-                return@setOnClickListener
-            }
-            confirmDialog.dismiss()
-            dismissParent()
-            deleteLibraryCloudChapter(book, session, currentChapter, item)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, 4.dpToPx())
         }
+        container.addView(TextView(this).apply {
+            text = "将删除云端章节：${item.payload.title.ifBlank { currentChapter.title }}\n请输入“删除”确认。"
+            textSize = 14f
+            setTextColor(primaryTextColor)
+            setPadding(0, 0, 0, 8.dpToPx())
+            applyUiBodyTypefaceDeep(this@ReadBookActivity.uiTypeface())
+        })
+        container.addView(input)
+        val confirmDialog = AppViewHostDialog().apply {
+            hostedView = container
+            dialogTitle = "删除云端章节"
+            negativeText = getString(android.R.string.cancel)
+            positiveText = "删除"
+            onPositive = {
+                if (input.text?.toString()?.trim() != "删除") {
+                    toastOnUi("请输入 删除 后再确认")
+                    false
+                } else {
+                    dismissParent()
+                    deleteLibraryCloudChapter(book, session, currentChapter, item)
+                    true
+                }
+            }
+        }
+        showDialogFragment(confirmDialog)
     }
 
     private fun deleteLibraryCloudChapter(

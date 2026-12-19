@@ -12,7 +12,6 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
-import io.legado.app.lib.dialogs.AndroidAlertBuilder
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryTextColor
@@ -23,6 +22,8 @@ import io.legado.app.ui.book.cache.WebDavTaskManager
 import io.legado.app.ui.book.cache.WebDavTaskState
 import io.legado.app.ui.book.cache.WebDavTaskStatus
 import io.legado.app.ui.book.cache.WebDavTaskType
+import io.legado.app.ui.widget.compose.AppViewHostDialog
+import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.applyTint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
@@ -39,11 +40,6 @@ fun AppCompatActivity.showPackageSyncTaskDialog(types: Set<WebDavTaskType>) {
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
     }
-    val dialog = AndroidAlertBuilder(this).apply {
-        setTitle(R.string.package_sync_task_title)
-        customView { scrollView }
-        positiveButton(android.R.string.ok, null)
-    }.show().applyTint()
     var job: Job? = lifecycleScope.launch {
         WebDavTaskManager.states.collectLatest { states ->
             val tasks = states.values
@@ -52,10 +48,16 @@ fun AppCompatActivity.showPackageSyncTaskDialog(types: Set<WebDavTaskType>) {
             content.renderPackageSyncTasks(tasks)
         }
     }
-    dialog.setOnDismissListener {
-        job?.cancel()
-        job = null
+    val dialog = AppViewHostDialog().apply {
+        hostedView = scrollView
+        dialogTitle = getString(R.string.package_sync_task_title)
+        positiveText = getString(android.R.string.ok)
+        onDismissAction = {
+            job?.cancel()
+            job = null
+        }
     }
+    showDialogFragment(dialog)
 }
 
 private fun LinearLayout.renderPackageSyncTasks(tasks: List<WebDavTaskState>) {

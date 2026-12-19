@@ -47,6 +47,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.AppViewHostDialog
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.BookType
 import io.legado.app.constant.EventBus
@@ -1721,23 +1722,25 @@ class BookInfoActivity :
             orientation = LinearLayout.VERTICAL
             setPadding(8.dpToPx(), 6.dpToPx(), 8.dpToPx(), 2.dpToPx())
         }
-        val dialog = AndroidAlertBuilder(this).apply {
-            setTitle(R.string.book_cloud_entry_mode)
-            setCustomView(content)
-            negativeButton(R.string.cancel)
-        }.show()
+        var hostDialog: AppViewHostDialog? = null
         BookCloudEntryMode.entries.forEach { mode ->
             content.addView(createBookCloudEntryModeRow(mode, mode == current) {
                 if (mode != current) {
                     BookCloudEntryModeStore.set(book.bookUrl, mode)
                     updateBookCloudEntryMenu()
                 }
-                dialog.dismiss()
+                hostDialog?.dismissAllowingStateLoss()
                 if (mode == BookCloudEntryMode.CACHE_PACKAGE) {
                     showBookCloudBackupDialog(book)
                 }
             })
         }
+        hostDialog = AppViewHostDialog().apply {
+            hostedView = content
+            dialogTitle = getString(R.string.book_cloud_entry_mode)
+            negativeText = getString(R.string.cancel)
+        }
+        showDialogFragment(hostDialog)
     }
 
     private fun createBookCloudEntryModeRow(
@@ -1828,11 +1831,13 @@ class BookInfoActivity :
         }
         content.addView(summaryView)
         content.addView(scrollView)
-        AndroidAlertBuilder(this).apply {
-            setTitle(getString(R.string.book_cloud_cache_package_mode))
-            setCustomView(content)
-            negativeButton(R.string.cancel)
-        }.show()
+        showDialogFragment(
+            AppViewHostDialog().apply {
+                hostedView = content
+                dialogTitle = getString(R.string.book_cloud_cache_package_mode)
+                negativeText = getString(R.string.cancel)
+            }
+        )
 
         fun reload() {
             summaryView.text = "正在读取《${targetBook.name}》的云端备份..."

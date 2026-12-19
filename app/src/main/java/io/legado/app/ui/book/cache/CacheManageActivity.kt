@@ -19,7 +19,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.lib.cloud.CloudStorageType
 import io.legado.app.lib.cloud.S3ContainerScope
-import io.legado.app.lib.dialogs.AndroidAlertBuilder
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
@@ -746,13 +746,12 @@ class CacheManageActivity :
             CacheDeleteTarget.REMOTE -> getString(R.string.cache_manage_delete_remote_confirm, count)
             CacheDeleteTarget.BOTH -> getString(R.string.cache_manage_delete_both_confirm, count)
         }
-        AndroidAlertBuilder(this).apply {
-            setTitle(R.string.delete)
-            setMessage(message)
-            yesButton { onConfirmed() }
-            noButton()
-            show()
-        }
+        showComposeConfirmDialog(
+            title = getString(R.string.delete),
+            message = message,
+            dangerPositive = true,
+            onPositive = { onConfirmed() }
+        )
     }
 
     private fun selectSyncStrategy(
