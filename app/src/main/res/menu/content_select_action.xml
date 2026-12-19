@@ -56,4 +56,8 @@
         android:id="@+id/menu_highlight"
         android:title="@string/highlight_action"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_highlight_manage"
+        android:title="@string/highlight_manage_action"
+        app:showAsAction="never" />
 </menu>

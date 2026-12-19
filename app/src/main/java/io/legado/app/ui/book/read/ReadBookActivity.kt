@@ -1597,6 +1597,10 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     override fun onMenuItemSelected(itemId: Int): Boolean {
         when (itemId) {
+            R.id.menu_highlight_manage -> {
+                showHighlightManageDialog()
+                return true
+            }
             R.id.menu_highlight -> {
                 addLocalHighlight(selectedText)
                 return true
@@ -1740,6 +1744,19 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
+
+
+    /** 本章高亮/批注列表 */
+    private fun showHighlightManageDialog() {
+        val chapterIndex = ReadBook.curTextChapter?.chapter?.index ?: return
+        val items = io.legado.app.help.book.highlight.LocalHighlights.itemsAt(chapterIndex)
+        showDialogFragment(
+            HighlightManageDialog().apply {
+                highlights = items
+                onPick = { highlight -> showHighlightNoteDialog(highlight) }
+            }
+        )
+    }
 
     /** 高亮批注：可编辑备注，也可直接删除 */
     private fun showHighlightNoteDialog(highlight: io.legado.app.data.entities.BookHighlight) {

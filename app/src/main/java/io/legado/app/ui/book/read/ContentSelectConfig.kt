@@ -20,6 +20,7 @@ object ContentSelectConfig {
     const val ACTION_GENERATE_IMAGE = "generate_image"
     const val ACTION_SHARE_IMAGE = "share_image"
     const val ACTION_HIGHLIGHT = "highlight"
+    const val ACTION_HIGHLIGHT_MANAGE = "highlight_manage"
 
     private val legacyDefaultActions = setOf(
         ACTION_REPLACE,
@@ -29,7 +30,8 @@ object ContentSelectConfig {
         ACTION_DICT,
         ACTION_ASK_AI,
         ACTION_GENERATE_IMAGE,
-        ACTION_HIGHLIGHT
+        ACTION_HIGHLIGHT,
+        ACTION_HIGHLIGHT_MANAGE
     )
 
     private val defaultActionsBeforeShare = setOf(
@@ -41,7 +43,8 @@ object ContentSelectConfig {
         ACTION_DICT,
         ACTION_ASK_AI,
         ACTION_GENERATE_IMAGE,
-        ACTION_HIGHLIGHT
+        ACTION_HIGHLIGHT,
+        ACTION_HIGHLIGHT_MANAGE
     )
 
     val defaultActions = setOf(
@@ -54,7 +57,8 @@ object ContentSelectConfig {
         ACTION_ASK_AI,
         ACTION_GENERATE_IMAGE,
         ACTION_SHARE_IMAGE,
-        ACTION_HIGHLIGHT
+        ACTION_HIGHLIGHT,
+        ACTION_HIGHLIGHT_MANAGE
     )
 
     val defaultOpenValues = listOf("", ACTION_WEB_SEARCH, ACTION_DICT, ACTION_ASK_AI)

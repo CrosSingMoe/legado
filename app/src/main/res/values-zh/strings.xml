@@ -2436,4 +2436,7 @@ bookUrl：%7$s
     <string name="highlight_locate_failed">未能在本章定位选区</string>
     <string name="highlight_note_title">高亮批注</string>
     <string name="highlight_note_hint">写点什么（可留空）</string>
+    <string name="highlight_manage_title">本章高亮与批注</string>
+    <string name="highlight_manage_empty">本章还没有高亮</string>
+    <string name="highlight_manage_action">高亮管理</string>
 </resources>

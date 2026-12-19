@@ -2687,4 +2687,7 @@ Selected text or question:
     <string name="highlight_locate_failed">Could not locate the selection in this chapter</string>
     <string name="highlight_note_title">Highlight note</string>
     <string name="highlight_note_hint">Add a note (optional)</string>
+    <string name="highlight_manage_title">Chapter highlights</string>
+    <string name="highlight_manage_empty">No highlights in this chapter</string>
+    <string name="highlight_manage_action">Manage highlights</string>
 </resources>
