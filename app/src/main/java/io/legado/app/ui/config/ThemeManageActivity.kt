@@ -445,21 +445,15 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         val dialogBinding = createEditBinding(currentConfig(), null)
         editDialogBinding = dialogBinding
         editingEntry = null
-        val dialog = AndroidAlertBuilder(this).apply {
-            setTitle(getString(R.string.theme_manual_add))
-            customView { dialogBinding.root }
-            onDismiss {
+        val dialog = ThemePackageEditComposeDialog.create(dialogBinding).apply {
+            onDismissAction = {
                 editDialogBinding = null
                 editingEntry = null
             }
-        }.build()
-        dialog.setOnShowListener {
-            dialog.applyTint()
-            applyThemeEditDialogSize(dialog)
         }
         applyThemeEditFonts(dialogBinding)
-        bindThemeEditDialogActions(dialog, dialogBinding)
-        dialog.show()
+        bindThemeEditDialogActions({ dialog.dismissAllowingStateLoss() }, dialogBinding)
+        showDialogFragment(dialog)
     }
 
     private fun showEditDialog(entry: ThemePackageManager.Entry) {
@@ -478,21 +472,15 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                 val dialogBinding = createEditBinding(ThemePackageManager.getConfig(localEntry), localEntry)
                 editDialogBinding = dialogBinding
                 editingEntry = localEntry
-                val dialog = AndroidAlertBuilder(this@ThemeManageActivity).apply {
-                    setTitle(getString(R.string.theme_edit))
-                    customView { dialogBinding.root }
-                    onDismiss {
+                val dialog = ThemePackageEditComposeDialog.create(dialogBinding).apply {
+                    onDismissAction = {
                         editDialogBinding = null
                         editingEntry = null
                     }
-                }.build()
-                dialog.setOnShowListener {
-                    dialog.applyTint()
-                    applyThemeEditDialogSize(dialog)
                 }
                 applyThemeEditFonts(dialogBinding)
-                bindThemeEditDialogActions(dialog, dialogBinding)
-                dialog.show()
+                bindThemeEditDialogActions({ dialog.dismissAllowingStateLoss() }, dialogBinding)
+                showDialogFragment(dialog)
             }.onFailure {
                 if (it.isJobCancellation()) return@onFailure
                 toastOnUi(getString(R.string.theme_package_read_failed, it.localizedMessage))
@@ -650,7 +638,7 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     }
 
     private fun bindThemeEditDialogActions(
-        dialog: androidx.appcompat.app.AlertDialog,
+        onDismiss: () -> Unit,
         binding: ThemePackageEditView
     ) {
         val entry = editingEntry
@@ -665,17 +653,17 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
             ) {
                 ThemePackageManager.deleteLocal(localEntry)
                 withContext(Dispatchers.Main) {
-                    dialog.dismiss()
+                    onDismiss()
                     loadThemes()
                 }
             }
         }
         binding.btnCancel.setOnClickListener {
-            dialog.dismiss()
+            onDismiss()
         }
         binding.btnConfirm.setOnClickListener {
             if (saveTheme(binding)) {
-                dialog.dismiss()
+                onDismiss()
             }
         }
     }
