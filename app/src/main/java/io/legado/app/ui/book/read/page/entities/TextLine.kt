@@ -261,10 +261,13 @@ data class TextLine(
             }
             runStart = -1f
         }
+        var pos = chapterPosition
         for (index in columns.indices) {
             val column = columns[index]
-            val pos = chapterPosition + index
-            val hit = highlights.firstOrNull { pos >= it.start && pos < it.end }
+            val charCount = (column as? io.legado.app.ui.book.read.page.entities.column.TextBaseColumn)?.charData?.length ?: 1
+            val charPos = pos
+            pos += charCount
+            val hit = highlights.firstOrNull { charPos >= it.start && charPos < it.end }
             val color = hit?.let {
                 val base = if (it.color != 0) it.color else ReadBookConfig.textAccentColor
                 val alpha = when (it.style) {
@@ -291,6 +294,22 @@ data class TextLine(
             if (last != null) flush(last.end)
         }
         PaintPool.recycle(paint)
+        // 有批注的行：右侧画一条强调色小竖条，提示"这里有笔记"
+        if (highlights.any { it.hasNote && chapterPosition < it.end && chapterPosition + charSize > it.start }) {
+            val markerPaint = PaintPool.obtain()
+            markerPaint.style = Paint.Style.FILL
+            markerPaint.color = ReadBookConfig.textAccentColor
+            val markerWidth = 2.dpToPx().toFloat()
+            val markerRight = lineEnd + 4.dpToPx()
+            canvas.drawRect(
+                markerRight - markerWidth,
+                height * 0.15f,
+                markerRight,
+                height * 0.85f,
+                markerPaint
+            )
+            PaintPool.recycle(markerPaint)
+        }
     }
 
     /**

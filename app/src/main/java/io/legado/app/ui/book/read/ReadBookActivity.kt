@@ -253,6 +253,7 @@ import io.legado.app.utils.setLightStatusBar
 import io.legado.app.utils.share
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
@@ -1746,6 +1747,44 @@ class ReadBookActivity : BaseReadBookActivity(),
 
 
 
+
+    /** 单条高亮的操作：编辑批注 / 换颜色 / 删除 */
+    private fun showHighlightActions(highlight: io.legado.app.data.entities.BookHighlight) {
+        showComposeActionListDialog(
+            title = getString(R.string.highlight_manage_title),
+            labels = listOf(
+                getString(R.string.highlight_edit_note),
+                getString(R.string.highlight_change_color),
+                getString(R.string.delete)
+            )
+        ) { index ->
+            when (index) {
+                0 -> showHighlightNoteDialog(highlight)
+                1 -> showHighlightColorPicker(highlight)
+                2 -> lifecycleScope.launch {
+                    io.legado.app.help.book.highlight.BookHighlightStore.delete(highlight)
+                    io.legado.app.help.book.highlight.LocalHighlights.reload()
+                    binding.readView.invalidate()
+                }
+            }
+        }
+    }
+
+    private fun showHighlightColorPicker(highlight: io.legado.app.data.entities.BookHighlight) {
+        val colors = io.legado.app.help.book.highlight.HighlightColors
+        showComposeActionListDialog(
+            title = getString(R.string.highlight_change_color),
+            labels = colors.names.toList()
+        ) { index ->
+            val color = colors.bg.getOrNull(index) ?: return@showComposeActionListDialog
+            lifecycleScope.launch {
+                io.legado.app.help.book.highlight.BookHighlightStore.updateColor(highlight, color)
+                io.legado.app.help.book.highlight.LocalHighlights.reload()
+                binding.readView.invalidate()
+            }
+        }
+    }
+
     /** 本章高亮/批注列表 */
     private fun showHighlightManageDialog() {
         val chapterIndex = ReadBook.curTextChapter?.chapter?.index ?: return
@@ -1753,7 +1792,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         showDialogFragment(
             HighlightManageDialog().apply {
                 highlights = items
-                onPick = { highlight -> showHighlightNoteDialog(highlight) }
+                onPick = { highlight -> showHighlightActions(highlight) }
             }
         )
     }

@@ -16,7 +16,8 @@ object LocalHighlights {
         val start: Int,
         val end: Int,
         val color: Int,
-        val style: String
+        val style: String,
+        val hasNote: Boolean
     )
 
     @Volatile
@@ -98,6 +99,7 @@ object LocalHighlights {
             start = anchor?.start ?: startPos,
             end = anchor?.end ?: endPos,
             color = color,
-            style = style
+            style = style,
+            hasNote = !note.isNullOrBlank()
         )
 }

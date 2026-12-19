@@ -2439,4 +2439,6 @@ bookUrl：%7$s
     <string name="highlight_manage_title">本章高亮与批注</string>
     <string name="highlight_manage_empty">本章还没有高亮</string>
     <string name="highlight_manage_action">高亮管理</string>
+    <string name="highlight_edit_note">编辑批注</string>
+    <string name="highlight_change_color">换颜色</string>
 </resources>

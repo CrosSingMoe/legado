@@ -2690,4 +2690,6 @@ Selected text or question:
     <string name="highlight_manage_title">Chapter highlights</string>
     <string name="highlight_manage_empty">No highlights in this chapter</string>
     <string name="highlight_manage_action">Manage highlights</string>
+    <string name="highlight_edit_note">Edit note</string>
+    <string name="highlight_change_color">Change color</string>
 </resources>
