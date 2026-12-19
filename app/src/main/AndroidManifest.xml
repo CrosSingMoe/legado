@@ -303,6 +303,9 @@
             android:launchMode="standard"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
+            android:name=".ui.config.ThemeEditActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.config.ThemeManageActivity"
             android:launchMode="standard" />
         <activity

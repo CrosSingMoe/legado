@@ -144,7 +144,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
+open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     ColorPickerDialogListener,
     FontSelectDialog.CallBack {
 
@@ -153,6 +153,12 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     private var entriesState by mutableStateOf<List<ThemePackageManager.Entry>>(emptyList())
     private var summaryTextState by mutableStateOf("")
     private var isNightTheme by mutableStateOf(false)
+    /** 独立页面模式：子类 ThemeEditActivity 返回 true 时不再显示列表，直接展示编辑表单 */
+    protected open fun isEditPageMode(): Boolean = false
+
+    /** 由子类提供要编辑的主题条目 */
+    protected open fun consumeEditEntry(): ThemePackageManager.Entry? = null
+
     private var editDialogBinding: ThemePackageEditView? = null
     private var editingEntry: ThemePackageManager.Entry? = null
     private var pendingBlur = 0
@@ -270,6 +276,13 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        if (isEditPageMode()) {
+            val entry = consumeEditEntry()
+            if (entry != null) {
+                initEditPage(entry)
+                return
+            }
+        }
         restorePendingRemoteSyncTasks()
         initView()
         lifecycleScope.launch {
@@ -281,6 +294,26 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         }
         schedulePendingRemoteSyncTasks()
         observeWebDavTasks()
+    }
+
+    /** 独立页面：整个界面就是主题编辑表单 */
+    private fun initEditPage(entry: ThemePackageManager.Entry) {
+        binding.tabBar.visibility = View.GONE
+        binding.tvSummary.visibility = View.GONE
+        binding.recyclerView.visibility = View.GONE
+        binding.btnAdd.visibility = View.GONE
+        binding.contentContainer.visibility = View.VISIBLE
+        setTitle(R.string.theme_edit)
+        val form = createEditBinding(ThemePackageManager.getConfig(entry), entry)
+        editDialogBinding = form
+        editingEntry = entry
+        form.root.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        binding.contentContainer.addView(form.root)
+        applyThemeEditFonts(form)
+        bindThemeEditDialogActions({ finish() }, form)
     }
 
     override fun onResume() {
@@ -313,7 +346,7 @@ class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                     },
                     onAdd = ::showAddDialog,
                     onApply = ::applyTheme,
-                    onEdit = { entry -> showEditDialog(entry) },
+                    onEdit = { entry -> ThemeEditActivity.launch(this@ThemeManageActivity, entry) },
                     isApplied = ::isApplied,
                     entryInfo = ::entryInfo,
                     entryActions = ::entryActions,
