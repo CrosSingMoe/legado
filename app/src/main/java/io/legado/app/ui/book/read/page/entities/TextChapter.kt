@@ -58,6 +58,9 @@ data class TextChapter(
     var listener: LayoutProgressListener? = null
 
     var isCompleted = false
+    /** 本章「偏移即章内 pos」的纯文本缓存（高亮重锚定用），每完成一页即失效 */
+    @Transient
+    var highlightText: String? = null
 
     val paragraphs by lazy {
         paragraphsInternal
@@ -325,6 +328,7 @@ data class TextChapter(
     }
 
     override fun onLayoutPageCompleted(index: Int, page: TextPage) {
+        highlightText = null
         listener?.onLayoutPageCompleted(index, page)
     }
 

@@ -1678,37 +1678,11 @@ class ReadBookActivity : BaseReadBookActivity(),
 
 
 
-    /** 按版面口径重建整章纯文本，供高亮重锚定使用 */
+    /** 整章纯文本（按 阅读T 的做法缓存在 TextChapter 上；排版未完成时返回 null） */
     private fun buildChapterPlainText(
         textChapter: io.legado.app.ui.book.read.page.entities.TextChapter?
-    ): String? {
-        if (textChapter == null) return null
-        // 排版线程可能同时在往 pages/lines 里追加，这里先做快照；
-        // 撞上并发修改就放弃本次重锚定（高亮退回存量偏移，不影响阅读）
-        return runCatching {
-            val pages = textChapter.pages.toList()
-            if (pages.isEmpty()) return null
-            val lines = ArrayList<io.legado.app.help.book.highlight.HighlightTextBuilder.LineInput>()
-            pages.forEach { page ->
-                val pageLines = page.lines.toList()
-                pageLines.forEach { line ->
-                    if (line.isReadAloudOnly) return@forEach
-                    val columns = line.columns.toList()
-                    lines.add(
-                        io.legado.app.help.book.highlight.HighlightTextBuilder.LineInput(
-                            columnTexts = columns.map { column ->
-                                (column as? io.legado.app.ui.book.read.page.entities.column.TextBaseColumn)
-                                    ?.charData ?: ""
-                            },
-                            charSize = line.charSize,
-                            isParagraphEnd = line.isParagraphEnd
-                        )
-                    )
-                }
-            }
-            io.legado.app.help.book.highlight.HighlightTextBuilder.build(lines)
-        }.getOrNull()
-    }
+    ): String? = io.legado.app.help.book.highlight.BookHighlightText
+        .chapterText(textChapter ?: return null)
 
     /** 把当前选区存成本地高亮 */
     private fun addLocalHighlight(text: String) {
@@ -2457,7 +2431,23 @@ class ReadBookActivity : BaseReadBookActivity(),
                     }
                 }
                 binding.readView.upContent(relativePosition, resetPageOffset)
-            }
+                // 排版还没完成时拿不到整章文本：等它完成后再重锚定一次高亮
+                if (ReadBook.curTextChapter?.isCompleted != true) {
+                    binding.readView.postDelayed({
+                        lifecycleScope.launch {
+                            val chapter = ReadBook.curTextChapter
+                            val book = ReadBook.book
+                            if (chapter != null && book != null && chapter.isCompleted) {
+                                io.legado.app.help.book.highlight.LocalHighlights.refresh(
+                                    book.bookUrl,
+                                    chapter.chapter.index,
+                                    buildChapterPlainText(chapter)
+                                )
+                                binding.readView.invalidate()
+                            }
+                        }
+                    }, 400L)
+                }            }
             if (relativePosition == 0) {
                 upSeekBarProgress()
             }
