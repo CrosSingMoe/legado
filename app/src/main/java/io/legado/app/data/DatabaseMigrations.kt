@@ -26,7 +26,51 @@ object DatabaseMigrations {
             migration_103_104, migration_104_105, migration_105_106,
             migration_106_107, migration_107_108, migration_108_109, migration_109_110,
             migration_110_111, migration_111_112, MIGRATION_112_113, MIGRATION_113_114,
+            MIGRATION_114_115,
         )
+    }
+
+
+    val MIGRATION_114_115 = object : Migration(114, 115) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `book_highlights` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `bookUrl` TEXT NOT NULL,
+                    `chapterIndex` INTEGER NOT NULL,
+                    `chapterTitle` TEXT,
+                    `startPos` INTEGER NOT NULL,
+                    `endPos` INTEGER NOT NULL,
+                    `text` TEXT NOT NULL,
+                    `color` INTEGER NOT NULL,
+                    `note` TEXT,
+                    `style` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_book_highlights_bookUrl_chapterIndex` ON `book_highlights` (`bookUrl`, `chapterIndex`)"
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `book_strokes` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `bookUrl` TEXT NOT NULL,
+                    `chapterIndex` INTEGER NOT NULL,
+                    `pageKey` TEXT NOT NULL,
+                    `color` INTEGER NOT NULL,
+                    `width` REAL NOT NULL,
+                    `points` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_book_strokes_bookUrl_chapterIndex` ON `book_strokes` (`bookUrl`, `chapterIndex`)"
+            )
+        }
     }
 
     val MIGRATION_113_114 = object : Migration(113, 114) {
