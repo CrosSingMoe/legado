@@ -14,6 +14,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.script.rhino.runScriptWithContext
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -361,14 +362,14 @@ class SourceLoginDialog : ComposeDialogFragment(), SourceLoginJsExtensions.Callb
             )
         ) { index ->
             when (index) {
-                0 -> alert {
-                    setTitle(R.string.login_header)
-                    source.getLoginHeader()?.let { loginHeader ->
-                        setMessage(loginHeader)
-                        positiveButton(R.string.copy_text) {
-                            appCtx.sendToClip(loginHeader)
-                        }
-                    }
+                0 -> source.getLoginHeader()?.let { loginHeader ->
+                    showComposeConfirmDialog(
+                        title = getString(R.string.login_header),
+                        message = loginHeader,
+                        positiveText = getString(R.string.copy_text),
+                        showNegative = true,
+                        onPositive = { appCtx.sendToClip(loginHeader) }
+                    )
                 }
                 1 -> source.removeLoginHeader()
                 2 -> showDialogFragment<AppLogDialog>()
