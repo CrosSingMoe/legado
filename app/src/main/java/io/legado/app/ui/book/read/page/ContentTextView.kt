@@ -1088,6 +1088,34 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
         }.getOrNull()
     }
 
+    /**
+     * 把当前选区换算成「章节内字符区间」（start 含 / end 不含）。
+     *
+     * 直接按「页内行列坐标 + 章节页偏移」算，不拿选区文本去正文里做 indexOf：
+     * 选区文本可能跨页、带换行、或与净化后的正文有细微差异，文本反查会定位失败。
+     * 返回 (选区所在章节 index, 区间)；跨章选区返回 null，交给调用方兜底。
+     */
+    fun getSelectionChapterRange(): Pair<Int, IntRange>? {
+        if (hasNativeSelection()) return null
+        if (!selectStart.isSelected() || !selectEnd.isSelected()) return null
+        return runCatching {
+            val startPage = selectionPage(selectStart.relativePagePos) ?: return null
+            val endPage = selectionPage(selectEnd.relativePagePos) ?: return null
+            if (startPage.chapterIndex != endPage.chapterIndex) return null
+            val chapter = startPage.getTextChapter()
+            val startLine = startPage.getLine(selectStart.lineIndex)
+            val startCol = selectStart.columnIndex.coerceIn(0, startLine.columns.lastIndex.coerceAtLeast(0))
+            val endLine = endPage.getLine(selectEnd.lineIndex)
+            val endCol = selectEnd.columnIndex.coerceIn(0, endLine.columns.lastIndex.coerceAtLeast(0))
+            val endLen = (endLine.columns.getOrNull(endCol) as? TextBaseColumn)?.charData?.length ?: 0
+            val start = chapter.getReadLength(startPage.index) +
+                    startPage.getPosByLineColumn(selectStart.lineIndex, startCol)
+            val end = chapter.getReadLength(endPage.index) +
+                    endPage.getPosByLineColumn(selectEnd.lineIndex, endCol) + endLen
+            if (end > start && start >= 0) startPage.chapterIndex to (start until end) else null
+        }.getOrNull()
+    }
+
     private fun isNativeEpubHit(x: Float, y: Float): Boolean {
         val last = lastRelativePageIndex()
         for (relativePos in 0..last) {

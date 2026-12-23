@@ -885,6 +885,12 @@ class ReadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         curPage.getSelectedReadPosition()
 
     /**
+     * 选区换算成 (章节 index, 章节内字符区间)，高亮用
+     */
+    fun getSelectionChapterRange(): Pair<Int, IntRange>? =
+        curPage.getSelectionChapterRange()
+
+    /**
      * @return 选择的文本
      */
     fun getSelectText(): String {

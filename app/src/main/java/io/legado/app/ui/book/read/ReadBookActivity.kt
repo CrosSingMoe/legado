@@ -1690,41 +1690,47 @@ class ReadBookActivity : BaseReadBookActivity(),
         val book = ReadBook.book
         val chapter = ReadBook.curTextChapter?.chapter
         if (book == null || chapter == null) return
-        // 选区只有页面坐标，这里用当前页的行文本反查章节偏移
-        val page = runCatching { binding.readView.getCurVisiblePage() }.getOrNull()
-        var start = -1
-        if (page != null) {
-            val firstLine = text.substringBefore("\n")
-            for (line in page.lines) {
-                val index = line.text.indexOf(firstLine)
-                if (index >= 0) {
-                    start = line.chapterPosition + index
-                    break
-                }
-            }
-        }
-        if (start < 0) {
+        // 选区坐标 → (章节, 字符区间)：不再拿选区文本去正文里 indexOf（跨页/净化差异会定位失败）
+        val selection = runCatching { binding.readView.getSelectionChapterRange() }.getOrNull()
+        val chapterIndex = selection?.first ?: chapter.index
+        val range = selection?.second ?: locateSelectionByText(text)
+        if (range == null) {
             toastOnUi(R.string.highlight_locate_failed)
             return
         }
         lifecycleScope.launch {
             val insertedId = io.legado.app.help.book.highlight.BookHighlightStore.addHighlight(
                 bookUrl = book.bookUrl,
-                chapterIndex = chapter.index,
-                chapterTitle = chapter.title,
-                startPos = start,
-                endPos = start + text.length,
+                chapterIndex = chapterIndex,
+                chapterTitle = if (chapterIndex == chapter.index) chapter.title else null,
+                startPos = range.first,
+                endPos = range.last + 1,
                 text = text
             )
-            io.legado.app.help.book.highlight.LocalHighlights.refresh(book.bookUrl, chapter.index)
+            io.legado.app.help.book.highlight.LocalHighlights.refresh(book.bookUrl, chapterIndex)
             binding.readView.invalidate()
             val highlight = io.legado.app.help.book.highlight.BookHighlightStore
-                .byChapter(book.bookUrl, chapter.index)
+                .byChapter(book.bookUrl, chapterIndex)
                 .firstOrNull { it.id == insertedId }
             if (highlight != null) {
                 showHighlightNoteDialog(highlight)
             }
         }
+    }
+
+    /** 兜底：拿选区第一个非空行去可见页的行文本里找（忽略行首尾空白） */
+    private fun locateSelectionByText(text: String): IntRange? {
+        val needle = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
+            ?: return null
+        val page = runCatching { binding.readView.getCurVisiblePage() }.getOrNull() ?: return null
+        for (line in page.lines) {
+            val index = line.text.indexOf(needle)
+            if (index >= 0) {
+                val start = line.chapterPosition + index
+                return start until (start + text.length)
+            }
+        }
+        return null
     }
 
 

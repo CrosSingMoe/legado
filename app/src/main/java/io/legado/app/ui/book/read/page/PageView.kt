@@ -2686,6 +2686,9 @@ class PageView(context: Context) : FrameLayout(context) {
     fun getSelectedReadPosition(): ReadSelectionPosition? =
         binding.contentTextView.getSelectedReadPosition()
 
+    fun getSelectionChapterRange(): Pair<Int, IntRange>? =
+        binding.contentTextView.getSelectionChapterRange()
+
     val selectStartPos get() = binding.contentTextView.selectStart
 
     fun selectedStartPage(): TextPage? = binding.contentTextView.selectedStartPage()
