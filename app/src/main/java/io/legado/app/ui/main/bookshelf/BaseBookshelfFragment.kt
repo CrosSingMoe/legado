@@ -283,6 +283,7 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
                     gridCoverWidth = AppConfig.bookshelfGridCoverWidth,
                     gridImmersive = AppConfig.bookshelfGridImmersive,
                     headerStyle = AppConfig.bookshelfHeaderStyle,
+                    bookCard = AppConfig.bookshelfBookCard,
                 ),
                 onPreviewMarginChange = ::previewBookshelfMargin,
                 onApply = { values ->
@@ -398,6 +399,10 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         val headerStyle = values.headerStyle.coerceIn(0, 2)
         if (AppConfig.bookshelfHeaderStyle != headerStyle) {
             AppConfig.bookshelfHeaderStyle = headerStyle
+            structureChanged = true
+        }
+        if (AppConfig.bookshelfBookCard != values.bookCard) {
+            AppConfig.bookshelfBookCard = values.bookCard
             structureChanged = true
         }
         if (notifyMain) {

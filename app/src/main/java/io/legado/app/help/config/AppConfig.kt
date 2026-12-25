@@ -400,6 +400,13 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(PreferKey.bookshelfHeaderStyle, value.coerceIn(0, 2))
         }
 
+    /** 书籍卡片：网格视图里每本书用卡片包一层（跟管理页卡片同款，走界面主题的卡片设置）。 */
+    var bookshelfBookCard: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.bookshelfBookCard, false)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.bookshelfBookCard, value)
+        }
+
     var saveTabPosition: Int
         get() = appCtx.getPrefInt(PreferKey.saveTabPosition, 0)
         set(value) {
@@ -2314,6 +2321,14 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(ThemeRuntimeKeys.menuAlpha(isNightTheme), value.coerceIn(0, 100))
         }
 
+    /** 菜单项（弹窗菜单里的每一行胶囊）不透明度（0~100，默认 100）。 */
+    var menuItemAlpha: Int
+        get() = appCtx.getPrefInt(ThemeRuntimeKeys.menuItemAlpha(isNightTheme), 100)
+            .coerceIn(0, 100)
+        set(value) {
+            appCtx.putPrefInt(ThemeRuntimeKeys.menuItemAlpha(isNightTheme), value.coerceIn(0, 100))
+        }
+
     /** 弹窗字号缩放系数（统一作用于所有弹窗的文字，1 = 原样） */
     var dialogFontScale: Float
         get() = appCtx.getPrefString(ThemeRuntimeKeys.dialogFontScale(isNightTheme), "1")
@@ -2353,6 +2368,13 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefString(ThemeRuntimeKeys.themeMenuBgColor(isNightTheme)).orEmpty()
         set(value) {
             appCtx.putPrefString(ThemeRuntimeKeys.themeMenuBgColor(isNightTheme), value)
+        }
+
+    /** 菜单项（弹窗菜单里的每一行胶囊）背景色（空 = 跟随 fieldSurface 推导） */
+    var menuItemBgColor: String
+        get() = appCtx.getPrefString(ThemeRuntimeKeys.menuItemBgColor(isNightTheme)).orEmpty()
+        set(value) {
+            appCtx.putPrefString(ThemeRuntimeKeys.menuItemBgColor(isNightTheme), value)
         }
 
     /** 卡片文字色（空 = 跟随主题文字色） */

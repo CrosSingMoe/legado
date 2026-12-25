@@ -25,10 +25,14 @@ import android.widget.AutoCompleteTextView
 import android.view.SubMenu
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.AppCompatSpinner
@@ -103,6 +107,8 @@ import io.legado.app.ui.widget.ModernActionPopup
 import io.legado.app.ui.widget.RoundedTagBarView
 import io.legado.app.ui.widget.SourceSelectDialog
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.constant.EventBus
+import io.legado.app.utils.observeEvent
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
@@ -206,6 +212,11 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private val composeDiscoverHasMore = mutableStateOf(true)
     private val composeDiscoverBookshelfVersion = mutableIntStateOf(0)
     private val composeDiscoverTopPadding = mutableIntStateOf(0)
+    /** 新版发现的分类标签/频道选择挪到内容区（跟列表一起滚走），不再塞在顶栏里 */
+    private val composeDiscoverTagItems = mutableStateListOf<DiscoverTagItem>()
+    private val composeDiscoverTagSelected = mutableIntStateOf(-1)
+    private val composeDiscoverSelectItems = mutableStateListOf<DiscoverTagItem>()
+    private val composeDiscoverSelectLabels = mutableStateListOf<String>()
     private val composeDiscoverLayoutMode = mutableIntStateOf(AppConfig.discoveryPageLayout)
     private val composeDiscoverListStyle = mutableIntStateOf(AppConfig.bookshelfListItemStyle)
     private val composeDiscoverScrollToTopSignal = mutableIntStateOf(0)
@@ -240,6 +251,11 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private var discoverRequestVersion = 0L
     private var discoverSourceVersion = 0L
     private var discoveryModeLoaded = false
+    /** 经典发现的搜索关键字（替换原来的 SearchView） */
+    private var classicSearchQuery by mutableStateOf("")
+    private var classicGroups by mutableStateOf(emptyList<String>())
+    /** 顶栏设置变更时 +1，触发 Compose 顶栏（经典/套件的「发现」标题行）重读 TopBarConfig */
+    private var topBarRefreshTick by mutableStateOf(0)
     private var modernTopOverlaySpace = -1
     private var discoverDefaultFiltersAppliedKey: String? = null
 
@@ -271,13 +287,17 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 binding.swipeRefreshLayout.isRefreshing = false
             } else {
                 if (!adapter.refreshExpandedIfNoKinds()) {
-                    upExploreData(searchView?.query?.toString())
+                    upExploreData(classicSearchQuery)
                 }
             }
         }
         binding.topBar.setMode(io.legado.app.ui.widget.MainTopBarView.Mode.DISCOVERY)
         binding.topBar.setSearchEntryVisible(true)
         binding.topBar.applyStatusBarPadding(withInitialPadding = true)
+        // 新版发现的搜索条换成统一的 Compose AppSearchField（跟书架/我的同一套搜索栏样式）
+        binding.topBar.setSearchBarContent {
+            DiscoverySearchField(onClick = { openDiscoverSearch() })
+        }
         binding.topBar.doOnLayout {
             updateModernTopBarOverlay()
         }
@@ -298,6 +318,12 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                     scrollToTopSignal = composeDiscoverScrollToTopSignal.intValue,
                     isLoading = composeDiscoverLoading.value,
                     hasMore = composeDiscoverHasMore.value,
+                    tagItems = composeDiscoverTagItems,
+                    selectedTagIndex = composeDiscoverTagSelected.intValue,
+                    selectItems = composeDiscoverSelectItems,
+                    selectLabels = composeDiscoverSelectLabels,
+                    onDiscoverTagClick = ::onDiscoverTagClick,
+                    onDiscoverSelectClick = ::showDiscoverSelectDialog,
                     isInBookshelf = { book ->
                         composeDiscoverBookshelfVersion.intValue
                         isInBookshelf(book)
@@ -310,14 +336,42 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 )
             }
         }
+        binding.composeClassicHeader.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        binding.composeClassicHeader.setContent {
+            LegadoComposeTheme {
+                val tick = topBarRefreshTick
+                val context = LocalContext.current
+                val config = remember(tick) {
+                    TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
+                }
+                DiscoverySearchHeader(
+                    topBarConfig = config,
+                    query = classicSearchQuery,
+                    onQueryChange = { query ->
+                        classicSearchQuery = query
+                        upExploreData(query)
+                    },
+                    showGroupButton = classicGroups.isNotEmpty(),
+                    onGroupClick = { showClassicGroupDialog() }
+                )
+            }
+        }
         binding.composeDiscoverySuite.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
         binding.composeDiscoverySuite.setContent {
             LegadoComposeTheme {
+                val tick = topBarRefreshTick
+                val context = LocalContext.current
+                val suiteTopBarConfig = remember(tick) {
+                    TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
+                }
                 val suiteConfig = composeSuiteConfig.value
                 val selectedSuite = selectedSuite(suiteConfig)
                 DiscoverySuiteHomeScreen(
+                    topBarConfig = suiteTopBarConfig,
                     selectedSuite = selectedSuite,
                     suites = suiteConfig.suites,
                     selectedSuiteId = composeSelectedSuiteId.value,
@@ -357,6 +411,13 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         upGroupsMenu()
     }
 
+    override fun observeLiveBus() {
+        super.observeLiveBus()
+        observeEvent<Boolean>(EventBus.TOP_BAR_CHANGED) {
+            topBarRefreshTick++
+        }
+    }
+
     private fun applyDiscoveryMode(loadData: Boolean = true) {
         val mode = AppConfig.discoveryPageMode
         val modern = mode == AppConfig.DISCOVERY_PAGE_MODE_MODERN
@@ -364,7 +425,9 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         discoveryPageMode = mode
         usingModernDiscovery = modern
         usingSuiteDiscovery = suite
-        binding.titleBar.isGone = modern || suite
+        binding.titleBar.isGone = true
+        binding.composeClassicHeader.isGone = modern || suite
+        binding.topBar.setSourceSearchLayout(modern)
         binding.llModernDiscovery.isVisible = modern
         binding.composeDiscoverySuite.isVisible = suite
         binding.rvFind.isGone = modern || suite
@@ -2036,7 +2099,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
 
     private fun updateDiscoverSearchButtonState() {
         val canSearch = !selectedDiscoverSource?.searchUrl.isNullOrBlank()
-        binding.topBar.searchButton.isVisible = canSearch && !binding.topBar.isRegularStyle()
+        binding.topBar.searchButton.isVisible = false
         binding.topBar.searchButton.isEnabled = canSearch
         binding.topBar.searchButton.alpha = if (canSearch) 1f else 0.45f
         binding.topBar.searchEntry.isEnabled = canSearch
@@ -2803,17 +2866,15 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private fun updateDiscoverSourceTitle() {
         val name = selectedDiscoverSourcePart?.bookSourceName
             ?: getString(R.string.discovery)
-        binding.topBar.setTitle(if (binding.topBar.isRegularStyle()) getString(R.string.discovery) else name)
-        binding.topBar.setSearchHint(name)
+        binding.topBar.setTitle(name)
+        binding.topBar.setSearchHint(getString(R.string.search))
         renderDiscoverSourceSelector()
         binding.topBar.post(::updateDiscoverSourceNameWidth)
     }
 
     private fun renderDiscoverSourceSelector() {
-        binding.topBar.setPrimaryItems(
-            discoverSources.map { RoundedTagBarView.Item(it.bookSourceName) },
-            discoverSources.indexOfFirst { it.bookSourceUrl == selectedDiscoverSourcePart?.bookSourceUrl }
-        )
+        // 书源选择收到标题行里（点标题 → 弹窗切换），不再用横向 chips 左右滑
+        binding.topBar.setPrimaryItems(emptyList(), -1)
     }
 
     private fun refreshModernDiscoverKinds() {
@@ -3198,9 +3259,11 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             selectedDiscoverTagIndex = -1
             selectedDiscoverUrlIndex = -1
             binding.topBar.tagsBar.submitItems(emptyList(), -1)
+            syncComposeDiscoverTags()
             return
         }
-        binding.topBar.showTags(true)
+        // 分类标签不再放进顶栏（顶栏高度要跟其它页一致）；改由内容区顶部渲染，上滑跟着列表滚走
+        binding.topBar.showTags(false)
         selectedDiscoverTagIndex = selectedIndex.coerceIn(-1, items.lastIndex)
         selectedDiscoverUrlIndex = if (selectedDiscoverTagIndex in items.indices && !items[selectedDiscoverTagIndex].isButton) {
             selectedDiscoverTagIndex
@@ -3211,22 +3274,44 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             items.map { RoundedTagBarView.Item(it.text, if (it.isButton) 0.9f else 1f) },
             selectedDiscoverTagIndex
         )
+        syncComposeDiscoverTags()
+    }
+
+    private fun syncComposeDiscoverTags() {
+        composeDiscoverTagItems.clear()
+        composeDiscoverTagItems.addAll(discoverTagItems)
+        composeDiscoverTagSelected.intValue = selectedDiscoverTagIndex
+    }
+
+    /** 内容区里的分类标签点击：跟原来顶栏 tagsBar 的点击逻辑一致 */
+    private fun onDiscoverTagClick(index: Int, item: DiscoverTagItem) {
+        if (item.role == DiscoverTagItem.Role.Toggle) {
+            handleDiscoverToggleTag(index, item)
+            return
+        }
+        if (item.isButton) {
+            handleDiscoverButtonTag(item)
+            return
+        }
+        selectDiscoverTag(index, item, selectTab = true)
     }
 
     private fun renderDiscoverSelects(items: List<DiscoverTagItem>) {
         discoverSelectItems.clear()
         discoverSelectItems.addAll(items)
+        composeDiscoverSelectItems.clear()
+        composeDiscoverSelectItems.addAll(items)
+        composeDiscoverSelectLabels.clear()
+        composeDiscoverSelectLabels.addAll(items.map { "${it.text}: ${currentDiscoverSelectValue(it)}" })
         if (items.isEmpty()) {
             binding.topBar.showSelects(false)
             binding.topBar.selectsBar.submitItems(emptyList(), -1)
             return
         }
-        binding.topBar.showSelects(true)
+        // 频道选择（GlobalSelect）同样挪去内容区，顶栏里不再画这两行
+        binding.topBar.showSelects(false)
         binding.topBar.selectsBar.submitItems(
-            items.map {
-                val value = currentDiscoverSelectValue(it)
-                RoundedTagBarView.Item("${it.text}: $value", 1f)
-            },
+            composeDiscoverSelectLabels.map { RoundedTagBarView.Item(it, 1f) },
             -1
         )
     }
@@ -3286,6 +3371,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private fun selectDiscoverTabByCode(index: Int, smooth: Boolean) {
         if (index !in discoverTagItems.indices) return
         binding.topBar.tagsBar.setSelectedIndex(index, smooth)
+        composeDiscoverTagSelected.intValue = index
     }
 
     private fun selectDiscoverTag(index: Int, item: DiscoverTagItem, selectTab: Boolean) {
@@ -3574,6 +3660,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 .collect {
                     groups.clear()
                     groups.addAll(it)
+                    classicGroups = it.toList()
                     upGroupsMenu()
                     delay(DISCOVERY_CLASSIC_FLOW_COALESCE_DELAY_MS)
                 }
@@ -3604,7 +3691,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 AppLog.put("发现页面更新数据出错", it)
             }.conflate().flowOn(IO).collect {
                 binding.swipeRefreshLayout.isRefreshing = false
-                binding.tvEmptyMsg.isGone = it.isNotEmpty() || (searchView?.query?.isNotEmpty() == true)
+                binding.tvEmptyMsg.isGone = it.isNotEmpty() || classicSearchQuery.isNotEmpty()
                 adapter.setItems(it, diffItemCallBack)
                 delay(DISCOVERY_CLASSIC_FLOW_COALESCE_DELAY_MS)
             }
@@ -3662,6 +3749,19 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         super.onDestroyView()
     }
 
+    private fun showClassicGroupDialog() {
+        val ctx = context ?: return
+        val items = buildList<CharSequence> {
+            add(getString(R.string.all))
+            addAll(classicGroups)
+        }
+        ctx.selector(getString(R.string.group), items) { _, which ->
+            val target = if (which <= 0) "" else classicGroups.getOrNull(which - 1).orEmpty()
+            classicSearchQuery = if (target.isBlank()) "" else "group:$target"
+            upExploreData(classicSearchQuery)
+        }
+    }
+
     private fun upGroupsMenu() = groupsMenu?.transaction { subMenu ->
         subMenu.removeGroup(R.id.menu_group_text)
         groups.forEach {
@@ -3676,7 +3776,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         super.onCompatOptionsItemSelected(item)
         if (usingModernDiscovery || usingSuiteDiscovery) return
         if (item.groupId == R.id.menu_group_text) {
-            searchView?.setQuery("group:${item.title}", true) ?: upExploreData("group:${item.title}")
+            classicSearchQuery = "group:${item.title}"
+            upExploreData(classicSearchQuery)
         }
     }
 
@@ -3762,6 +3863,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 discoverTagItems.map { RoundedTagBarView.Item(it.text, if (it.isButton) 0.9f else 1f) },
                 selectedDiscoverTagIndex
             )
+            syncComposeDiscoverTags()
         }
         handleDiscoverButtonTag(updated)
     }

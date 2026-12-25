@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +27,7 @@ import io.legado.app.databinding.FragmentBookshelf1Binding
 import io.legado.app.help.book.BookGroupHelper
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.TopBarConfig
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.titleTextColor
 import io.legado.app.lib.theme.transparentNavBar
@@ -73,6 +75,8 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     private val groupShelfCache = hashMapOf<Long, List<BookShelfDisplay>>()
     private var currentGroupIndex = 0
     private var structureVersion = 0
+    /** 顶栏设置变更时 +1，触发 Compose 顶栏重读 TopBarConfig */
+    private var topBarRefreshTick by mutableStateOf(0)
 
     private var headerTitle by mutableStateOf("")
     private var headerCount by mutableStateOf(0)
@@ -130,13 +134,14 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         )
         binding.composeBookshelfHeader.setContent {
             val context = LocalContext.current
+            val topBarTick = topBarRefreshTick
+            val topBarConfig = remember(topBarTick) {
+                TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
+            }
             val isEInk = AppConfig.isEInkMode
             val transparentBar = !isEInk && context.transparentNavBar
-            val barColor = when {
-                isEInk -> Color.White
-                transparentBar -> Color.Transparent
-                else -> Color(context.primaryColor)
-            }
+            // 默认顶栏样式下底色统一透明（与发现/订阅/统计/我的对齐）；壁纸/常规顶栏背景交给 MainTopBarBackdrop
+            val barColor = if (isEInk) Color.White else Color.Transparent
             val contentColor = if (isEInk) Color.Black else Color(context.titleTextColor)
             val secondaryColor = contentColor.copy(alpha = 0.66f)
             val searchBarColor = if (transparentBar || isEInk) {
@@ -147,6 +152,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
             BookshelfHeaderBar(
                 title = headerTitle.ifBlank { getString(R.string.bookshelf) },
                 bookCount = headerCount,
+                topBarConfig = topBarConfig,
                 backgroundColor = barColor,
                 contentColor = contentColor,
                 secondaryColor = secondaryColor,
@@ -391,6 +397,9 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         }
         observeEvent<String>(EventBus.BOOKSHELF_STRUCTURE_CHANGED) {
             rebuildBookshelfContent()
+        }
+        observeEvent<Boolean>(EventBus.TOP_BAR_CHANGED) {
+            topBarRefreshTick++
         }
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.legado.app.help.config.AppConfig
@@ -58,17 +59,21 @@ fun BookListCardSurface(
     content: @Composable RowScope.(BookListCardMetrics) -> Unit
 ) {
     val palette = renderConfig.palette
+    val bookCard = AppConfig.bookshelfBookCard
+    val cardMode = rounded || bookCard
     val metrics = if (rounded) {
         renderConfig.roundedCardMetrics(compact)
     } else {
         renderConfig.classicCardMetrics(compact)
     }
     val customCorner = AppConfig.cardCorner.takeIf { it >= 0 }?.dp
-    val shape = if (customCorner != null) {
-        RoundedCornerShape(customCorner)
-    } else {
-        RoundedCornerShape(if (rounded) palette.panelRadius else metrics.cornerRadius)
+    val shapeCorner = when {
+        customCorner != null -> customCorner
+        cardMode -> palette.panelRadius
+        else -> metrics.cornerRadius
     }
+    val shape = RoundedCornerShape(shapeCorner)
+    val panelRadiusPx = with(LocalDensity.current) { shapeCorner.toPx() }
     val padH = AppConfig.cardPaddingH.takeIf { it >= 0 }?.dp ?: metrics.horizontalPadding
     val padV = AppConfig.cardPaddingV.takeIf { it >= 0 }?.dp ?: metrics.verticalPadding
     val cardBorder = AppConfig.cardBorder
@@ -77,12 +82,12 @@ fun BookListCardSurface(
             .fillMaxWidth()
             .clip(shape)
             .then(
-                if (rounded) {
+                if (cardMode) {
                     Modifier.appSettingPanelBackground(
                         normalColor = palette.rowColor,
                         panelImage = renderConfig.panelImage,
                         borderColor = palette.borderColor,
-                        radiusPx = palette.panelRadiusPx
+                        radiusPx = panelRadiusPx
                     )
                 } else {
                     Modifier

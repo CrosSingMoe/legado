@@ -185,6 +185,8 @@ class ThemePackageEditView(context: Context) {
     val rowMenuBgColor = row(llMenuGroup)
     val rowMenuBlur = row(llMenuGroup)
     val rowMenuAlpha = row(llMenuGroup)
+    val rowMenuItemBgColor = row(llMenuGroup)
+    val rowMenuItemAlpha = row(llMenuGroup)
 
     // 壁纸
     val rowMainBackground = row(llWallpaperGroup)

@@ -478,6 +478,9 @@ object ThemeConfig {
             config.menuAlpha?.let {
                 context.putPrefInt(ThemeRuntimeKeys.menuAlpha(isNightTheme), it.coerceIn(0, 100))
             }
+            config.menuItemAlpha?.let {
+                context.putPrefInt(ThemeRuntimeKeys.menuItemAlpha(isNightTheme), it.coerceIn(0, 100))
+            }
             config.dialogFontScale?.let {
                 context.putPrefString(
                     ThemeRuntimeKeys.dialogFontScale(isNightTheme),
@@ -748,11 +751,15 @@ object ThemeConfig {
         menuAlpha = stored?.menuAlpha ?: context.themeAlphaOrDefault(
             ThemeRuntimeKeys.menuAlpha(false)
         ),
+        menuItemAlpha = stored?.menuItemAlpha ?: context.themeAlphaOrDefault(
+            ThemeRuntimeKeys.menuItemAlpha(false)
+        ),
                 dialogFontScale = stored?.dialogFontScale ?: context.themeDialogFontScale(false),
                 uiSecondTextColor = stored?.uiSecondTextColor ?: context.getPrefString(ThemeRuntimeKeys.uiSecondTextColor(false) )?.takeIf { it.isNotBlank() },
                 themeDividerColor = stored?.themeDividerColor ?: context.getPrefString(ThemeRuntimeKeys.themeDividerColor(false) )?.takeIf { it.isNotBlank() },
                 themeDialogBgColor = stored?.themeDialogBgColor ?: context.getPrefString(ThemeRuntimeKeys.themeDialogBgColor(false) )?.takeIf { it.isNotBlank() },
                 themeMenuBgColor = stored?.themeMenuBgColor ?: context.getPrefString(ThemeRuntimeKeys.themeMenuBgColor(false) )?.takeIf { it.isNotBlank() },
+                menuItemBgColor = stored?.menuItemBgColor ?: context.getPrefString(ThemeRuntimeKeys.menuItemBgColor(false) )?.takeIf { it.isNotBlank() },
                 cardTextColor = stored?.cardTextColor ?: context.getPrefString(ThemeRuntimeKeys.cardTextColor(false) )?.takeIf { it.isNotBlank() },
                 inputBgColor = stored?.inputBgColor ?: context.getPrefString(ThemeRuntimeKeys.inputBgColor(false) )?.takeIf { it.isNotBlank() },
                 inputBorderColor = stored?.inputBorderColor ?: context.getPrefString(ThemeRuntimeKeys.inputBorderColor(false) )?.takeIf { it.isNotBlank() },
@@ -839,11 +846,15 @@ object ThemeConfig {
                 uiCornerScale = stored?.uiCornerScale ?: context.themeUiCornerScale(true),
                 uiLayoutAlpha = stored?.uiLayoutAlpha ?: context.themeUiLayoutAlpha(true),
                 dialogAlpha = stored?.dialogAlpha ?: context.themeDialogAlpha(true),
+                menuItemAlpha = stored?.menuItemAlpha ?: context.themeAlphaOrDefault(
+                    ThemeRuntimeKeys.menuItemAlpha(true)
+                ),
                 dialogFontScale = stored?.dialogFontScale ?: context.themeDialogFontScale(true),
                 uiSecondTextColor = stored?.uiSecondTextColor ?: context.getPrefString(ThemeRuntimeKeys.uiSecondTextColor(true) )?.takeIf { it.isNotBlank() },
                 themeDividerColor = stored?.themeDividerColor ?: context.getPrefString(ThemeRuntimeKeys.themeDividerColor(true) )?.takeIf { it.isNotBlank() },
                 themeDialogBgColor = stored?.themeDialogBgColor ?: context.getPrefString(ThemeRuntimeKeys.themeDialogBgColor(true) )?.takeIf { it.isNotBlank() },
                 themeMenuBgColor = stored?.themeMenuBgColor ?: context.getPrefString(ThemeRuntimeKeys.themeMenuBgColor(true) )?.takeIf { it.isNotBlank() },
+                menuItemBgColor = stored?.menuItemBgColor ?: context.getPrefString(ThemeRuntimeKeys.menuItemBgColor(true) )?.takeIf { it.isNotBlank() },
                 cardTextColor = stored?.cardTextColor ?: context.getPrefString(ThemeRuntimeKeys.cardTextColor(true) )?.takeIf { it.isNotBlank() },
                 inputBgColor = stored?.inputBgColor ?: context.getPrefString(ThemeRuntimeKeys.inputBgColor(true) )?.takeIf { it.isNotBlank() },
                 inputBorderColor = stored?.inputBorderColor ?: context.getPrefString(ThemeRuntimeKeys.inputBorderColor(true) )?.takeIf { it.isNotBlank() },
@@ -905,11 +916,13 @@ object ThemeConfig {
         searchFieldAlpha = config.searchFieldAlpha ?: stored.searchFieldAlpha,
         inputFieldAlpha = config.inputFieldAlpha ?: stored.inputFieldAlpha,
         menuAlpha = config.menuAlpha ?: stored.menuAlpha,
+        menuItemAlpha = config.menuItemAlpha ?: stored.menuItemAlpha,
             dialogFontScale = config.dialogFontScale ?: stored.dialogFontScale,
             uiSecondTextColor = config.uiSecondTextColor ?: stored.uiSecondTextColor,
             themeDividerColor = config.themeDividerColor ?: stored.themeDividerColor,
             themeDialogBgColor = config.themeDialogBgColor ?: stored.themeDialogBgColor,
             themeMenuBgColor = config.themeMenuBgColor ?: stored.themeMenuBgColor,
+            menuItemBgColor = config.menuItemBgColor ?: stored.menuItemBgColor,
             cardTextColor = config.cardTextColor ?: stored.cardTextColor,
             inputBgColor = config.inputBgColor ?: stored.inputBgColor,
             inputBorderColor = config.inputBorderColor ?: stored.inputBorderColor,
@@ -1002,6 +1015,10 @@ object ThemeConfig {
         context.putOrClearThemeColor(
             ThemeRuntimeKeys.themeMenuBgColor(isNightTheme),
             config.themeMenuBgColor ?: tokens?.card
+        )
+        context.putOrClearThemeColor(
+            ThemeRuntimeKeys.menuItemBgColor(isNightTheme),
+            config.menuItemBgColor
         )
         context.putOrClearThemeColor(
             ThemeRuntimeKeys.cardTextColor(isNightTheme),
@@ -1369,11 +1386,13 @@ object ThemeConfig {
         var searchFieldAlpha: Int? = null,
         var inputFieldAlpha: Int? = null,
         var menuAlpha: Int? = null,
+        var menuItemAlpha: Int? = null,
         var dialogFontScale: Float? = null,
         var uiSecondTextColor: String? = null,
         var themeDividerColor: String? = null,
         var themeDialogBgColor: String? = null,
         var themeMenuBgColor: String? = null,
+        var menuItemBgColor: String? = null,
         var cardTextColor: String? = null,
         var inputBgColor: String? = null,
         var inputBorderColor: String? = null,
@@ -1452,11 +1471,13 @@ object ThemeConfig {
             "searchFieldAlpha" to searchFieldAlpha,
             "inputFieldAlpha" to inputFieldAlpha,
             "menuAlpha" to menuAlpha,
+            "menuItemAlpha" to menuItemAlpha,
             "dialogFontScale" to dialogFontScale,
             "uiSecondTextColor" to uiSecondTextColor,
             "themeDividerColor" to themeDividerColor,
             "themeDialogBgColor" to themeDialogBgColor,
             "themeMenuBgColor" to themeMenuBgColor,
+            "menuItemBgColor" to menuItemBgColor,
             "cardTextColor" to cardTextColor,
             "inputBgColor" to inputBgColor,
             "inputBorderColor" to inputBorderColor,

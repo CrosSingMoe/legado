@@ -37,10 +37,22 @@ import io.legado.app.data.dao.BookShelfDisplay
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.databinding.FragmentBooksBinding
+import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.BookTagHelper
+import io.legado.app.help.book.isLocal
+import io.legado.app.help.config.LocalConfig
+import io.legado.app.lib.dialogs.alert
+import io.legado.app.model.AutoTask
+import io.legado.app.model.CacheBook
+import io.legado.app.model.SourceCallBack
+import io.legado.app.model.localBook.LocalBook
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
+import kotlinx.coroutines.flow.first
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.ui.book.info.BookInfoNavigator
+import io.legado.app.ui.widget.ModernActionPopup
 import io.legado.app.ui.main.MainViewModel
 import io.legado.app.ui.main.bookshelf.BookshelfGridSettings
 import io.legado.app.ui.main.bookshelf.BookshelfLayoutParams
@@ -117,6 +129,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
     private val useComposeList get() = !BookshelfGridSettings.isGrid()
     private val useComposeGrid get() = BookshelfGridSettings.isGrid()
     private var composeItems by mutableStateOf<List<BookshelfItemUi>>(emptyList())
+    private var itemActionMenuPopup: io.legado.app.ui.widget.ModernActionPopup.Handle? = null
     private var shelfDisplays: List<BookShelfDisplay> = emptyList()
     private var composeCanScrollBackward by mutableStateOf(false)
     private var composeScrollToTopTick by mutableStateOf(0)
@@ -262,7 +275,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
             lifecycle = viewLifecycleOwner.lifecycle,
             onClick = ::onComposeItemClick,
             onLongClick = ::onComposeItemLongClick,
-            onMoreClick = ::onComposeItemLongClick,
+            onMoreClick = ::onComposeItemMoreClick,
         )
     }
 
@@ -341,7 +354,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
             lifecycle = viewLifecycleOwner.lifecycle,
             onClick = ::onComposeItemClick,
             onLongClick = ::onComposeItemLongClick,
-            onMoreClick = ::onComposeItemLongClick,
+            onMoreClick = ::onComposeItemMoreClick,
         )
     }
 
@@ -575,18 +588,128 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
     }
 
     private fun onComposeItemLongClick(item: BookshelfItemUi) {
+        showBookActionMenu(item, requireView())
+    }
+
+    /** 书籍卡片右侧「更多」：锚点用那个按钮自己的 view，菜单紧贴按钮弹 */
+    private fun onComposeItemMoreClick(item: BookshelfItemUi, anchor: View) {
+        showBookActionMenu(item, anchor)
+    }
+
+    private fun showBookActionMenu(item: BookshelfItemUi, anchor: View) {
         val bookUrl = (item as? BookshelfBookItemUi)?.display?.bookUrl ?: return
         val pinned = bookUrl in AppConfig.bookshelfPinnedBooks
-        val actions = listOf(
-            if (pinned) getString(R.string.bookshelf_unpin) else getString(R.string.bookshelf_pin),
-            getString(R.string.book_info)
-        )
-        activity?.selector(actions) { _, _, index ->
-            when (index) {
-                0 -> togglePin(bookUrl)
-                else -> lifecycleScope.launch {
+        val actions = buildList {
+            add(ModernActionPopup.Action(
+                title = if (pinned) getString(R.string.bookshelf_unpin) else getString(R.string.bookshelf_pin)
+            ) { togglePin(bookUrl) })
+            add(ModernActionPopup.Action(getString(R.string.book_info)) {
+                lifecycleScope.launch {
                     val book = withContext(IO) { appDb.bookDao.getBook(bookUrl) } ?: return@launch
                     openBookInfo(book)
+                }
+            })
+            add(ModernActionPopup.Action(getString(R.string.delete)) { confirmDeleteBook(bookUrl) })
+            add(ModernActionPopup.Action("多选") {
+                startActivity<io.legado.app.ui.book.manage.BookshelfManageActivity> {
+                    putExtra("groupId", groupId)
+                }
+            })
+            add(ModernActionPopup.Action(getString(R.string.action_download)) { downloadBook(bookUrl) })
+            add(ModernActionPopup.Action(getString(R.string.clear_cache)) { clearBookCache(bookUrl) })
+            add(ModernActionPopup.Action(getString(R.string.export)) { exportBook(bookUrl) })
+            add(ModernActionPopup.Action("贴标签") { editBookTag(bookUrl) })
+            add(ModernActionPopup.Action(getString(R.string.move_to_group)) { moveBookToGroup(bookUrl) })
+        }
+        // 菜单按字数从少到多排（字少的在前，字多的在后）
+        itemActionMenuPopup = ModernActionPopup.show(anchor, actions.sortedBy { it.title.length }, itemActionMenuPopup)
+    }
+
+    /** 删除这本书（跟书架管理页一个流程：确认 → 删库 → 通知书源 → 重整书架） */
+    private fun confirmDeleteBook(bookUrl: String) {
+        lifecycleScope.launch {
+            val book = withContext(IO) { appDb.bookDao.getBook(bookUrl) } ?: return@launch
+            alert(title = getString(R.string.delete), message = getString(R.string.sure_del)) {
+                yesButton {
+                    lifecycleScope.launch {
+                        val source = withContext(IO) { appDb.bookSourceDao.getBookSource(book.origin) }
+                        SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, source, book)
+                        withContext(IO) {
+                            AutoTask.delete(AutoTask.bookTaskId(book.bookUrl))
+                            book.delete()
+                            if (book.isLocal) {
+                                LocalBook.deleteBook(book, LocalConfig.deleteBookOriginal)
+                            }
+                        }
+                        upRecyclerData()
+                    }
+                }
+                noButton()
+            }
+        }
+    }
+
+    /** 下载（离线缓存）这本书 */
+    private fun downloadBook(bookUrl: String) {
+        lifecycleScope.launch {
+            val book = withContext(IO) { appDb.bookDao.getBook(bookUrl) } ?: return@launch
+            CacheBook.start(requireContext(), book, book.durChapterIndex, book.lastChapterIndex)
+            toastOnUi(R.string.download_start)
+        }
+    }
+
+    /** 清理这本书的缓存（跟书架管理页的「清理缓存」同一个实现） */
+    private fun clearBookCache(bookUrl: String) {
+        lifecycleScope.launch {
+            val book = withContext(IO) { appDb.bookDao.getBook(bookUrl) } ?: return@launch
+            withContext(IO) { BookHelp.clearCache(book) }
+            toastOnUi(R.string.clear_cache_success)
+        }
+    }
+
+    /** 导出：打开缓存/导出页（按当前分组） */
+    private fun exportBook(bookUrl: String) {
+        startActivity<io.legado.app.ui.book.cache.CacheActivity> {
+            putExtra("groupId", groupId)
+        }
+    }
+
+    /** 贴标签：编辑这本书的 customTag */
+    private fun editBookTag(bookUrl: String) {
+        lifecycleScope.launch {
+            val book = withContext(IO) { appDb.bookDao.getBook(bookUrl) } ?: return@launch
+            showComposeTextInputDialog(
+                title = "贴标签",
+                hint = "多个标签用空格或逗号分隔",
+                initialValue = BookTagHelper.parse(book.customTag).joinToString(" "),
+            ) { input ->
+                val tags = input.split(',', '，', ' ')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                book.customTag = BookTagHelper.join(tags)
+                lifecycleScope.launch {
+                    withContext(IO) { appDb.bookDao.updateCustomTag(bookUrl, book.customTag) }
+                    upRecyclerData()
+                }
+            }
+        }
+    }
+
+    /** 移入分组：弹一个分组列表选 */
+    private fun moveBookToGroup(bookUrl: String) {
+        lifecycleScope.launch {
+            val groups = withContext(IO) { appDb.bookGroupDao.flowSelect().first() }
+            showComposeChoiceListDialog(
+                title = getString(R.string.move_to_group),
+                labels = groups.map { it.groupName }
+            ) { index ->
+                val group = groups.getOrNull(index) ?: return@showComposeChoiceListDialog
+                lifecycleScope.launch {
+                    withContext(IO) {
+                        val book = appDb.bookDao.getBook(bookUrl) ?: return@withContext
+                        appDb.bookDao.update(book.copy(group = group.groupId))
+                    }
+                    upRecyclerData()
                 }
             }
         }

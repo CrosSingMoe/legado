@@ -341,6 +341,7 @@ fun AppManagementListRow(
     onToggleSelection: (() -> Unit)? = null,
     switchChecked: Boolean? = null,
     onSwitchChange: ((Boolean) -> Unit)? = null,
+    switchEnabled: Boolean = true,
     titleMaxLines: Int = 2,
     subtitleMaxLines: Int = 1,
     minHeight: Dp = 0.dp,
@@ -417,7 +418,8 @@ fun AppManagementListRow(
                 LegadoMiuixSwitch(
                     checked = switchChecked,
                     onCheckedChange = onSwitchChange,
-                    palette = palette.miuix
+                    palette = palette.miuix,
+                    enabled = switchEnabled
                 )
             }
             onEdit?.let {

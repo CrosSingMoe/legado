@@ -1,5 +1,6 @@
 package io.legado.app.ui.main.bookshelf.compose
 
+import android.view.View
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,6 +40,7 @@ import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.rememberThemeUiPalette
 import io.legado.app.lib.theme.titleTypeface
 import io.legado.app.lib.theme.titleTextColor
+import io.legado.app.ui.widget.compose.appSettingPanelBackground
 import io.legado.app.utils.toTimeAgo
 
 sealed interface BookshelfItemUi {
@@ -154,7 +157,7 @@ fun BookshelfGridItem(
     lifecycle: Lifecycle? = null,
     onClick: (BookshelfItemUi) -> Unit,
     onLongClick: (BookshelfItemUi) -> Unit,
-    onMoreClick: ((BookshelfItemUi) -> Unit)? = null
+    onMoreClick: ((BookshelfItemUi, View) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val themeSignature = rememberThemeUiPalette().signature
@@ -169,9 +172,29 @@ fun BookshelfGridItem(
     // 主题里的「卡片左右/上下内边距」在网格布局也要生效（默认仍是 4dp）
     val gridPadH = AppConfig.cardPaddingH.takeIf { it >= 0 }?.dp ?: 4.dp
     val gridPadV = AppConfig.cardPaddingV.takeIf { it >= 0 }?.dp ?: 4.dp
+    // 书籍卡片开关：网格视图里每本书额外包一层卡片（跟管理页卡片同款，走界面主题卡片设置）
+    val bookCard = AppConfig.bookshelfBookCard
+    val cardPalette = if (bookCard) rememberBookshelfListRenderConfig() else null
+    val cardCornerDp = AppConfig.cardCorner.takeIf { it >= 0 }?.dp
+        ?: cardPalette?.palette?.panelRadius
+    val cardRadiusPx = cardCornerDp?.let { with(LocalDensity.current) { it.toPx() } } ?: 0f
+    val cardModifier = if (cardPalette != null && cardCornerDp != null) {
+        Modifier
+            .padding(horizontal = 4.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(cardCornerDp))
+            .appSettingPanelBackground(
+                normalColor = cardPalette.palette.rowColor,
+                panelImage = cardPalette.panelImage,
+                borderColor = cardPalette.palette.borderColor,
+                radiusPx = cardRadiusPx
+            )
+    } else {
+        Modifier
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(cardModifier)
             .combinedClickable(
                 onClick = { onClick(item) },
                 onLongClick = { onLongClick(item) }

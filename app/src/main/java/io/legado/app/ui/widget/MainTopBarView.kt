@@ -21,6 +21,7 @@ import android.widget.Space
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatImageButton
 import androidx.appcompat.widget.AppCompatImageView
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,7 @@ import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.widget.compose.ComposeThemeImageLayer
 import io.legado.app.ui.widget.compose.ComposeThemeImageCrop
 import io.legado.app.ui.widget.compose.ComposeThemeImageState
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.utils.ImageTypeUtils
 import io.legado.app.utils.StatusBarInsetAware
 
@@ -96,6 +98,19 @@ class MainTopBarView @JvmOverloads constructor(
     private var tagsBarRequested = false
     private var filtersExpanded = false
     private var searchEntryRequested = true
+    /** 发现页新版布局：标题行（书源名+下拉，点开弹窗）+ 下面单独一行搜索框 */
+    private var sourceSearchLayout = false
+    private val searchRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        visibility = View.GONE
+    }
+    /** 发现页新版的搜索条用 Compose 的 AppSearchField（跟书架/我的同一个搜索栏、吃界面主题搜索栏设置） */
+    private val searchComposeView = ComposeView(context).apply {
+        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+        visibility = View.GONE
+    }
+    private var searchBarContent: (@Composable () -> Unit)? = null
     private var onHeightChanged: (() -> Unit)? = null
     private var onFilterExpandedChanged: ((Boolean) -> Unit)? = null
     private var statusBarInsetTop: Int = 0
@@ -140,6 +155,7 @@ class MainTopBarView @JvmOverloads constructor(
             )
         )
         contentLayout.addView(titleRow)
+        contentLayout.addView(searchRow)
         searchEntryText.typeface = context.uiTypeface()
         contentLayout.addView(primaryFilterRow.apply {
             orientation = LinearLayout.HORIZONTAL
@@ -197,6 +213,49 @@ class MainTopBarView @JvmOverloads constructor(
     fun setSearchEntryVisible(visible: Boolean) {
         if (searchEntryRequested == visible) return
         searchEntryRequested = visible
+        applyTopBarStyle(force = true)
+    }
+
+    /**
+     * 发现页新版：标题行显示当前书源（点击弹窗换源），搜索框单独一行放到标题行下面。
+     * 关掉时恢复 titleRow 里 searchEntry 原始位置。
+     */
+    fun setSourceSearchLayout(enabled: Boolean) {
+        if (sourceSearchLayout == enabled) return
+        sourceSearchLayout = enabled
+        if (enabled) {
+            (searchEntry.parent as? ViewGroup)?.removeView(searchEntry)
+            searchRow.addView(
+                searchEntry,
+                LayoutParams(
+                    LayoutParams.MATCH_PARENT,
+                    resources.getDimensionPixelSize(R.dimen.bookshelf_title_select_height)
+                )
+            )
+        } else {
+            searchRow.removeView(searchEntry)
+            titleRow.addView(
+                searchEntry,
+                0,
+                LayoutParams(0, resources.getDimensionPixelSize(R.dimen.bookshelf_title_select_height), 1f)
+            )
+            searchRow.visibility = View.GONE
+            searchComposeView.visibility = View.GONE
+        }
+        applyTopBarStyle(force = true)
+    }
+
+    /**
+     * 用 Compose 的 AppSearchField 替换发现页新版搜索行的 View 搜索条。
+     * 传 null 用回原来的 searchEntry。
+     */
+    fun setSearchBarContent(content: (@Composable () -> Unit)?) {
+        searchBarContent = content
+        if (content != null) {
+            searchComposeView.setContent {
+                LegadoComposeTheme { content() }
+            }
+        }
         applyTopBarStyle(force = true)
     }
 
@@ -313,10 +372,10 @@ class MainTopBarView @JvmOverloads constructor(
         if (resetFilters && (force || signatureChanged)) {
             filtersExpanded = config.style == TopBarConfig.STYLE_REGULAR && config.expandFiltersByDefault
         }
-        if (config.style == TopBarConfig.STYLE_REGULAR) {
-            applyRegularStyle(config)
-        } else {
-            applyDefaultStyle()
+        when {
+            sourceSearchLayout -> applySourceSearchLayoutStyle(config)
+            config.style == TopBarConfig.STYLE_REGULAR -> applyRegularStyle(config)
+            else -> applyDefaultStyle()
         }
         updatePrimaryBarVisibility()
         updateFilterBarsVisibility()
@@ -368,6 +427,7 @@ class MainTopBarView @JvmOverloads constructor(
         val showSearch = config.showSearchInDefaultStyle || isFloatingSearchHidden()
         searchEntry.isVisible = false
         titleSelect.isVisible = true
+        titleSelect.setPadding(0, 0, 0, 0)
         titleSpacer.isVisible = true
         if (mode == Mode.BOOKSHELF) {
             searchButton.isVisible = showSearch
@@ -397,6 +457,57 @@ class MainTopBarView @JvmOverloads constructor(
         tagsBar.setSelectedBackgroundVisible(true)
     }
 
+    /**
+     * 发现页新版：默认顶栏那套标题行（书名/书源名 + ▾，点击弹窗）+ 标题行下面单独一行搜索框。
+     * 背景仍然跟 TopBarConfig 走（常规顶栏画壁纸/圆角，默认顶栏沿用透明底）。
+     */
+    private fun applySourceSearchLayoutStyle(config: TopBarConfig.Config) {
+        applyDefaultStyle()
+        val horizontal = resources.getDimensionPixelSize(R.dimen.bookshelf_tag_bar_margin_horizontal)
+        val regular = config.style == TopBarConfig.STYLE_REGULAR
+        val topPadding = if (regular) 5.dp else resources.getDimensionPixelSize(R.dimen.bookshelf_title_row_margin_top)
+        val titleHeight = if (regular) {
+            resources.getDimensionPixelSize(R.dimen.top_bar_regular_action_size)
+        } else {
+            resources.getDimensionPixelSize(R.dimen.bookshelf_title_select_height)
+        }
+        // 顶栏高度对齐书架/我的：状态栏 + 顶距(默认 8 / 常规 5) + 标题行(42 / 36) + 间隔 6 + 搜索框 38 + 底距 8
+        contentLayout.setPadding(horizontal, statusBarInsetTop + topPadding, horizontal, 8.dp)
+        if (regular) {
+            renderBackgroundLayer(config, TopBarConfig.cornerRadius(context, config))
+        } else {
+            renderBackgroundLayer(null, 0f)
+        }
+        titleRow.setPadding(0, 0, 0, 0)
+        updateTitleRowControlHeight(titleHeight)
+        searchRow.visibility = View.VISIBLE
+        (searchRow.layoutParams as? LayoutParams)?.topMargin = 6.dp
+        if (searchBarContent != null) {
+            // Compose 搜索栏（AppSearchField 自带 38dp 高），跟书架/我的同一套样式
+            if (searchComposeView.parent == null) {
+                searchRow.addView(
+                    searchComposeView,
+                    LayoutParams(LayoutParams.MATCH_PARENT, 38.dp)
+                )
+            }
+            (searchComposeView.layoutParams as? LayoutParams)?.apply {
+                width = LayoutParams.MATCH_PARENT
+                height = 38.dp
+            }
+            searchComposeView.visibility = View.VISIBLE
+            searchEntry.isVisible = false
+        } else {
+            searchComposeView.visibility = View.GONE
+            searchEntry.isVisible = true
+            searchEntry.background = TopBarSearchStyle.actionBackground(context)
+            searchEntry.setPadding(14.dp, 0, 14.dp, 0)
+            searchEntry.layoutParams = (searchEntry.layoutParams as? LayoutParams)?.apply {
+                width = LayoutParams.MATCH_PARENT
+                height = 38.dp
+            } ?: LayoutParams(LayoutParams.MATCH_PARENT, 38.dp)
+        }
+    }
+
     private fun applyRegularStyle(config: TopBarConfig.Config) {
         if (contentLayout.layoutTransition == null) {
             contentLayout.layoutTransition = createTopBarLayoutTransition()
@@ -423,7 +534,7 @@ class MainTopBarView @JvmOverloads constructor(
         titleSelect.background = null
         searchEntry.background = TopBarSearchStyle.actionBackground(context)
         searchEntry.setPadding(14.dp, 0, 14.dp, 0)
-        titleSelect.setPadding(12.dp, 0, 8.dp, 0)
+        titleSelect.setPadding(0, 0, 8.dp, 0)
         listOf(moreButton, searchButton, filterButton, starButton, refreshButton, loginButton, filterToggleButton).forEach {
             it.background = null
             it.layoutParams = (it.layoutParams as LayoutParams).apply {
@@ -493,11 +604,13 @@ class MainTopBarView @JvmOverloads constructor(
                     applyUiTitleTypeface(context)
                 })
                 addView(titleArrow.apply {
-                    setImageResource(R.drawable.ic_arrow_drop_down)
+                    setImageResource(R.drawable.ic_expand_more)
                     layoutParams = LayoutParams(
                         resources.getDimensionPixelSize(R.dimen.bookshelf_title_arrow_size),
                         resources.getDimensionPixelSize(R.dimen.bookshelf_title_arrow_size)
-                    )
+                    ).apply {
+                        marginStart = 2.dp
+                    }
                 })
             })
             addView(titleSpacer, LayoutParams(0, 1, 1f))
@@ -545,7 +658,7 @@ class MainTopBarView @JvmOverloads constructor(
 
     private fun updateIconColors() {
         val color = context.primaryTextColor
-        titleArrow.setColorFilter(color)
+        titleArrow.setColorFilter(context.titleTextColor)
         searchEntryIcon.setColorFilter(color)
         listOf(moreButton, searchButton, filterButton, starButton, refreshButton, loginButton, filterToggleButton).forEach {
             it.setColorFilter(color)
@@ -598,7 +711,7 @@ class MainTopBarView @JvmOverloads constructor(
     }
 
     private fun updatePrimaryBarVisibility() {
-        primaryBar.isVisible = isRegularStyle() && primaryBarRequested
+        primaryBar.isVisible = isRegularStyle() && !sourceSearchLayout && primaryBarRequested
         primaryFilterRow.isVisible = primaryBar.isVisible || filterToggleButton.isVisible
     }
 
@@ -608,7 +721,7 @@ class MainTopBarView @JvmOverloads constructor(
         val oldToggleVisible = filterToggleButton.isVisible
         val oldSelectsVisible = selectsBar.isVisible
         val oldTagsVisible = tagsBar.isVisible
-        if (isRegularStyle()) {
+        if (isRegularStyle() && !sourceSearchLayout) {
             val config = TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
             filterToggleButton.isVisible = hasFilters &&
                 !(filtersExpanded && config.hideFilterToggleWhenExpanded)
@@ -620,7 +733,7 @@ class MainTopBarView @JvmOverloads constructor(
             selectsBar.isVisible = selectsBarRequested
             tagsBar.isVisible = tagsBarRequested
         }
-        primaryFilterRow.isVisible = (isRegularStyle() && primaryBarRequested) || filterToggleButton.isVisible
+        primaryFilterRow.isVisible = (isRegularStyle() && !sourceSearchLayout && primaryBarRequested) || filterToggleButton.isVisible
         if (
             oldRowVisible != primaryFilterRow.isVisible ||
             oldToggleVisible != filterToggleButton.isVisible ||

@@ -88,6 +88,13 @@ class ThemeConfigFragment : ComposeSettingFragment(), MenuProvider {
                                     putExtra("configTag", ConfigTag.WELCOME_CONFIG)
                                 }
                             }
+                        ),
+                        SettingActionSpec(
+                            key = "bottom_bar_setting",
+                            title = getString(R.string.bottom_bar_setting),
+                            summary = getString(R.string.bottom_bar_setting_summary),
+                            searchKeys = listOf("底栏", "底部导航", "书架 发现 订阅 统计 我的"),
+                            onClick = { startActivity<BottomBarSettingActivity>() }
                         )
                     )
                 ),
@@ -106,16 +113,6 @@ class ThemeConfigFragment : ComposeSettingFragment(), MenuProvider {
                             title = getString(R.string.navigation_bar_manage),
                             summary = getString(R.string.navigation_bar_manage_summary),
                             onClick = { startActivity<NavigationBarManageActivity>() }
-                        ),
-                        SettingActionSpec(
-                            key = KEY_DISCOVERY_SUBSCRIPTION_SETTINGS,
-                            title = getString(R.string.discovery_subscription_settings_title),
-                            summary = getString(R.string.discovery_subscription_settings_summary),
-                            onClick = {
-                                startActivity<ConfigActivity> {
-                                    putExtra("configTag", ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG)
-                                }
-                            }
                         ),
                         SettingActionSpec(
                             key = KEY_TOP_BAR_MANAGE,
@@ -274,8 +271,7 @@ class ThemeConfigFragment : ComposeSettingFragment(), MenuProvider {
         private const val DEFAULT_LAUNCHER_ICON = "ic_launcher"
         private const val KEY_THEME_MANAGE = "theme_manage"
         private const val KEY_NAVIGATION_BAR_MANAGE = "navigation_bar_manage"
-        private const val KEY_DISCOVERY_SUBSCRIPTION_SETTINGS = "discoverySubscriptionSettings"
-        private const val KEY_TOP_BAR_MANAGE = "top_bar_manage"
+            private const val KEY_TOP_BAR_MANAGE = "top_bar_manage"
         private const val KEY_BOOK_INFO_MANAGE = "book_info_manage"
         private const val KEY_BUBBLE_MANAGE = "bubble_manage"
         private const val KEY_SHARE_NOTE_TEMPLATE_MANAGE = "share_note_template_manage"

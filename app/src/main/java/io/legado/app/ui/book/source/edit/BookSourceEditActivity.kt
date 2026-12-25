@@ -11,6 +11,8 @@ import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.tabs.TabLayout
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -73,6 +75,7 @@ class BookSourceEditActivity :
     override val viewModel by viewModels<BookSourceEditViewModel>()
 
     private val adapter by lazy { BookSourceEditAdapter() }
+    private val selectedTabIndex = androidx.compose.runtime.mutableIntStateOf(0)
     private val sourceEntities: ArrayList<EditEntity> = ArrayList()
     private val searchEntities: ArrayList<EditEntity> = ArrayList()
     private val exploreEntities: ArrayList<EditEntity> = ArrayList()
@@ -257,27 +260,7 @@ class BookSourceEditActivity :
     }
 
     private fun initView() {
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_base)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_search)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_find)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_info)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_toc)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_content)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_review)
-        })
+        initTabRow()
         binding.recyclerView.setEdgeEffectColor(primaryColor)
         if (adapter.editEntityMaxLine < 999) {
             binding.recyclerView.layoutManager = NoChildScrollLinearLayoutManager(this) //启用后会阻止RecyclerView跟随光标滚动,行数少时,用的TextView跟随
@@ -305,39 +288,46 @@ class BookSourceEditActivity :
                 newFocus.postDelayed({ sendText("") }, 120)
             }
         }
-        // 背景图主题下 Context.backgroundColor 会返回透明，拿它当底色会导致「白字白底」：
-        // 透明被当成深色 → 选中/未选中都取白色 → 页签几乎不可见。这里改用真实页面底色。
-        val pageBackground = if (backgroundColor != android.graphics.Color.TRANSPARENT) {
-            backgroundColor
-        } else {
-            io.legado.app.lib.theme.ThemeStore.backgroundColor(this)
-        }
-        binding.tabLayout.setBackgroundColor(pageBackground)
-        binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
-        // 对齐 T：tab 文字选中/未选中配色
-        val tabColors = io.legado.app.lib.theme.tabTextColors(
-            io.legado.app.utils.ColorUtils.isColorLight(pageBackground)
-        )
-        binding.tabLayout.setTabTextColors(tabColors.unselected, tabColors.selected)
-        binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabReselected(tab: TabLayout.Tab?) {
-
-            }
-
-            override fun onTabUnselected(tab: TabLayout.Tab?) {
-
-            }
-
-            override fun onTabSelected(tab: TabLayout.Tab?) {
-                setEditEntities(tab?.position)
-            }
-        })
         binding.recyclerView.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
             val navigationBarHeight = windowInsets.navigationBarHeight
             val imeHeight = windowInsets.imeHeight
             view.bottomPadding = if (imeHeight == 0) navigationBarHeight else 0
             softKeyboardTool.initialPadding = imeHeight
             windowInsets
+        }
+    }
+
+    /** Compose 胶囊页签（AppRuleTabRow，跟其它规则编辑页同款），透明底，壁纸能透出来 */
+    private fun initTabRow() {
+        val tabTitles = listOf(
+            getString(R.string.source_tab_base),
+            getString(R.string.source_tab_search),
+            getString(R.string.source_tab_find),
+            getString(R.string.source_tab_info),
+            getString(R.string.source_tab_toc),
+            getString(R.string.source_tab_content),
+            getString(R.string.source_tab_review),
+        )
+        binding.tabLayout.setViewCompositionStrategy(
+            androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        binding.tabLayout.setContent {
+            io.legado.app.ui.widget.compose.LegadoComposeTheme {
+                io.legado.app.ui.widget.compose.AppRuleTabRow(
+                    tabs = tabTitles,
+                    selectedIndex = selectedTabIndex.intValue,
+                    onSelected = { index ->
+                        if (selectedTabIndex.intValue != index) {
+                            selectedTabIndex.intValue = index
+                            setEditEntities(index)
+                        }
+                    },
+                    modifier = androidx.compose.ui.Modifier.padding(
+                        horizontal = 12.dp,
+                        vertical = 6.dp
+                    )
+                )
+            }
         }
     }
 
@@ -544,7 +534,7 @@ class BookSourceEditActivity :
             add(EditEntity("replyBadgeRule", rr.replyBadgeRule, R.string.review_rule_reply_badge))
             add(EditEntity("replyContentRule", rr.replyContentRule, R.string.review_rule_reply_content))
         }
-        binding.tabLayout.selectTab(binding.tabLayout.getTabAt(0))
+        selectedTabIndex.intValue = 0
         setEditEntities(0)
     }
 

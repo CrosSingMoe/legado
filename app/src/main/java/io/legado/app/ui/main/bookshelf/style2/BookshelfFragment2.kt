@@ -237,7 +237,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             lifecycle = viewLifecycleOwner.lifecycle,
             onClick = ::onComposeItemClick,
             onLongClick = ::onComposeItemLongClick,
-            onMoreClick = ::onComposeItemLongClick,
+            onMoreClick = { item, _ -> onComposeItemLongClick(item) },
         )
     }
 
@@ -316,7 +316,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             lifecycle = viewLifecycleOwner.lifecycle,
             onClick = ::onComposeItemClick,
             onLongClick = ::onComposeItemLongClick,
-            onMoreClick = ::onComposeItemLongClick,
+            onMoreClick = { item, _ -> onComposeItemLongClick(item) },
         )
     }
 

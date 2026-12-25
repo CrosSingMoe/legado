@@ -97,6 +97,8 @@ data class BookshelfConfigValues(
     val gridImmersive: Boolean = false,
     /** 顶部立体书架：0 关闭 / 1 立体书封 / 2 立体书脊。 */
     val headerStyle: Int = 0,
+    /** 网格视图里每本书包一层卡片（跟管理页卡片同款，走界面主题卡片设置）。 */
+    val bookCard: Boolean = false,
 )
 
 private data class BookshelfConfigOption(
@@ -130,6 +132,7 @@ private data class BookshelfConfigTexts(
     val gridColumnsLabel: String,
     val gridCoverWidthLabel: String,
     val headerStyleLabel: String,
+    val bookCardLabel: String,
     val cancelLabel: String,
     val applyLabel: String
 )
@@ -302,6 +305,7 @@ class BookshelfConfigDialog : ComposeDialogFragment() {
             gridColumnsLabel = getString(R.string.bookshelf_grid_columns),
             gridCoverWidthLabel = getString(R.string.bookshelf_grid_cover_width),
             headerStyleLabel = getString(R.string.bookshelf_header_style),
+            bookCardLabel = getString(R.string.bookshelf_book_card),
             cancelLabel = getString(android.R.string.cancel),
             applyLabel = getString(android.R.string.ok)
         )
@@ -443,6 +447,15 @@ private fun BookshelfConfigContent(
                 summaryLabel = stringResource(R.string.bookshelf_return_to_top_after_read_short),
                 checked = values.returnToTopAfterRead,
                 onCheckedChange = { onValuesChange(values.copy(returnToTopAfterRead = it)) }
+            )
+        )
+        add(
+            BookshelfSwitchItem(
+                key = "bookCard",
+                label = texts.bookCardLabel,
+                summaryLabel = "卡片",
+                checked = values.bookCard,
+                onCheckedChange = { onValuesChange(values.copy(bookCard = it)) }
             )
         )
         // 网格专属的两项跟着视图走：列表视图下不显示，免得勾了看不到任何变化

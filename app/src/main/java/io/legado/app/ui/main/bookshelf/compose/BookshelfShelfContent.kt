@@ -1,5 +1,6 @@
 package io.legado.app.ui.main.bookshelf.compose
 
+import android.view.View
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,7 +64,7 @@ fun BookshelfShelfGrid(
     lifecycle: Lifecycle? = null,
     onClick: (BookshelfItemUi) -> Unit,
     onLongClick: (BookshelfItemUi) -> Unit,
-    onMoreClick: ((BookshelfItemUi) -> Unit)? = null,
+    onMoreClick: ((BookshelfItemUi, View) -> Unit)? = null,
 ) {
     var itemModifier: Modifier = Modifier
     coverWidth?.let { itemModifier = itemModifier.then(Modifier.width(it)) }
@@ -128,7 +129,7 @@ fun BookshelfShelfList(
     lifecycle: Lifecycle? = null,
     onClick: (BookshelfItemUi) -> Unit,
     onLongClick: (BookshelfItemUi) -> Unit,
-    onMoreClick: ((BookshelfItemUi) -> Unit)? = null,
+    onMoreClick: ((BookshelfItemUi, View) -> Unit)? = null,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(

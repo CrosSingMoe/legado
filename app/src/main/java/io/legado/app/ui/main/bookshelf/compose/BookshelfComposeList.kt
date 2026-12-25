@@ -1,6 +1,9 @@
 package io.legado.app.ui.main.bookshelf.compose
 
 import android.graphics.drawable.Drawable
+import android.view.View
+import android.widget.ImageButton
+import android.widget.ImageView
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,7 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -166,7 +171,7 @@ fun BookshelfListItem(
     lifecycle: Lifecycle? = null,
     onClick: (BookshelfItemUi) -> Unit,
     onLongClick: (BookshelfItemUi) -> Unit,
-    onMoreClick: ((BookshelfItemUi) -> Unit)? = null
+    onMoreClick: ((BookshelfItemUi, View) -> Unit)? = null
 ) {
     val compact = listLayout == 1
     val normalizedIntroMaxLines = introMaxLines.coerceIn(0, 3)
@@ -211,7 +216,7 @@ private fun BookshelfClassicListItem(
     lifecycle: Lifecycle?,
     onClick: (BookshelfItemUi) -> Unit,
     onLongClick: (BookshelfItemUi) -> Unit,
-    onMoreClick: ((BookshelfItemUi) -> Unit)? = null
+    onMoreClick: ((BookshelfItemUi, View) -> Unit)? = null
 ) {
     val palette = renderConfig.palette
     BookListCardSurface(
@@ -257,7 +262,7 @@ private fun BookshelfRoundedCardListItem(
     lifecycle: Lifecycle?,
     onClick: (BookshelfItemUi) -> Unit,
     onLongClick: (BookshelfItemUi) -> Unit,
-    onMoreClick: ((BookshelfItemUi) -> Unit)? = null
+    onMoreClick: ((BookshelfItemUi, View) -> Unit)? = null
 ) {
     val palette = renderConfig.palette
     BookListCardSurface(
@@ -295,17 +300,26 @@ private fun BookshelfRoundedCardListItem(
 private fun BookshelfMoreButton(
     item: BookshelfItemUi,
     palette: BookshelfListPalette,
-    onMoreClick: ((BookshelfItemUi) -> Unit)?
+    onMoreClick: ((BookshelfItemUi, View) -> Unit)?
 ) {
     if (onMoreClick == null || item !is BookshelfBookItemUi) return
-    Icon(
-        painter = painterResource(R.drawable.ic_more_vert),
-        contentDescription = null,
-        tint = palette.secondaryText,
+    // 用 AndroidView 包一层 ImageButton：点击时能把按钮自己的 view 当锚点，菜单紧贴按钮弹出
+    AndroidView(
         modifier = Modifier
-            .clickable { onMoreClick(item) }
             .padding(start = 2.dp)
-            .size(20.dp)
+            .size(20.dp),
+        factory = { ctx ->
+            ImageButton(ctx).apply {
+                background = null
+                scaleType = ImageView.ScaleType.CENTER
+                setPadding(0, 0, 0, 0)
+            }
+        },
+        update = { button ->
+            button.setImageResource(R.drawable.ic_more_vert)
+            button.setColorFilter(palette.secondaryText.toArgb())
+            button.setOnClickListener { view -> onMoreClick(item, view) }
+        }
     )
 }
 

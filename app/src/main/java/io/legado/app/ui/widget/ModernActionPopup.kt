@@ -455,6 +455,20 @@ object ModernActionPopup {
             baseStyle
         }
         val palette = style.toMiuixPalette()
+        // 菜单项胶囊背景色：单独设置优先（空 = 仍走 fieldSurface 推导）；不透明度再乘一层
+        val menuItemBgColor = AppConfig.menuItemBgColor
+        val menuItemAlpha = AppConfig.menuItemAlpha.coerceIn(0, 100) / 100f
+        val itemPalette = run {
+            val custom = menuItemBgColor.takeIf { it.isNotBlank() }?.let { hex ->
+                runCatching {
+                    androidx.compose.ui.graphics.Color(hex.toColorInt())
+                }.getOrNull()
+            }
+            val base = custom ?: palette.surfaceVariant
+            palette.copy(
+                surfaceVariant = base.copy(alpha = base.alpha * menuItemAlpha)
+            )
+        }
         // 菜单背景不透明度：只作用在弹出菜单的底板上
         val menuSurface = style.surface.copy(
             alpha = style.surface.alpha * (AppConfig.menuAlpha.coerceIn(0, 100) / 100f)
@@ -548,7 +562,7 @@ object ModernActionPopup {
                             LegadoMiuixChoiceRow(
                                 text = action.title,
                                 selected = isChecked,
-                                palette = palette,
+                                palette = itemPalette,
                                 onClick = {
                                     if (action.persistent) {
                                         // 不关闭弹窗，就地更新状态

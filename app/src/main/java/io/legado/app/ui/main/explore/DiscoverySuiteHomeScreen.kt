@@ -61,6 +61,7 @@ import android.content.Context
 import io.legado.app.R
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.TopBarConfig
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListRenderConfig
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
@@ -72,6 +73,7 @@ import io.legado.app.ui.widget.compose.SearchBookPreviewOverlay
 import io.legado.app.ui.widget.compose.SearchBookPreviewState
 import io.legado.app.ui.widget.compose.appSettingPanelBackground
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import io.legado.app.ui.widget.image.CoverImageView
 import kotlin.math.roundToInt
 
@@ -80,6 +82,7 @@ private val DiscoverySuiteEmphasizedEasing = CubicBezierEasing(0.20f, 0.00f, 0.0
 
 @Composable
 fun DiscoverySuiteHomeScreen(
+    topBarConfig: TopBarConfig.Config,
     selectedSuite: DiscoverySuite?,
     suites: List<DiscoverySuite>,
     selectedSuiteId: String,
@@ -141,9 +144,10 @@ fun DiscoverySuiteHomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
+            // 搜索栏上面的「发现」标题行（和书架/我的/主界面顶栏同规格）
+            DiscoveryTitleRow(topBarConfig = topBarConfig)
             DiscoverySuiteSearchBar(
                 selectedSuiteId = selectedSuiteId,
                 suites = suites,
@@ -259,11 +263,11 @@ private fun DiscoverySuiteSearchBar(
     AppSearchField(
         query = "",
         hint = context.getString(R.string.search),
-        palette = managementPalette.settings,
+        palette = rememberAppSettingPalette(),
         onQueryChange = {},
         readOnly = true,
         onClick = onSearchClick,
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         trailingContent = {
             Box(
                 modifier = Modifier

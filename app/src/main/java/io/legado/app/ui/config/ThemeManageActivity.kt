@@ -188,6 +188,7 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     private var pendingDialogAlpha = 100
 private var pendingSearchFieldAlpha: Int? = null
 private var pendingInputFieldAlpha: Int? = null
+private var pendingMenuItemAlpha: Int? = null
 private var pendingMenuAlpha: Int? = null
     private var pendingDialogFontScale = 1f
 
@@ -195,6 +196,7 @@ private var pendingMenuAlpha: Int? = null
     private var pendingDividerColor: String? = null
     private var pendingDialogBgColor: String? = null
     private var pendingMenuBgColor: String? = null
+    private var pendingMenuItemBgColor: String? = null
     private var pendingCardTextColor: String? = null
     private var pendingInputBgColor: String? = null
     private var pendingInputBorderColor: String? = null
@@ -643,11 +645,13 @@ private var pendingMenuAlpha: Int? = null
         pendingSearchFieldAlpha = current.searchFieldAlpha
         pendingInputFieldAlpha = current.inputFieldAlpha
         pendingMenuAlpha = current.menuAlpha
+        pendingMenuItemAlpha = current.menuItemAlpha
         pendingDialogFontScale = current.dialogFontScale ?: themeDialogFontScale(configNight)
         pendingUiSecondTextColor = normalizeOptionalColor(current.uiSecondTextColor)
         pendingDividerColor = normalizeOptionalColor(current.themeDividerColor)
         pendingDialogBgColor = normalizeOptionalColor(current.themeDialogBgColor)
         pendingMenuBgColor = normalizeOptionalColor(current.themeMenuBgColor)
+        pendingMenuItemBgColor = normalizeOptionalColor(current.menuItemBgColor)
         pendingCardTextColor = normalizeOptionalColor(current.cardTextColor)
         pendingInputBgColor = normalizeOptionalColor(current.inputBgColor)
         pendingInputBorderColor = normalizeOptionalColor(current.inputBorderColor)
@@ -731,6 +735,7 @@ private var pendingMenuAlpha: Int? = null
             setupOptionalColorRow(rowDividerColor, R.string.theme_color_divider, pendingDividerColor, colorDivider)
             setupOptionalColorRow(rowDialogBgColor, R.string.theme_dialog_background, pendingDialogBgColor, colorDialogBg)
             setupOptionalColorRow(rowMenuBgColor, R.string.theme_menu_background, pendingMenuBgColor, colorMenuBg)
+            setupOptionalColorRow(rowMenuItemBgColor, R.string.theme_menu_item_background, pendingMenuItemBgColor, colorMenuItemBg)
             setupOptionalColorRow(rowCardTextColor, R.string.theme_card_text_color, pendingCardTextColor, colorCardText)
             setupOptionalColorRow(rowInputBgColor, R.string.theme_input_background, pendingInputBgColor, colorInputBg)
             setupOptionalColorRow(rowInputBorderColor, R.string.theme_input_border, pendingInputBorderColor, colorInputBorder)
@@ -821,6 +826,9 @@ private var pendingMenuAlpha: Int? = null
         }
         setupPercentAlphaRow(rowMenuAlpha, R.string.theme_menu_alpha, pendingMenuAlpha) {
             pendingMenuAlpha = it
+        }
+        setupPercentAlphaRow(rowMenuItemAlpha, R.string.theme_menu_item_alpha, pendingMenuItemAlpha) {
+            pendingMenuItemAlpha = it
         }
         setupDialogFontScaleRow(rowDialogFontScale)
         setupPanelBorderColorRow(rowPanelBorderColor)
@@ -1308,6 +1316,7 @@ private var pendingMenuAlpha: Int? = null
             colorDivider -> pendingDividerColor
             colorDialogBg -> pendingDialogBgColor
             colorMenuBg -> pendingMenuBgColor
+            colorMenuItemBg -> pendingMenuItemBgColor
             colorCardText -> pendingCardTextColor
             colorInputBg -> pendingInputBgColor
             colorInputBorder -> pendingInputBorderColor
@@ -1792,12 +1801,14 @@ private var pendingMenuAlpha: Int? = null
             searchFieldAlpha = pendingSearchFieldAlpha,
             inputFieldAlpha = pendingInputFieldAlpha,
             menuAlpha = pendingMenuAlpha,
+            menuItemAlpha = pendingMenuItemAlpha,
                 dialogAlpha = pendingDialogAlpha,
                 dialogFontScale = pendingDialogFontScale,
                 uiSecondTextColor = pendingUiSecondTextColor,
                 themeDividerColor = pendingDividerColor,
                 themeDialogBgColor = pendingDialogBgColor,
                 themeMenuBgColor = pendingMenuBgColor,
+                menuItemBgColor = pendingMenuItemBgColor,
                 cardTextColor = pendingCardTextColor,
                 inputBgColor = pendingInputBgColor,
                 inputBorderColor = pendingInputBorderColor,
@@ -2672,6 +2683,10 @@ private var pendingMenuAlpha: Int? = null
                 pendingMenuBgColor = hex
                 binding.rowMenuBgColor
             }
+            colorMenuItemBg -> {
+                pendingMenuItemBgColor = hex
+                binding.rowMenuItemBgColor
+            }
             colorCardText -> {
                 pendingCardTextColor = hex
                 binding.rowCardTextColor
@@ -2732,6 +2747,7 @@ private var pendingMenuAlpha: Int? = null
         private const val colorDivider = 414
         private const val colorDialogBg = 415
         private const val colorMenuBg = 416
+    private const val colorMenuItemBg = 420
         private const val colorCardText = 417
         private const val colorInputBg = 418
         private const val colorInputBorder = 419

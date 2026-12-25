@@ -67,6 +67,7 @@
     <string name="bookshelf_grid_fixed_columns">固定列数</string>
     <string name="bookshelf_grid_immersive">沉浸网格</string>
     <string name="bookshelf_header_style">顶部书架</string>
+    <string name="bookshelf_book_card">书籍卡片</string>
     <string name="bookshelf_header_hidden">关闭</string>
     <string name="bookshelf_header_cover">立体书封</string>
     <string name="bookshelf_header_spine">立体书脊</string>
@@ -2343,6 +2344,8 @@ bookUrl：%7$s
     <string name="theme_red_invalid">RED 主题包格式不正确</string>
     <string name="theme_red_private_encrypted_unsupported">该 RED 应用主题使用私有加密格式，暂时无法导入</string>
     <string name="bottom_bar_items_manage">底栏按钮管理</string>
+    <string name="bottom_bar_setting">底栏</string>
+    <string name="bottom_bar_setting_summary">管理底栏顺序和显示开关；点「发现」「订阅」进对应设置</string>
     <string name="bottom_bar_item_locked">始终显示</string>
     <string name="bottom_bar_item_hidden">已隐藏</string>
     <string name="continue_">继续</string>
@@ -2451,6 +2454,8 @@ bookUrl：%7$s
     <string name="theme_color_divider">主题分割线</string>
     <string name="theme_dialog_background">弹窗背景</string>
     <string name="theme_menu_background">菜单背景</string>
+    <string name="theme_menu_item_background">菜单项背景</string>
+    <string name="theme_menu_item_alpha">菜单项不透明度</string>
     <string name="theme_card_text_color">卡片文字</string>
     <string name="theme_input_background">输入框背景</string>
     <string name="theme_input_border">输入框边框</string>

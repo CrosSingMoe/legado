@@ -11,6 +11,10 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.widget.SearchView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -21,14 +25,17 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.VMBaseFragment
 import io.legado.app.constant.AppLog
+import io.legado.app.constant.EventBus
 import io.legado.app.data.AppDatabase
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssSource
 import io.legado.app.databinding.FragmentRssBinding
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.TopBarConfig
 import io.legado.app.help.source.sortUrls
 import io.legado.app.help.webView.WebViewPool
 import io.legado.app.lib.dialogs.alert
+import io.legado.app.lib.dialogs.selector
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.applyUiTitleTypeface
 import io.legado.app.lib.theme.primaryColor
@@ -36,6 +43,8 @@ import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.main.MainFragmentInterface
+import io.legado.app.ui.main.explore.DiscoverySearchHeader
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.rss.article.ReadRecordDialog
 import io.legado.app.ui.rss.article.RssArticlesFragment
 import io.legado.app.ui.rss.article.RssSearchActivity
@@ -52,6 +61,7 @@ import io.legado.app.utils.flowWithLifecycleAndDatabaseChange
 import io.legado.app.utils.gone
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.navigationBarHeight
+import io.legado.app.utils.observeEvent
 import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.showDialogFragment
@@ -109,14 +119,67 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
     private var rssTopOverlaySpace = 0
     private var rssTopOverlayEnabled = false
     private var pendingRenderCurrentSort = false
+    /** 顶栏设置变更时 +1，触发 Compose 顶栏（经典订阅的「订阅」标题行）重读 TopBarConfig */
+    private var topBarRefreshTick by mutableStateOf(0)
+    /** 经典订阅的搜索关键字（替换原来的 SearchView） */
+    private var classicSearchQuery by mutableStateOf("")
+    private var classicGroups by mutableStateOf(emptyList<String>())
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         setSupportToolbar(binding.titleBar.toolbar)
         binding.titleBar.applyStatusBarPadding(withInitialPadding = true)
+        initClassicHeaderCompose()
         applyWebContainerBottomPadding()
         initSearchView()
         initGroupData()
         applyRssMode()
+    }
+
+    private fun initClassicHeaderCompose() {
+        binding.composeClassicHeader.setViewCompositionStrategy(
+            androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        binding.composeClassicHeader.setContent {
+            LegadoComposeTheme {
+                val tick = topBarRefreshTick
+                val context = LocalContext.current
+                val config = androidx.compose.runtime.remember(tick) {
+                    TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
+                }
+                DiscoverySearchHeader(
+                    topBarConfig = config,
+                    query = classicSearchQuery,
+                    title = getString(R.string.rss),
+                    hint = getString(R.string.rss),
+                    onQueryChange = { query ->
+                        classicSearchQuery = query
+                        observeClassicRssSources(query)
+                    },
+                    showGroupButton = classicGroups.isNotEmpty(),
+                    onGroupClick = { showClassicGroupDialog() }
+                )
+            }
+        }
+    }
+
+    private fun showClassicGroupDialog() {
+        val ctx = context ?: return
+        val items = buildList<CharSequence> {
+            add(getString(R.string.all))
+            addAll(classicGroups)
+        }
+        ctx.selector(getString(R.string.group), items) { _, which ->
+            val target = if (which <= 0) "" else classicGroups.getOrNull(which - 1).orEmpty()
+            classicSearchQuery = if (target.isBlank()) "" else "group:$target"
+            observeClassicRssSources(classicSearchQuery)
+        }
+    }
+
+    override fun observeLiveBus() {
+        super.observeLiveBus()
+        observeEvent<Boolean>(EventBus.TOP_BAR_CHANGED) {
+            topBarRefreshTick++
+        }
     }
 
     override fun onResume() {
@@ -148,7 +211,8 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             R.id.menu_rss_config -> startActivity<RssSourceActivity>()
             R.id.menu_rss_star -> startActivity<RssFavoritesActivity>()
             else -> if (!usingModernRss && item.groupId == R.id.menu_group_text) {
-                searchView.setQuery("group:${item.title}", true)
+                classicSearchQuery = "group:${item.title}"
+                observeClassicRssSources(classicSearchQuery)
             }
         }
     }
@@ -178,7 +242,8 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
 
     private fun applyRssMode() {
         usingModernRss = AppConfig.modernRssPage
-        binding.titleBar.isGone = usingModernRss
+        binding.titleBar.isGone = true
+        binding.composeClassicHeader.isGone = usingModernRss
         binding.topBar.isVisible = usingModernRss
         binding.topBar.showTags(false)
         binding.rssFragmentContainer.isGone = true
@@ -231,7 +296,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
         binding.swipeRefreshLayout.setColorSchemeColors(accentColor)
         binding.swipeRefreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
         binding.swipeRefreshLayout.setOnRefreshListener {
-            observeClassicRssSources(searchView.query?.toString())
+            observeClassicRssSources(classicSearchQuery)
         }
         binding.swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
             currentRssScrollTarget()?.canScrollVertically(-1) == true
@@ -366,6 +431,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             ).conflate().collect {
                 groups.clear()
                 groups.addAll(it)
+                classicGroups = it.toList()
                 upGroupsMenu()
             }
         }
@@ -631,7 +697,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
 
     private fun refreshCurrentRssContent(forceWebRefresh: Boolean = false) {
         if (!usingModernRss) {
-            observeClassicRssSources(searchView.query?.toString())
+            observeClassicRssSources(classicSearchQuery)
             return
         }
         selectedRssSource?.let { source ->

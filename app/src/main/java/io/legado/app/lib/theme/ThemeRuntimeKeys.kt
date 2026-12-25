@@ -29,6 +29,8 @@ object ThemeRuntimeKeys {
         PreferKey.searchFieldAlpha to PreferKey.searchFieldAlphaN,
         PreferKey.inputFieldAlpha to PreferKey.inputFieldAlphaN,
         PreferKey.menuAlpha to PreferKey.menuAlphaN,
+        PreferKey.menuItemAlpha to PreferKey.menuItemAlphaN,
+        PreferKey.menuItemBgColor to PreferKey.menuItemBgColorN,
         PreferKey.uiCornerSearchFollow to PreferKey.uiCornerSearchFollowN,
         PreferKey.uiCornerReplyFollow to PreferKey.uiCornerReplyFollowN,
         PreferKey.themeCardColor to PreferKey.themeCardColorN,
@@ -100,6 +102,12 @@ object ThemeRuntimeKeys {
 
     fun menuAlpha(isNight: Boolean = AppConfig.isNightTheme): String =
         if (isNight) PreferKey.menuAlphaN else PreferKey.menuAlpha
+
+    fun menuItemAlpha(isNight: Boolean = AppConfig.isNightTheme): String =
+        if (isNight) PreferKey.menuItemAlphaN else PreferKey.menuItemAlpha
+
+    fun menuItemBgColor(isNight: Boolean = AppConfig.isNightTheme): String =
+        if (isNight) PreferKey.menuItemBgColorN else PreferKey.menuItemBgColor
 
     fun dialogFontScale(isNight: Boolean = AppConfig.isNightTheme): String =
         if (isNight) PreferKey.dialogFontScaleN else PreferKey.dialogFontScale

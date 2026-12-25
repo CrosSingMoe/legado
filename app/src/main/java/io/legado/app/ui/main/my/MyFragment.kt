@@ -5,16 +5,22 @@ import android.content.res.XmlResourceParser
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -28,12 +34,21 @@ import androidx.compose.ui.unit.sp
 import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
 import io.legado.app.R
 import io.legado.app.base.BaseFragment
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.help.config.ThemeConfig
+import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.TopBarConfig
+import io.legado.app.ui.widget.compose.MainTopBarBackdrop
+import io.legado.app.ui.widget.compose.MainTopBarMetrics
+import io.legado.app.ui.widget.compose.titleRowHeight
+import io.legado.app.ui.widget.compose.titleRowTopPadding
+import io.legado.app.utils.observeEvent
 import io.legado.app.model.AutoTask
 import io.legado.app.service.WebService
 import io.legado.app.ui.about.AboutActivity
@@ -80,6 +95,8 @@ class MyFragment() : BaseFragment(0),
 
 
     private val searchQueryState = mutableStateOf("")
+    /** 顶栏设置变更时 +1，触发 Compose 顶栏重读 TopBarConfig */
+    private var topBarRefreshTick by mutableStateOf(0)
     private val themeModeState = mutableStateOf("0")
     private val webServiceState = mutableStateOf(
         MyWebServiceUiState(checked = false, summary = "")
@@ -99,38 +116,63 @@ class MyFragment() : BaseFragment(0),
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
+                val context = LocalContext.current
                 val palette = rememberAppSettingPalette()
                 val query = searchQueryState.value
+                val topBarTick = topBarRefreshTick
+                val topBarConfig = remember(topBarTick) {
+                    TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
+                }
                 Column(modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(start = 16.dp, end = 8.dp, top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    // 顶栏规格与书架 / MainTopBarView 对齐：
+                    // 默认样式 8dp + 42dp，常规样式 5dp + 36dp；背景跟顶栏设置走。
+                    MainTopBarBackdrop(
+                        config = topBarConfig,
+                        defaultColor = Color.Transparent
                     ) {
-                        Text(
-                            text = stringResource(R.string.my),
-                            modifier = Modifier.weight(1f),
-                            color = palette.primaryText,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        IconButton(onClick = { showHelp("appHelp") }) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_help),
-                                contentDescription = stringResource(R.string.help),
-                                tint = palette.primaryText
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(
+                                    start = MainTopBarMetrics.HorizontalPadding,
+                                    end = MainTopBarMetrics.HorizontalPadding,
+                                    top = topBarConfig.titleRowTopPadding()
+                                )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(topBarConfig.titleRowHeight()),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.my),
+                                    modifier = Modifier.weight(1f),
+                                    color = palette.primaryText,
+                                    fontSize = 20.sp,
+                                    fontFamily = palette.titleFontFamily
+                                )
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_help),
+                                    contentDescription = stringResource(R.string.help),
+                                    tint = palette.primaryText,
+                                    modifier = Modifier
+                                        .clickable { showHelp("appHelp") }
+                                        .padding(8.dp)
+                                        .size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(MainTopBarMetrics.TitleToSearchSpacing))
+                            AppSearchField(
+                                query = query,
+                                hint = stringResource(R.string.search),
+                                palette = palette,
+                                onQueryChange = { searchQueryState.value = it.trim() }
                             )
+                            Spacer(modifier = Modifier.height(MainTopBarMetrics.SearchBottomPadding))
                         }
                     }
-                    AppSearchField(
-                        query = query,
-                        hint = stringResource(R.string.search),
-                        palette = palette,
-                        onQueryChange = { searchQueryState.value = it.trim() },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                    )
                     MySettingsScreen(
                         sections = sections,
                         subSearchItems = subSearchItems,
@@ -161,6 +203,9 @@ class MyFragment() : BaseFragment(0),
         }
         observeEventSticky<String>(EventBus.AUTO_TASK_SERVICE) {
             updateAutoTaskServiceState()
+        }
+        observeEvent<Boolean>(EventBus.TOP_BAR_CHANGED) {
+            topBarRefreshTick++
         }
     }
 

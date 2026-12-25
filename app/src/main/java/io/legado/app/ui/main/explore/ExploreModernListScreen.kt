@@ -1,11 +1,15 @@
 package io.legado.app.ui.main.explore
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -45,6 +50,7 @@ import io.legado.app.R
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.main.bookshelf.compose.BookListCardSurface
+import io.legado.app.ui.main.bookshelf.compose.BookshelfListPalette
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListItemStyle
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListRenderConfig
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
@@ -64,6 +70,12 @@ fun ExploreModernListScreen(
     scrollToTopSignal: Int,
     isLoading: Boolean,
     hasMore: Boolean,
+    tagItems: List<DiscoverTagItem> = emptyList(),
+    selectedTagIndex: Int = -1,
+    selectItems: List<DiscoverTagItem> = emptyList(),
+    selectLabels: List<String> = emptyList(),
+    onDiscoverTagClick: (Int, DiscoverTagItem) -> Unit = { _, _ -> },
+    onDiscoverSelectClick: (DiscoverTagItem) -> Unit = {},
     isInBookshelf: (SearchBook) -> Boolean,
     onBookClick: (SearchBook) -> Unit,
     onLoadMore: () -> Unit,
@@ -79,6 +91,12 @@ fun ExploreModernListScreen(
             scrollToTopSignal = scrollToTopSignal,
             isLoading = isLoading,
             hasMore = hasMore,
+            tagItems = tagItems,
+            selectedTagIndex = selectedTagIndex,
+            selectItems = selectItems,
+            selectLabels = selectLabels,
+            onDiscoverTagClick = onDiscoverTagClick,
+            onDiscoverSelectClick = onDiscoverSelectClick,
             onBookClick = onBookClick,
             onLoadMore = onLoadMore,
             onCanScrollBackwardChanged = onCanScrollBackwardChanged,
@@ -138,6 +156,19 @@ fun ExploreModernListScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(if (listItemStyle == BookshelfListItemStyle.RoundedCard) 4.dp else 2.dp)
         ) {
+            if (selectItems.isNotEmpty() || tagItems.isNotEmpty()) {
+                item(key = "discover_filter_header", contentType = "filter_header") {
+                    DiscoverFilterHeader(
+                        tagItems = tagItems,
+                        selectedTagIndex = selectedTagIndex,
+                        selectItems = selectItems,
+                        selectLabels = selectLabels,
+                        palette = renderConfig.palette,
+                        onTagClick = onDiscoverTagClick,
+                        onSelectClick = onDiscoverSelectClick
+                    )
+                }
+            }
             lazyColumnItems(
                 items = books,
                 key = { book -> "${book.origin}|${book.bookUrl}" },
@@ -199,6 +230,12 @@ private fun ExploreModernGridScreen(
     scrollToTopSignal: Int,
     isLoading: Boolean,
     hasMore: Boolean,
+    tagItems: List<DiscoverTagItem> = emptyList(),
+    selectedTagIndex: Int = -1,
+    selectItems: List<DiscoverTagItem> = emptyList(),
+    selectLabels: List<String> = emptyList(),
+    onDiscoverTagClick: (Int, DiscoverTagItem) -> Unit = { _, _ -> },
+    onDiscoverSelectClick: (DiscoverTagItem) -> Unit = {},
     onBookClick: (SearchBook) -> Unit,
     onLoadMore: () -> Unit,
     onCanScrollBackwardChanged: (Boolean) -> Unit,
@@ -258,6 +295,22 @@ private fun ExploreModernGridScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (selectItems.isNotEmpty() || tagItems.isNotEmpty()) {
+                item(
+                    key = "discover_grid_filter_header",
+                    span = { GridItemSpan(maxLineSpan) }
+                ) {
+                    DiscoverFilterHeader(
+                        tagItems = tagItems,
+                        selectedTagIndex = selectedTagIndex,
+                        selectItems = selectItems,
+                        selectLabels = selectLabels,
+                        palette = renderConfig.palette,
+                        onTagClick = onDiscoverTagClick,
+                        onSelectClick = onDiscoverSelectClick
+                    )
+                }
+            }
             items(
                 items = books,
                 key = { book -> "${book.origin}|${book.bookUrl}" },
@@ -376,4 +429,71 @@ private fun ExploreBookListItem(
         onClick = { onClick(book) },
         onPreview = onPreview
     )
+}
+
+/**
+ * 新版发现的分类/频道选择：挪到内容区顶部，跟列表一起上滑滚走（不占顶栏高度）。
+ */
+@Composable
+private fun DiscoverFilterHeader(
+    tagItems: List<DiscoverTagItem>,
+    selectedTagIndex: Int,
+    selectItems: List<DiscoverTagItem>,
+    selectLabels: List<String>,
+    palette: BookshelfListPalette,
+    onTagClick: (Int, DiscoverTagItem) -> Unit,
+    onSelectClick: (DiscoverTagItem) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 6.dp)
+    ) {
+        if (selectItems.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                selectItems.forEachIndexed { index, item ->
+                    Text(
+                        text = selectLabels.getOrElse(index) { item.text },
+                        color = palette.primaryText,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clickable { onSelectClick(item) }
+                            .padding(vertical = 6.dp, horizontal = 2.dp)
+                    )
+                }
+            }
+        }
+        if (tagItems.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                tagItems.forEachIndexed { index, item ->
+                    val selected = index == selectedTagIndex
+                    Text(
+                        text = item.text,
+                        color = if (selected) palette.accent else palette.primaryText,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clickable { onTagClick(index, item) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+    }
 }
