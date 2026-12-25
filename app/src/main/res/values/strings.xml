@@ -1173,7 +1173,7 @@
     <string name="save_day_theme_summary">Save day theme config</string>
     <string name="save_night_theme_summary">Save night theme config</string>
     <string name="theme_list">Theme management</string>
-    <string name="theme_list_summary">Manage local and cloud theme packages</string>
+    <string name="theme_list_summary">Interface theme: colors, background, fonts, corners and other UI effects (local and cloud)</string>
     <string name="select_theme">Switch default theme</string>
     <string name="sort_by_lastUpdateTime">Sort by update time</string>
     <string name="sort_by_respondTime">Sort by respond time</string>
@@ -2429,7 +2429,7 @@ Selected text or question:
     <string name="main_layout_preset_sidebar">Sidebar</string>
     <string name="main_layout_preset_sidebar_summary">Sidebar navigation with default top bar</string>
     <string name="appearance_kit_manage">App themes</string>
-    <string name="appearance_kit_summary">Manage themes, top bar, bottom bar, and cover galleries together</string>
+    <string name="appearance_kit_summary">App themes: top bar, bottom bar and cover galleries (local and cloud)</string>
     <string name="appearance_kit_actions">Theme actions</string>
     <string name="appearance_kit_create">Create app theme</string>
     <string name="appearance_kit_name">App theme name</string>

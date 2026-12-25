@@ -1261,59 +1261,33 @@ object ThemeConfig {
     }
 
     /**
-     * 鏇存柊涓婚
+     * 更新主题：按当前模式（白天 / 夜间 / 墨水屏）取一组颜色，落到遗留的 ThemeStore。
      */
     fun applyTheme(context: Context, isNightTheme: Boolean = AppConfig.isNightTheme) = with(context) {
-        when {
-            AppConfig.isEInkMode -> {
-                ThemeStore.editTheme(this)
-                    .primaryColor(Color.WHITE)
-                    .accentColor(Color.BLACK)
-                    .backgroundColor(Color.WHITE)
-                    .bottomBackground(Color.WHITE)
-                    .transparentNavBar(true)
-                    .applyUiFontColor(this, isNightTheme)
-                    .apply()
-            }
-
-            isNightTheme -> {
-                val primary =
-                    getPrefInt(PreferKey.cNPrimary, getCompatColor(R.color.md_blue_grey_600))
-                val accent =
-                    getPrefInt(PreferKey.cNAccent, getCompatColor(R.color.md_deep_orange_800))
-                val background =
-                    getPrefInt(PreferKey.cNBackground, getCompatColor(R.color.md_grey_900))
-                val bBackground =
-                    getPrefInt(PreferKey.cNBBackground, getCompatColor(R.color.md_grey_850))
-                ThemeStore.editTheme(this)
-                    .primaryColor(ColorUtils.withAlpha(primary, 1f))
-                    .accentColor(ColorUtils.withAlpha(accent, 1f))
-                    .backgroundColor(ColorUtils.withAlpha(background, 1f))
-                    .bottomBackground(ColorUtils.withAlpha(bBackground, 1f))
-                    .transparentNavBar(true)
-                    .applyUiFontColor(this, isNightTheme)
-                    .apply()
-            }
-
-            else -> {
-                val primary =
-                    getPrefInt(PreferKey.cPrimary, getCompatColor(R.color.md_brown_500))
-                val accent =
-                    getPrefInt(PreferKey.cAccent, getCompatColor(R.color.md_red_600))
-                val background =
-                    getPrefInt(PreferKey.cBackground, getCompatColor(R.color.md_grey_100))
-                val bBackground =
-                    getPrefInt(PreferKey.cBBackground, getCompatColor(R.color.md_grey_200))
-                ThemeStore.editTheme(this)
-                    .primaryColor(ColorUtils.withAlpha(primary, 1f))
-                    .accentColor(ColorUtils.withAlpha(accent, 1f))
-                    .backgroundColor(ColorUtils.withAlpha(background, 1f))
-                    .bottomBackground(ColorUtils.withAlpha(bBackground, 1f))
-                    .transparentNavBar(true)
-                    .applyUiFontColor(this, isNightTheme)
-                    .apply()
-            }
+        // 三种模式只差取哪组颜色；ThemeStore 的写入链是同一条，不再复制三遍
+        val colors = when {
+            AppConfig.isEInkMode -> listOf(Color.WHITE, Color.BLACK, Color.WHITE, Color.WHITE)
+            isNightTheme -> listOf(
+                getPrefInt(PreferKey.cNPrimary, getCompatColor(R.color.md_blue_grey_600)),
+                getPrefInt(PreferKey.cNAccent, getCompatColor(R.color.md_deep_orange_800)),
+                getPrefInt(PreferKey.cNBackground, getCompatColor(R.color.md_grey_900)),
+                getPrefInt(PreferKey.cNBBackground, getCompatColor(R.color.md_grey_850)),
+            )
+            else -> listOf(
+                getPrefInt(PreferKey.cPrimary, getCompatColor(R.color.md_brown_500)),
+                getPrefInt(PreferKey.cAccent, getCompatColor(R.color.md_red_600)),
+                getPrefInt(PreferKey.cBackground, getCompatColor(R.color.md_grey_100)),
+                getPrefInt(PreferKey.cBBackground, getCompatColor(R.color.md_grey_200)),
+            )
         }
+        ThemeStore.editTheme(this)
+            .primaryColor(ColorUtils.withAlpha(colors[0], 1f))
+            .accentColor(ColorUtils.withAlpha(colors[1], 1f))
+            .backgroundColor(ColorUtils.withAlpha(colors[2], 1f))
+            .bottomBackground(ColorUtils.withAlpha(colors[3], 1f))
+            .transparentNavBar(true)
+            .applyUiFontColor(this, isNightTheme)
+            .apply()
         Coroutine.async {
             UiCorner.warmPanelBitmap(this@with)
         }
@@ -1441,70 +1415,15 @@ object ThemeConfig {
             return declared.fillFrom(legacy).resolved(isNightTheme)
         }
 
-        override fun hashCode(): Int {
-            return GSON.toJson(this).hashCode()
-        }
+        override fun hashCode(): Int = toMap().hashCode()
 
-        override fun equals(other: Any?): Boolean {
-            other ?: return false
-            if (other is Config) {
-                return other.themeName == themeName
-                        && other.isNightTheme == isNightTheme
-                        && other.primaryColor == primaryColor
-                        && other.accentColor == accentColor
-                        && other.backgroundColor == backgroundColor
-                        && other.bottomBackground == bottomBackground
-                        && other.transparentNavBar == transparentNavBar
-                        && other.backgroundImgPath == backgroundImgPath
-                        && other.backgroundImgBlur == backgroundImgBlur
-                        && other.backgroundImgCrop == backgroundImgCrop
-                        && other.bookInfoBackgroundImgPath == bookInfoBackgroundImgPath
-                        && other.panelBackgroundImgPath == panelBackgroundImgPath
-                        && other.panelBackgroundScaleType == panelBackgroundScaleType
-                        && other.panelBorderColor == panelBorderColor
-                        && other.panelBorderAlpha == panelBorderAlpha
-                        && other.uiCornerScale == uiCornerScale
-                        && other.uiLayoutAlpha == uiLayoutAlpha
-                        && other.dialogAlpha == dialogAlpha
-            && other.searchFieldAlpha == searchFieldAlpha
-            && other.inputFieldAlpha == inputFieldAlpha
-            && other.menuAlpha == menuAlpha
-                        && other.dialogFontScale == dialogFontScale
-                        && other.uiSecondTextColor == uiSecondTextColor
-                        && other.themeDividerColor == themeDividerColor
-                        && other.themeDialogBgColor == themeDialogBgColor
-                        && other.themeMenuBgColor == themeMenuBgColor
-                        && other.cardTextColor == cardTextColor
-                        && other.inputBgColor == inputBgColor
-                        && other.inputBorderColor == inputBorderColor
-                        && other.cardCorner == cardCorner
-                        && other.cardPaddingH == cardPaddingH
-                        && other.cardPaddingV == cardPaddingV
-                        && other.dialogBlur == dialogBlur
-                        && other.menuBlur == menuBlur
-                        && other.cardBorder == cardBorder
-                        && other.searchBorder == searchBorder
-                        && other.switchBorder == switchBorder
-                        && other.tabBorder == tabBorder
-                        && other.cardBackgroundImgPath == cardBackgroundImgPath
-                        && other.cardColor == cardColor
-                        && other.mutedColor == mutedColor
-                        && other.searchFieldBackgroundColor == searchFieldBackgroundColor
-                        && other.tabBackgroundColor == tabBackgroundColor
-                        && other.shelfColor == shelfColor
-                        && other.cardShadow == cardShadow
-                        && other.cardBackgroundBlur == cardBackgroundBlur
-                        && other.uiCornerSearchFollow == uiCornerSearchFollow
-                        && other.uiCornerReplyFollow == uiCornerReplyFollow
-                        && other.fontScale == fontScale
-                        && other.uiFontPath == uiFontPath
-                        && other.titleFontPath == titleFontPath
-                        && other.uiFontColor == uiFontColor
-                        && other.titleFontColor == titleFontColor
-                        && other.tokens == tokens
-            }
-            return false
-        }
+        /**
+         * 字段清单只维护在 [toMap] 一处：equals / hashCode 都从它派生。
+         * 以前手写上百行比较，新增字段（如 panelNineSlice*）很容易漏，导致
+         * 「只差一个字段的主题被判相等」，而 hashCode 又是 GSON 算的，两边不同源。
+         */
+        override fun equals(other: Any?): Boolean =
+            other is Config && other.toMap() == toMap()
 
         fun toMap() = mapOf(
             "themeName" to themeName,
@@ -1520,6 +1439,11 @@ object ThemeConfig {
             "bookInfoBackgroundImgPath" to bookInfoBackgroundImgPath,
             "panelBackgroundImgPath" to panelBackgroundImgPath,
             "panelBackgroundScaleType" to panelBackgroundScaleType,
+            "panelNineSliceLeft" to panelNineSliceLeft,
+            "panelNineSliceRight" to panelNineSliceRight,
+            "panelNineSliceTop" to panelNineSliceTop,
+            "panelNineSliceBottom" to panelNineSliceBottom,
+            "panelNineSliceStretch" to panelNineSliceStretch,
             "panelBorderColor" to panelBorderColor,
             "panelBorderAlpha" to panelBorderAlpha,
             "uiCornerScale" to uiCornerScale,

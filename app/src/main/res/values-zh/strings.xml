@@ -942,7 +942,7 @@
     <string name="save_day_theme_summary">保存白天主题配置以供调用和分享</string>
     <string name="save_night_theme_summary">保存夜间主题配置以供调用和分享</string>
     <string name="theme_list">界面主题</string>
-    <string name="theme_list_summary">管理本地与云端界面主题</string>
+    <string name="theme_list_summary">界面主题：颜色、背景、字体、圆角等界面效果（本地与云端）</string>
     <string name="select_theme">切换默认主题</string>
     <string name="sort_by_lastUpdateTime">更新时间排序</string>
     <string name="search_content">全文搜索</string>
@@ -2325,8 +2325,8 @@ bookUrl：%7$s
     <string name="main_layout_preset_regular_summary">常规底栏 + 常规顶栏</string>
     <string name="main_layout_preset_sidebar">侧栏</string>
     <string name="main_layout_preset_sidebar_summary">侧边栏 + 默认顶栏</string>
-    <string name="appearance_kit_manage">主题包管理</string>
-    <string name="appearance_kit_summary">管理本地与云端主题包（顶栏、底栏、封面图集）</string>
+    <string name="appearance_kit_manage">应用主题</string>
+    <string name="appearance_kit_summary">应用主题：顶栏、底栏、封面图集（本地与云端）</string>
     <string name="appearance_kit_actions">主题操作</string>
     <string name="appearance_kit_create">新建应用主题</string>
     <string name="appearance_kit_name">应用主题名称</string>

@@ -9,9 +9,15 @@ object ThemeRuntimeKeys {
 
     private const val legacyNightMigratedKey = "themeNightExtMigrated"
 
-    // 日夜键拆分前，这些字段日夜共用旧键。首次升级时把旧值复制到夜间键，
-    // 否则夜间模式的字号/字体/颜色/透明度等会全部回落默认值。
-    private val legacyNightPairs = listOf(
+    /**
+     * 日夜成对的偏好键：新加一对只在这里登一次。
+     *
+     * 旧值迁移（[migrateLegacyNightValues]）、按模式取键（[activeColorKey]）、以及需要遍历全部
+     * 主题键的地方（[allKeys]）都从这一张表来，不再各写一份清单。
+     *
+     * 前 20 对是「日夜键拆分」前日夜共用旧键的那些；后 8 对是后来补的日夜键。
+     */
+    private val nightPairs = listOf(
         PreferKey.fontScale to PreferKey.fontScaleN,
         PreferKey.uiFontPath to PreferKey.uiFontPathN,
         PreferKey.titleFontPath to PreferKey.titleFontPathN,
@@ -31,7 +37,15 @@ object ThemeRuntimeKeys {
         PreferKey.themeTabBackgroundColor to PreferKey.themeTabBackgroundColorN,
         PreferKey.themeShelfColor to PreferKey.themeShelfColorN,
         PreferKey.themeCardShadow to PreferKey.themeCardShadowN,
-        PreferKey.themeCardBackgroundBlur to PreferKey.themeCardBackgroundBlurN
+        PreferKey.themeCardBackgroundBlur to PreferKey.themeCardBackgroundBlurN,
+        PreferKey.dialogFontScale to PreferKey.dialogFontScaleN,
+        PreferKey.uiSecondTextColor to PreferKey.uiSecondTextColorN,
+        PreferKey.themeDividerColor to PreferKey.themeDividerColorN,
+        PreferKey.themeDialogBgColor to PreferKey.themeDialogBgColorN,
+        PreferKey.themeMenuBgColor to PreferKey.themeMenuBgColorN,
+        PreferKey.cardTextColor to PreferKey.cardTextColorN,
+        PreferKey.inputBgColor to PreferKey.inputBgColorN,
+        PreferKey.inputBorderColor to PreferKey.inputBorderColorN,
     )
 
     fun migrateLegacyNightValues(context: Context) {
@@ -39,7 +53,7 @@ object ThemeRuntimeKeys {
         if (prefs.getBoolean(legacyNightMigratedKey, false)) return
         val all = prefs.all
         val editor = prefs.edit()
-        legacyNightPairs.forEach { (dayKey, nightKey) ->
+        nightPairs.forEach { (dayKey, nightKey) ->
             if (!all.containsKey(nightKey)) {
                 when (val value = all[dayKey]) {
                     is Int -> editor.putInt(nightKey, value)
@@ -131,52 +145,15 @@ object ThemeRuntimeKeys {
     fun themeCardBackgroundBlur(isNight: Boolean = AppConfig.isNightTheme): String =
         if (isNight) PreferKey.themeCardBackgroundBlurN else PreferKey.themeCardBackgroundBlur
 
+    /**
+     * 把「白天或夜间任意一个键」归一成当前模式该用的键。
+     * 以前只覆盖 5 组颜色键，后来补的 7 组颜色键没登记，走这里时不会随日夜切换。
+     */
     fun activeColorKey(key: String, isNight: Boolean = AppConfig.isNightTheme): String {
-        return when (key) {
-            PreferKey.themeCardColor, PreferKey.themeCardColorN -> themeCardColor(isNight)
-            PreferKey.themeMutedColor, PreferKey.themeMutedColorN -> themeMutedColor(isNight)
-            PreferKey.themeSearchFieldBackgroundColor,
-            PreferKey.themeSearchFieldBackgroundColorN -> themeSearchFieldBackgroundColor(isNight)
-            PreferKey.themeTabBackgroundColor, PreferKey.themeTabBackgroundColorN -> themeTabBackgroundColor(isNight)
-            PreferKey.themeShelfColor, PreferKey.themeShelfColorN -> themeShelfColor(isNight)
-            else -> key
-        }
+        val pair = nightPairs.firstOrNull { it.first == key || it.second == key } ?: return key
+        return if (isNight) pair.second else pair.first
     }
 
-    fun allKeys(): Set<String> = setOf(
-        PreferKey.fontScale,
-        PreferKey.fontScaleN,
-        PreferKey.uiFontPath,
-        PreferKey.uiFontPathN,
-        PreferKey.titleFontPath,
-        PreferKey.titleFontPathN,
-        PreferKey.uiFontColor,
-        PreferKey.uiFontColorN,
-        PreferKey.titleFontColor,
-        PreferKey.titleFontColorN,
-        PreferKey.uiCornerScale,
-        PreferKey.uiCornerScaleN,
-        PreferKey.uiLayoutAlpha,
-        PreferKey.uiLayoutAlphaN,
-        PreferKey.dialogAlpha,
-        PreferKey.dialogAlphaN,
-        PreferKey.uiCornerSearchFollow,
-        PreferKey.uiCornerSearchFollowN,
-        PreferKey.uiCornerReplyFollow,
-        PreferKey.uiCornerReplyFollowN,
-        PreferKey.themeCardColor,
-        PreferKey.themeCardColorN,
-        PreferKey.themeMutedColor,
-        PreferKey.themeMutedColorN,
-        PreferKey.themeSearchFieldBackgroundColor,
-        PreferKey.themeSearchFieldBackgroundColorN,
-        PreferKey.themeTabBackgroundColor,
-        PreferKey.themeTabBackgroundColorN,
-        PreferKey.themeShelfColor,
-        PreferKey.themeShelfColorN,
-        PreferKey.themeCardShadow,
-        PreferKey.themeCardShadowN,
-        PreferKey.themeCardBackgroundBlur,
-        PreferKey.themeCardBackgroundBlurN
-    )
+    /** 全部日夜成对键（日 + 夜），给需要整体迁移/清理/备份的地方用。 */
+    fun allKeys(): Set<String> = nightPairs.flatMap { listOf(it.first, it.second) }.toSet()
 }

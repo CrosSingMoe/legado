@@ -74,4 +74,53 @@
         android:title="@string/cover_config"
         app:iconSpaceReserved="false" />
 
+    <!-- 以下条目只用于「我的」页搜索索引，需与 ThemeConfigFragment 的 SettingPageSpec 对齐 -->
+    <io.legado.app.lib.prefs.Preference
+        android:key="appearance_kit_manage"
+        android:summary="@string/appearance_kit_summary"
+        android:title="@string/appearance_kit_manage"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="welcome_config"
+        android:summary="@string/welcome_config_summary"
+        android:title="@string/welcome_style"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="layout_profile_manage"
+        android:summary="@string/layout_profile_manage_summary"
+        android:title="@string/layout_profile_manage"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="share_note_template_manage"
+        android:summary="管理长按正文分享生成的图片模板"
+        android:title="摘录分享模板"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="advanced_title_manage"
+        android:summary="@string/advanced_title_manage_summary"
+        android:title="@string/advanced_title_manage"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="advanced_header_manage"
+        android:summary="@string/advanced_header_manage_summary"
+        android:title="@string/advanced_header_manage"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="advanced_footer_manage"
+        android:summary="@string/advanced_footer_manage_summary"
+        android:title="@string/advanced_footer_manage"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="highlight_rule_manage"
+        android:summary="@string/highlight_rule_manage_summary"
+        android:title="@string/highlight_rule_manage_title"
+        app:iconSpaceReserved="false" />
+
 </androidx.preference.PreferenceScreen>
