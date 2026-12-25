@@ -29,8 +29,12 @@ import io.legado.app.ui.widget.dialog.TextDialog
 inline fun <reified T : DialogFragment> Fragment.showDialogFragment(
     arguments: Bundle.() -> Unit = {}
 ) {
-    @Suppress("DEPRECATION")
-    val dialog = T::class.java.newInstance()
+    // private constructor() 的 Dialog 用 Class.newInstance() 会抛 IllegalAccessException，
+    // 走声明构造函数并放开可访问性，两种构造函数都能实例化。
+    val dialog = T::class.java.getDeclaredConstructor().let { constructor ->
+        runCatching { constructor.isAccessible = true }
+        constructor.newInstance()
+    }
     val bundle = Bundle()
     bundle.apply(arguments)
     dialog.arguments = bundle

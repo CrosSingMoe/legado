@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,6 +35,7 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.databinding.ActivityThemeManageBinding
+import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.AppearanceKitEditOptions
 import io.legado.app.help.config.AppearanceKitManager
 import io.legado.app.help.config.ComponentRef
@@ -42,8 +46,10 @@ import io.legado.app.help.config.MainLayoutPresetConfig
 import io.legado.app.help.config.StoredAppearanceKit
 import io.legado.app.help.config.SplashProfile
 import io.legado.app.help.config.SplashProfileStore
+import io.legado.app.lib.theme.UiCorner
 import io.legado.app.ui.widget.compose.AppSettingPalette
 import io.legado.app.ui.widget.compose.AppSettingSectionTitle
+import io.legado.app.ui.widget.compose.appSettingPanelBackground
 import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
@@ -319,7 +325,7 @@ private fun AppearanceKitEditScreen(
 @Composable
 private fun PreviewPanel(kit: StoredAppearanceKit, palette: AppSettingPalette) {
     AppSettingSectionTitle(title = "预览", palette = palette)
-    SettingPanel(palette = palette) {
+    SettingPanel(palette = palette, asCard = true) {
         Text(
             text = kit.name.ifBlank { "应用主题" },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -338,15 +344,35 @@ private fun PreviewPanel(kit: StoredAppearanceKit, palette: AppSettingPalette) {
 }
 
 @Composable
+private fun settingCardModifier(palette: AppSettingPalette): Modifier {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    // 和列表卡片一致：跟随当前主题的卡片壁纸与圆角
+    val themeCornerDp = AppConfig.cardCorner.takeIf { it >= 0 }?.dp
+    val radiusPx = themeCornerDp?.let { with(density) { it.toPx() } } ?: palette.panelRadiusPx
+    val panelImage = remember(context, radiusPx, palette.themeSignature) {
+        UiCorner.panelImageDrawable(context, radiusPx)
+    }
+    return Modifier.appSettingPanelBackground(
+        normalColor = palette.row,
+        panelImage = panelImage,
+        borderColor = palette.border,
+        radiusPx = radiusPx
+    )
+}
+
+@Composable
 private fun SettingPanel(
     palette: AppSettingPalette,
+    asCard: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    // 一个小区块 = 一张卡片；里面的条目是透明行，靠分隔线区分。
+    // 这样铺卡片壁纸时是整块，不会变成一堆小方块。
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(androidx.compose.ui.graphics.Color(palette.row)),
+            .then(if (asCard) settingCardModifier(palette) else Modifier),
         content = content
     )
 }
@@ -372,8 +398,8 @@ private fun DeleteButton(palette: AppSettingPalette, onClick: () -> Unit) {
         text = "删除",
         modifier = Modifier
             .fillMaxWidth()
+            .then(settingCardModifier(palette))
             .clip(RoundedCornerShape(14.dp))
-            .background(androidx.compose.ui.graphics.Color(palette.row))
             .clickable(onClick = onClick)
             .padding(vertical = 13.dp),
         color = palette.danger,
@@ -456,11 +482,14 @@ private fun SettingChoiceRow(
     palette: AppSettingPalette,
     onClick: () -> Unit
 ) {
+    // 透明条目：整块卡片由外面的 SettingPanel 提供
+    val padH = AppConfig.cardPaddingH.takeIf { it >= 0 }?.dp ?: 16.dp
+    val padV = AppConfig.cardPaddingV.takeIf { it >= 0 }?.dp ?: 12.dp
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = padH, vertical = padV)
     ) {
         Text(text = title, color = palette.primaryText)
         Text(

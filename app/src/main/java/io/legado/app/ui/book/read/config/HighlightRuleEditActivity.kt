@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import com.google.gson.Gson
+import com.jaredrummler.android.colorpicker.ColorPickerDialog
+import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.help.book.highlight.HighlightDocument
@@ -59,7 +63,7 @@ import kotlinx.coroutines.withContext
 import org.jsoup.nodes.Document
 import java.io.ByteArrayInputStream
 
-class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>() {
+class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>(), ColorPickerDialogListener {
 
     override val binding by lazy { ComposeRootBinding(this) }
     private var rule by mutableStateOf(HighlightRule())
@@ -75,6 +79,11 @@ class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>() {
     private var colorLabel by mutableStateOf("")
     private var fontLabel by mutableStateOf("")
     private var imageLabel by mutableStateOf("")
+    private var underlineModeLabel by mutableStateOf("")
+    private var imageFitLabel by mutableStateOf("")
+    private var underlineWidthText by mutableStateOf("1")
+    private var underlineOffsetText by mutableStateOf("3")
+    private var imageScaleText by mutableStateOf("1")
     private var previewView: WebView? = null
 
     private val fontPicker =
@@ -103,6 +112,16 @@ class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>() {
     private val colorLabels = listOf(
         "阅读强调色", "红色", "橙色", "黄色", "绿色", "青色", "蓝色", "紫色", "粉色", "棕色", "灰色"
     )
+    private val underlineModes = listOf(0, 1, 2, 3, 4, 5)
+    private val underlineModeLabels = listOf("跟随样式", "实线", "虚线", "波浪线", "双线", "SVG 路径")
+    private val imageFits = listOf(0, 1, 2, 3)
+    private val imageFitLabels = listOf("平铺", "拉伸", "裁切填满", "九宫格")
+
+    private companion object {
+        const val COLOR_NIGHT_TEXT = 1301
+        const val COLOR_NIGHT_BG = 1302
+        const val COLOR_NIGHT_UNDERLINE = 1303
+    }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         if (pendingFont == null) pendingFont = savedInstanceState?.getString("pendingFont")
@@ -122,6 +141,9 @@ class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>() {
                 sampleState = savedInstanceState?.getString("sample")
                     ?: getString(R.string.highlight_rule_sample_text)
                 loaded = true
+                underlineWidthText = formatNumber(rule.underlineWidth)
+                underlineOffsetText = formatNumber(rule.underlineOffset)
+                imageScaleText = formatNumber(rule.bgImageScale)
                 updateButtons()
                 applyAssetSelection()
                 preview(showError = false)
@@ -148,6 +170,9 @@ class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    // 和列表页一致：躲开状态栏与底部手势区
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
                     .background(settings.page)
             ) {
                 Row(
@@ -257,8 +282,12 @@ class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>() {
                         item {
                             AppDialogSwitchRow(
                                 text = stringResource(R.string.highlight_rule_title),
-                                checked = rule.titleOnly,
-                                onCheckedChange = { rule = rule.copy(titleOnly = it) }
+                                checked = rule.resolvedTargetScope() == 1,
+                                // 开关同时写两栏：只写老字段的话，导入进来 targetScope = 2 的规则
+                                // 会把它盖掉，勾了没反应。
+                                onCheckedChange = {
+                                    rule = rule.copy(titleOnly = it, targetScope = if (it) 1 else 0)
+                                }
                             )
                         }
                         item {
@@ -313,6 +342,144 @@ class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>() {
                                         .putExtra("pickKind", "image")
                                         .putExtra("selectedId", rule.asset)
                                 )
+                            }
+                        }
+                        // ---------- 原生画线 ----------
+                        item {
+                            ActionRow(underlineModeLabel) {
+                                if (loaded && !saving) {
+                                    showComposeChoiceListDialog(
+                                        getString(R.string.highlight_rule_underline_mode),
+                                        underlineModeLabels
+                                    ) {
+                                        rule = rule.copy(underlineMode = underlineModes[it])
+                                        updateButtons()
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            OutlinedTextField(
+                                value = underlineWidthText,
+                                onValueChange = {
+                                    underlineWidthText = it
+                                    it.toFloatOrNull()?.let { value ->
+                                        rule = rule.copy(underlineWidth = value.coerceIn(0.1f, 10f))
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text(stringResource(R.string.highlight_rule_underline_width)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = colors2
+                            )
+                        }
+                        item {
+                            OutlinedTextField(
+                                value = underlineOffsetText,
+                                onValueChange = {
+                                    underlineOffsetText = it
+                                    it.toFloatOrNull()?.let { value ->
+                                        rule = rule.copy(underlineOffset = value.coerceIn(0f, 20f))
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text(stringResource(R.string.highlight_rule_underline_offset)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = colors2
+                            )
+                        }
+                        if (rule.underlineMode == 5) {
+                            item {
+                                OutlinedTextField(
+                                    value = rule.underlineSvgPath.orEmpty(),
+                                    onValueChange = { rule = rule.copy(underlineSvgPath = it) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text(stringResource(R.string.highlight_rule_underline_svg)) },
+                                    minLines = 2,
+                                    maxLines = 6,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = colors2
+                                )
+                            }
+                        }
+                        // ---------- 背景图绘制 ----------
+                        if (!rule.asset.isNullOrBlank()) {
+                            item {
+                                ActionRow(imageFitLabel) {
+                                    if (loaded && !saving) {
+                                        showComposeChoiceListDialog(
+                                            getString(R.string.highlight_rule_image_fit),
+                                            imageFitLabels
+                                        ) {
+                                            rule = rule.copy(bgImageFit = imageFits[it])
+                                            updateButtons()
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                OutlinedTextField(
+                                    value = imageScaleText,
+                                    onValueChange = {
+                                        imageScaleText = it
+                                        it.toFloatOrNull()?.let { value ->
+                                            rule = rule.copy(bgImageScale = value.coerceIn(0.1f, 5f))
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text(stringResource(R.string.highlight_rule_image_scale)) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = colors2
+                                )
+                            }
+                            if (rule.bgImageFit == 3) {
+                                item {
+                                    NineSliceInsetsRow(
+                                        left = rule.npLeft,
+                                        right = rule.npRight,
+                                        top = rule.npTop,
+                                        bottom = rule.npBottom,
+                                        onLeft = { rule = rule.copy(npLeft = it) },
+                                        onRight = { rule = rule.copy(npRight = it) },
+                                        onTop = { rule = rule.copy(npTop = it) },
+                                        onBottom = { rule = rule.copy(npBottom = it) },
+                                        colors = colors2
+                                    )
+                                }
+                            }
+                        }
+                        // ---------- 逐通道夜间模式 ----------
+                        item {
+                            AppDialogSwitchRow(
+                                text = stringResource(R.string.highlight_rule_night_follow_day),
+                                checked = rule.nightFollowDay,
+                                onCheckedChange = { rule = rule.copy(nightFollowDay = it) }
+                            )
+                        }
+                        if (!rule.nightFollowDay) {
+                            item {
+                                ActionRow(nightColorLabel(rule.textColorNight, R.string.highlight_rule_night_text)) {
+                                    pickNightColor(COLOR_NIGHT_TEXT, rule.textColorNight) {
+                                        rule = rule.copy(textColorNight = it)
+                                    }
+                                }
+                            }
+                            item {
+                                ActionRow(nightColorLabel(rule.bgColorNight, R.string.highlight_rule_night_bg)) {
+                                    pickNightColor(COLOR_NIGHT_BG, rule.bgColorNight) {
+                                        rule = rule.copy(bgColorNight = it)
+                                    }
+                                }
+                            }
+                            item {
+                                ActionRow(nightColorLabel(rule.underlineColorNight, R.string.highlight_rule_night_underline)) {
+                                    pickNightColor(COLOR_NIGHT_UNDERLINE, rule.underlineColorNight) {
+                                        rule = rule.copy(underlineColorNight = it)
+                                    }
+                                }
                             }
                         }
                         item {
@@ -417,6 +584,106 @@ class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>() {
         }
     }
 
+    @androidx.compose.runtime.Composable
+    private fun NineSliceInsetsRow(
+        left: Float,
+        right: Float,
+        top: Float,
+        bottom: Float,
+        onLeft: (Float) -> Unit,
+        onRight: (Float) -> Unit,
+        onTop: (Float) -> Unit,
+        onBottom: (Float) -> Unit,
+        colors: androidx.compose.material3.TextFieldColors
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NineSliceField(
+                    label = stringResource(R.string.highlight_rule_np_left),
+                    value = left, onValue = onLeft, modifier = Modifier.weight(1f), colors = colors
+                )
+                NineSliceField(
+                    label = stringResource(R.string.highlight_rule_np_right),
+                    value = right, onValue = onRight, modifier = Modifier.weight(1f), colors = colors
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NineSliceField(
+                    label = stringResource(R.string.highlight_rule_np_top),
+                    value = top, onValue = onTop, modifier = Modifier.weight(1f), colors = colors
+                )
+                NineSliceField(
+                    label = stringResource(R.string.highlight_rule_np_bottom),
+                    value = bottom, onValue = onBottom, modifier = Modifier.weight(1f), colors = colors
+                )
+            }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun NineSliceField(
+        label: String,
+        value: Float,
+        onValue: (Float) -> Unit,
+        modifier: Modifier,
+        colors: androidx.compose.material3.TextFieldColors
+    ) {
+        var text by androidx.compose.runtime.remember(value) {
+            androidx.compose.runtime.mutableStateOf(formatNumber(value))
+        }
+        OutlinedTextField(
+            value = text,
+            onValueChange = {
+                text = it
+                it.toFloatOrNull()?.let { input -> onValue(input.coerceIn(0f, 0.5f)) }
+            },
+            modifier = modifier,
+            label = { Text(label, fontSize = 12.sp) },
+            singleLine = true,
+            shape = RoundedCornerShape(10.dp),
+            colors = colors
+        )
+    }
+
+    private fun formatNumber(value: Float): String =
+        if (value == value.toInt().toFloat()) value.toInt().toString() else value.toString()
+
+    private fun nightColorLabel(current: Int?, labelRes: Int): String {
+        val value = current?.let { String.format(java.util.Locale.ROOT, "#%06X", it and 0xFFFFFF) }
+            ?: "跟随白天"
+        return getString(R.string.highlight_rule_option_label, getString(labelRes), value)
+    }
+
+    private fun pickNightColor(dialogId: Int, current: Int?, onPicked: (Int?) -> Unit) {
+        if (!loaded || saving) return
+        showComposeChoiceListDialog(
+            getString(R.string.highlight_rule_night_pick),
+            listOf("选择颜色", "跟随白天")
+        ) { index ->
+            if (index == 1) {
+                onPicked(null)
+                return@showComposeChoiceListDialog
+            }
+            ColorPickerDialog.newBuilder()
+                .setColor(current ?: 0xFF000000.toInt())
+                .setShowAlphaSlider(true)
+                .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
+                .setDialogId(dialogId)
+                .show(this@HighlightRuleEditActivity)
+        }
+    }
+
+    override fun onColorSelected(dialogId: Int, color: Int) {
+        rule = when (dialogId) {
+            COLOR_NIGHT_TEXT -> rule.copy(textColorNight = color)
+            COLOR_NIGHT_BG -> rule.copy(bgColorNight = color)
+            COLOR_NIGHT_UNDERLINE -> rule.copy(underlineColorNight = color)
+            else -> rule
+        }
+    }
+
+    override fun onDialogDismissed(dialogId: Int) = Unit
+
     private fun updateButtons() {
         typeLabel = getString(
             R.string.highlight_rule_option_label,
@@ -429,6 +696,18 @@ class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>() {
             colorLabels.getOrNull(colors.indexOf(rule.styleColorType)) ?: rule.styleColorType
         )
         updateAssetLabels()
+        underlineModeLabel = getString(
+            R.string.highlight_rule_option_label,
+            getString(R.string.highlight_rule_underline_mode),
+            underlineModeLabels.getOrNull(underlineModes.indexOf(rule.underlineMode))
+                ?: rule.underlineMode.toString()
+        )
+        imageFitLabel = getString(
+            R.string.highlight_rule_option_label,
+            getString(R.string.highlight_rule_image_fit),
+            imageFitLabels.getOrNull(imageFits.indexOf(rule.bgImageFit))
+                ?: rule.bgImageFit.toString()
+        )
     }
 
     private fun updateAssetLabels() {

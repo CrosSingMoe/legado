@@ -94,7 +94,8 @@ object HighlightPackageParser {
                     if (isRule(root)) "highlightRule" else ""
                 }
                 root.isJsonArray && root.asJsonArray.size() > 0 &&
-                    root.asJsonArray.all(::isRule) -> "highlightRule"
+                    (root.asJsonArray.all(::isRule) || HighlightMd3Rules.isMd3Array(root.asJsonArray)) ->
+                    "highlightRule"
                 else -> null
             }
         }
@@ -102,6 +103,10 @@ object HighlightPackageParser {
 
     fun parse(bytes: ByteArray, bookUrl: String? = null): HighlightPackage {
         val root = json(bytes)
+        // legado_md3 的裸 JSON 数组：字段名是 pattern/targetScope/textColor，先翻成 ARC 的规则。
+        if (root.isJsonArray && HighlightMd3Rules.isMd3Array(root.asJsonArray)) {
+            return HighlightMd3Rules.parse(root.asJsonArray)
+        }
         val resources = ReaderAssetJsonCodec.read(if (root.isJsonObject) root.asJsonObject.get("readerAssets") else null)
         val entries = when {
             root.isJsonArray -> root.asJsonArray.toList()
@@ -165,8 +170,37 @@ object HighlightPackageParser {
                     styleCssText = css,
                     asset = asset,
                     imageWidth = dimensions.first,
-                    imageHeight = dimensions.second
-                )
+                    imageHeight = dimensions.second,
+                    // 结构化样式（md3 口径）。老规则缺这些键 → 默认值，等于没开。
+                    targetScope = obj.integer(
+                        "targetScope",
+                        if (obj.bool("titleOnly") || obj.string("target") == "title") 1 else 0,
+                    ),
+                    textColor = obj.argb("textColor"),
+                    bgColor = obj.argb("bgColor"),
+                    borderColor = obj.argb("borderColor"),
+                    borderColorNight = obj.argb("borderColorNight"),
+                    borderWidth = obj.float("borderWidth", 1f),
+                    borderRadius = obj.float("borderRadius", 4f),
+                    fontSizeOffset = obj.integer("fontSizeOffset", 0),
+                    fontWeight = obj.integer("fontWeight", 400),
+                    isItalic = obj.bool("isItalic"),
+                    // 画线与背景图这几栏原来漏读，.red 里存着、导入后却全丢；一起补上。
+                    underlineMode = obj.integer("underlineMode", 0),
+                    underlineWidth = obj.float("underlineWidth", 1f),
+                    underlineOffset = obj.float("underlineOffset", 3f),
+                    underlineSvgPath = obj.string("underlineSvgPath").ifBlank { null },
+                    underlineColorNight = obj.argb("underlineColorNight"),
+                    bgImageFit = obj.integer("bgImageFit", 0),
+                    bgImageScale = obj.float("bgImageScale", 1f),
+                    npLeft = obj.float("npLeft", 0.1f),
+                    npRight = obj.float("npRight", 0.1f),
+                    npTop = obj.float("npTop", 0.1f),
+                    npBottom = obj.float("npBottom", 0.1f),
+                    nightFollowDay = obj.bool("nightFollowDay", true),
+                    textColorNight = obj.argb("textColorNight"),
+                    bgColorNight = obj.argb("bgColorNight"),
+                ).normalized()
                 val issues = listOfNotNull(
                     warning.takeIf { it.isNotBlank() },
                     HighlightMatcher.validationError(rule)?.let { "表达式不可用：" + it },
@@ -285,4 +319,9 @@ object HighlightPackageParser {
         get(key)?.takeIf { it.isJsonPrimitive }?.asBoolean ?: fallback
     private fun JsonObject.integer(key: String, fallback: Int): Int =
         get(key)?.takeIf { it.isJsonPrimitive }?.asInt ?: fallback
+    private fun JsonObject.float(key: String, fallback: Float): Float =
+        get(key)?.takeIf { it.isJsonPrimitive }?.asFloat ?: fallback
+    /** 可空的 ARGB 列：缺键或 null 都读成 null，不为 0，否则「没设颜色」会变成透明黑。 */
+    private fun JsonObject.argb(key: String): Int? =
+        get(key)?.takeIf { it.isJsonPrimitive }?.asInt
 }

@@ -305,11 +305,18 @@ class BookSourceEditActivity :
                 newFocus.postDelayed({ sendText("") }, 120)
             }
         }
-        binding.tabLayout.setBackgroundColor(backgroundColor)
+        // 背景图主题下 Context.backgroundColor 会返回透明，拿它当底色会导致「白字白底」：
+        // 透明被当成深色 → 选中/未选中都取白色 → 页签几乎不可见。这里改用真实页面底色。
+        val pageBackground = if (backgroundColor != android.graphics.Color.TRANSPARENT) {
+            backgroundColor
+        } else {
+            io.legado.app.lib.theme.ThemeStore.backgroundColor(this)
+        }
+        binding.tabLayout.setBackgroundColor(pageBackground)
         binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
         // 对齐 T：tab 文字选中/未选中配色
         val tabColors = io.legado.app.lib.theme.tabTextColors(
-            io.legado.app.utils.ColorUtils.isColorLight(backgroundColor)
+            io.legado.app.utils.ColorUtils.isColorLight(pageBackground)
         )
         binding.tabLayout.setTabTextColors(tabColors.unselected, tabColors.selected)
         binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {

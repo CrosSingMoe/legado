@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <io.legado.app.ui.widget.TitleBar
@@ -10,6 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:attachToActivity="false"
+        app:fitStatusBar="false"
         app:title="@string/login"
         app:layout_constraintTop_toTopOf="parent"
         app:opaque="true" />

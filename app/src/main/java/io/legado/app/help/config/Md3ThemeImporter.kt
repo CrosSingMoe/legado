@@ -2,6 +2,7 @@ package io.legado.app.help.config
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import io.legado.app.lib.theme.ThemeTokens
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.compress.SafeZipExtractor
 import io.legado.app.utils.compress.SafeZipLimits
@@ -111,6 +112,8 @@ object Md3ThemeImporter {
             val textColor = config.optInt("primaryTextColor$suffix", if (isNight) 0xFFE6E6E6.toInt() else 0xFF1C1C1C.toInt())
             val secondaryText = config.optInt("secondaryTextColor$suffix", if (isNight) 0xFFAAAAAA.toInt() else 0xFF666666.toInt())
             val containerColor = config.optInt("labelContainerColor$suffix", 0)
+            val cardColor = config.optInt("bookshelfCardColor${if (isNight) "Dark" else ""}", bgColor)
+            val borderColor = config.optInt("baseCardBorderColor$suffix", 0)
 
             // 背景图：只取日间（Arc 主题背景图按 config 存）
             val bgAssetKey = if (isNight) "background.dark" else "background.light"
@@ -123,33 +126,46 @@ object Md3ThemeImporter {
             // 字体
             val fontAsset = resolveAsset(root, assets, "font.app")
 
+            val cardHex = argbToHex(cardColor)
+            val tokens = ThemeTokens(
+                background = argbToHex(bgColor),
+                foreground = argbToHex(textColor),
+                card = cardHex,
+                primary = argbToHex(themeColor),
+                primaryForeground = null,
+                muted = containerColor.takeIf { it != 0 }?.let(::argbToHex),
+                mutedForeground = argbToHex(secondaryText),
+                border = borderColor.takeIf { it != 0 }?.let(::argbToHex),
+                reader = null,
+                readerText = null
+            )
             val cfg = ThemeConfig.Config(
                 themeName = if (isNight) "$name-夜间" else name,
                 isNightTheme = isNight,
                 primaryColor = argbToHex(themeColor),
                 accentColor = argbToHex(themeColor),
                 backgroundColor = argbToHex(bgColor),
-                bottomBackground = argbToHex(
-                    config.optInt("bookshelfCardColor${if (isNight) "Dark" else ""}", bgColor)
-                ),
+                bottomBackground = cardHex,
                 transparentNavBar = false,
                 backgroundImgPath = bgImage?.absolutePath,
                 backgroundImgBlur = config.optInt(if (isNight) "bgImageNBlurring" else "bgImageBlurring", 0),
                 panelBackgroundImgPath = cardImage?.absolutePath,
                 panelBackgroundScaleType = ThemeConfig.PANEL_BG_CROP,
-                panelBorderColor = argbToHex(config.optInt("baseCardBorderColor$suffix", 0)),
+                panelBorderColor = borderColor.takeIf { it != 0 }?.let(::argbToHex),
                 panelBorderAlpha = if (config.optBoolean("overrideBaseCardBorder", true)) 100 else 0,
                 uiCornerScale = runCatching {
                     (config.optDouble("baseCardCornerRadius", 16.0) / 16.0).toFloat().coerceIn(0f, 3f)
                 }.getOrDefault(1f),
                 uiLayoutAlpha = config.optInt("containerOpacity", 100).coerceIn(0, 100),
                 dialogAlpha = 100,
-                cardColor = argbToHex(config.optInt("bookshelfCardColor${if (isNight) "Dark" else ""}", 0)),
-                mutedColor = argbToHex(containerColor),
+                cardColor = cardColor.takeIf { it != 0 }?.let(::argbToHex),
+                mutedColor = containerColor.takeIf { it != 0 }?.let(::argbToHex),
                 uiFontColor = argbToHex(textColor),
                 titleFontColor = argbToHex(textColor),
+                uiSecondTextColor = argbToHex(secondaryText),
+                fontScale = config.optInt("fontScale", 0).coerceIn(0, 16),
                 uiFontPath = fontAsset?.absolutePath,
-                fontScale = config.optInt("fontScale", 0).coerceIn(0, 16)
+                tokens = tokens
             )
             ThemePackageManager.saveConfigForImport(cfg)
         }.getOrNull()

@@ -5,7 +5,11 @@ import io.legado.app.utils.FileDoc
 import io.legado.app.utils.openInputStream
 
 object HighlightImport {
-    fun isHighlightFile(file: FileDoc): Boolean = file.name.endsWith(".red", true) && runCatching {
+    /** ARC 的 .red 包，或 legado_md3 导出的裸 JSON 数组（pattern 字段那一套）。 */
+    private fun isSupportedName(name: String): Boolean =
+        name.endsWith(".red", true) || name.endsWith(".json", true)
+
+    fun isHighlightFile(file: FileDoc): Boolean = isSupportedName(file.name) && runCatching {
         file.openInputStream().getOrThrow().use {
             HighlightPackageParser.resourceType(HighlightPackageParser.readLimited(it,
                 HighlightPackageParser.MAX_PACKAGE_BYTES)) == "highlightRule"
@@ -26,9 +30,9 @@ object HighlightImport {
     }
 
     fun importUri(uri: Uri, bookUrl: String?): Report {
-        require(uri.scheme == "content" || uri.scheme == "file") { "请选择本地 .red 高亮规则文件" }
+        require(uri.scheme == "content" || uri.scheme == "file") { "请选择本地 .red 或 .json 高亮规则文件" }
         val file = FileDoc.fromUri(uri, false)
-        require(file.name.endsWith(".red", true)) { "请选择 .red 高亮规则文件" }
+        require(isSupportedName(file.name)) { "请选择 .red 或 .json 高亮规则文件" }
         val report = Report()
         file.openInputStream().getOrThrow().use { input ->
             runCatching {

@@ -28,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.legado.app.ui.widget.compose.AppSearchField
+import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
 
@@ -94,41 +96,13 @@ fun BookshelfHeaderBar(
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp)
-                .background(searchBarColor, RoundedCornerShape(50))
-                .then(
-                    if (AppConfig.searchBorder) {
-                        Modifier.border(
-                            1.dp,
-                            secondaryColor.copy(alpha = 0.45f),
-                            RoundedCornerShape(50)
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                .clickable(onClick = onSearchClick)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Start
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_search),
-                contentDescription = null,
-                tint = secondaryColor,
-                modifier = Modifier.size(17.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "搜索 $bookCount 本书",
-                color = secondaryColor,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        AppSearchField(
+            query = "",
+            hint = "搜索 $bookCount 本书",
+            palette = rememberAppSettingPalette(),
+            onQueryChange = {},
+            readOnly = true,
+            onClick = onSearchClick
+        )
     }
 }

@@ -4,12 +4,13 @@ import android.app.Application
 import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookGroup
+import io.legado.app.help.book.BookGroupHelper
 
 class GroupViewModel(application: Application) : BaseViewModel(application) {
 
     fun upGroup(vararg bookGroup: BookGroup, finally: (() -> Unit)? = null) {
         execute {
-            appDb.bookGroupDao.update(*bookGroup)
+            BookGroupHelper.updateGroups(*bookGroup)
         }.onFinally {
             finally?.invoke()
         }

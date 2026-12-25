@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.composeRootInsets
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.config.CoverCollectionManager
 import io.legado.app.lib.cloud.CloudStorageType
@@ -73,6 +74,7 @@ class CoverCollectionManageActivity : BaseActivity<ComposeRootBinding>() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .composeRootInsets()
                     .background(palette.settings.page)
             ) {
                 Row(

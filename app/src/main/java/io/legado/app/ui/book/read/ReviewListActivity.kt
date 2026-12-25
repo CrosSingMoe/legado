@@ -41,6 +41,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.model.review.ReviewService
 import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.composeRootInsets
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -87,6 +88,7 @@ class ReviewListActivity : BaseActivity<ComposeRootBinding>() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .composeRootInsets()
                     .background(settings.page)
             ) {
                 Row(

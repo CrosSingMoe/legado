@@ -52,6 +52,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -157,6 +159,9 @@ class HighlightRuleManageActivity : BaseActivity<ComposeRootBinding>() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    // 标题栏要躲开状态栏，否则"高亮规则"会顶到最上面
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
                     .background(settings.page)
             ) {
                 Row(
@@ -323,7 +328,7 @@ class HighlightRuleManageActivity : BaseActivity<ComposeRootBinding>() {
         importFile.launch {
             mode = HandleFileContract.FILE
             title = getString(R.string.highlight_rule_manage)
-            allowExtensions = arrayOf("red")
+            allowExtensions = arrayOf("red", "json")
         }
     }
 
@@ -566,7 +571,11 @@ class HighlightRuleManageActivity : BaseActivity<ComposeRootBinding>() {
                     else -> getString(R.string.highlight_rule_other_book)
                 }
                 tvInfo.text = listOf(rule.groupName, scope,
-                    if (rule.titleOnly) getString(R.string.highlight_rule_title) else "",
+                    when (rule.resolvedTargetScope()) {
+                        1 -> getString(R.string.highlight_rule_title)
+                        2 -> getString(R.string.highlight_rule_body)
+                        else -> ""
+                    },
                     if (rule.importWarning.isNotBlank()) getString(R.string.highlight_rule_has_notice) else "")
                     .filter { it.isNotBlank() }.joinToString(" · ")
                 tvName.applyUiSectionTitleStyle(this@HighlightRuleManageActivity)

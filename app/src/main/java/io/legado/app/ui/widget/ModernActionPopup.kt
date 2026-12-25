@@ -455,6 +455,10 @@ object ModernActionPopup {
             baseStyle
         }
         val palette = style.toMiuixPalette()
+        // 菜单背景不透明度：只作用在弹出菜单的底板上
+        val menuSurface = style.surface.copy(
+            alpha = style.surface.alpha * (AppConfig.menuAlpha.coerceIn(0, 100) / 100f)
+        )
         val panelShape = RoundedCornerShape(style.panelRadius)
         val context = LocalContext.current
         // 仅当主题确实设置了面板边框色才画边框；无边框主题不应再显描边线。
@@ -521,7 +525,7 @@ object ModernActionPopup {
                             else Modifier
                         ),
                     shape = panelShape,
-                    color = style.surface,
+                    color = menuSurface,
                     contentColor = style.primaryText,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp

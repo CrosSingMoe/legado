@@ -27,6 +27,11 @@ object BookHighlightStore {
     suspend fun byChapter(bookUrl: String, chapterIndex: Int) =
         appDb.bookHighlightDao.byChapter(bookUrl, chapterIndex)
 
+    suspend fun spanning(bookUrl: String, chapterIndex: Int) =
+        appDb.bookHighlightDao.spanning(bookUrl, chapterIndex)
+
+    suspend fun byId(id: Long) = appDb.bookHighlightDao.byId(id)
+
     suspend fun addHighlight(
         bookUrl: String,
         chapterIndex: Int,
@@ -36,7 +41,10 @@ object BookHighlightStore {
         text: String,
         color: Int = 0,
         note: String? = null,
-        style: String = "highlight"
+        style: String = "highlight",
+        endChapterIndex: Int = -1,
+        canonicalStart: Int = -1,
+        canonicalEnd: Int = -1,
     ): Long = appDb.bookHighlightDao.insert(
         BookHighlight(
             bookUrl = bookUrl,
@@ -48,6 +56,9 @@ object BookHighlightStore {
             color = color,
             note = note,
             style = style,
+            endChapterIndex = endChapterIndex,
+            canonicalStart = canonicalStart,
+            canonicalEnd = canonicalEnd,
             createdAt = System.currentTimeMillis()
         )
     )
@@ -58,6 +69,10 @@ object BookHighlightStore {
 
     suspend fun updateColor(highlight: BookHighlight, color: Int) {
         appDb.bookHighlightDao.update(highlight.copy(color = color))
+    }
+
+    suspend fun updateStyle(highlight: BookHighlight, style: String) {
+        appDb.bookHighlightDao.update(highlight.copy(style = style))
     }
 
     suspend fun delete(highlight: BookHighlight) = appDb.bookHighlightDao.delete(highlight)

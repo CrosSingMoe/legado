@@ -9,6 +9,7 @@ import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.help.AppCloudStorage
+import io.legado.app.lib.theme.ThemeTokens
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
 import io.legado.app.utils.ImageTypeUtils
@@ -28,6 +29,7 @@ import io.legado.app.utils.compress.ZipUtils
 import io.legado.app.utils.compress.SafeZipExtractor
 import io.legado.app.utils.compress.SafeZipLimits
 import io.legado.app.utils.compress.readTextLimited
+import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.TimeoutCancellationException
@@ -451,7 +453,7 @@ object ThemePackageManager {
         val dir = localDir(config.isNightTheme, dirName).apply {
             if (!exists()) mkdirs()
         }
-        val namedConfig = config.copy(themeName = normalizedName)
+        val namedConfig = ThemeConfig.inheritTokens(config.copy(themeName = normalizedName))
         val packagedConfig = copyAssetsIntoPackage(namedConfig, dir, config.isNightTheme)
         val pkg = Package(
             name = normalizedName,
@@ -740,7 +742,9 @@ object ThemePackageManager {
                 }
             }
             val themeFile = File(unzipDir, packageFileName)
-            val redTheme = GSON.fromJsonObject<RedThemeV4>(themeFile.readText()).getOrThrow()
+            val redTheme = GSON.fromJsonObject<RedThemeV4>(
+                normalizeReedenThemeJson(themeFile.readText())
+            ).getOrThrow()
             val configs = listOfNotNull(
                 redTheme.light
                     ?.takeIf { it.hasMeaningfulThemeContent(File(unzipDir, "light/theme_bg.img").takeIf(File::isFile)?.absolutePath) }
@@ -901,9 +905,12 @@ object ThemePackageManager {
             mutedForegroundColor,
             cardColor,
             cardForegroundColor,
+            primaryForegroundColor,
             mutedColor,
             borderColor,
             accentColor,
+            readerColor,
+            readerTextColor,
             backgroundImage,
             backgroundPayload.orEmpty(),
             cardBackgroundImage,
@@ -969,6 +976,64 @@ object ThemePackageManager {
         return ".img"
     }
 
+    /**
+     * Reeden 原生 theme.json 把颜色放在 light/dark 的 colors 对象里（十个语义键），
+     * 而 Arc 的 .red 是平铺字段。这里把 colors 摊平到同一层，两套包共用后续解析。
+     */
+    private fun normalizeReedenThemeJson(raw: String): String {
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return raw
+        val keyMap = listOf(
+            "background" to "backgroundColor",
+            "foreground" to "foregroundColor",
+            "card" to "cardColor",
+            "primary" to "primaryColor",
+            "primaryForeground" to "primaryForegroundColor",
+            "muted" to "mutedColor",
+            "mutedForeground" to "mutedForegroundColor",
+            "border" to "borderColor",
+            "reader" to "readerColor",
+            "readerText" to "readerTextColor"
+        )
+        var changed = false
+        fun flatten(holder: JSONObject) {
+            val colors = holder.optJSONObject("colors")
+                ?: holder.optJSONObject("themeColors")
+                ?: return
+            keyMap.forEach { (tokenKey, field) ->
+                val value = colors.optString(tokenKey)
+                if (value.isNotBlank() && !holder.has(field)) {
+                    holder.put(field, value)
+                    changed = true
+                }
+            }
+        }
+        fun modes(holder: JSONObject): List<JSONObject> = listOfNotNull(
+            holder.optJSONObject("light"),
+            holder.optJSONObject("dark"),
+            holder.optJSONObject("themeLight"),
+            holder.optJSONObject("themeDark")
+        )
+        // 兼容 themeLight / themeDark 命名：解析前补齐成 light / dark。
+        fun aliasModes(holder: JSONObject) {
+            if (!holder.has("light")) {
+                holder.optJSONObject("themeLight")?.let { holder.put("light", it); changed = true }
+            }
+            if (!holder.has("dark")) {
+                holder.optJSONObject("themeDark")?.let { holder.put("dark", it); changed = true }
+            }
+        }
+        aliasModes(root)
+        modes(root).forEach(::flatten)
+        root.optJSONArray("data")?.let { array ->
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                aliasModes(item)
+                modes(item).forEach(::flatten)
+            }
+        }
+        return if (changed) root.toString() else raw
+    }
+
     private fun readRedThemePackage(file: File): RedThemePackage {
         val format = detectRedPackageFormat(file)
         return runCatching {
@@ -985,7 +1050,8 @@ object ThemePackageManager {
                     else -> throw IllegalArgumentException(appCtx.getString(R.string.theme_red_invalid))
                 }
                 GZIPInputStream(input).bufferedReader(Charsets.UTF_8).use { reader ->
-                    GSON.fromJsonObject<RedThemePackage>(reader.readText()).getOrThrow()
+                    GSON.fromJsonObject<RedThemePackage>(normalizeReedenThemeJson(reader.readText()))
+                        .getOrThrow()
                 }
             }
         }.getOrElse {
@@ -1008,12 +1074,33 @@ object ThemePackageManager {
         val panelPath = cardBackgroundImage.takeIf { it.isNotBlank() }?.let {
             resolveRedCardBackground(tempDir, isNightTheme)
         }
+        val backgroundHex = backgroundColor.normalizeArgbColor(
+            default = if (isNightTheme) "#FF1C1917" else "#FFFAF9F6"
+        )
+        val foregroundHex = foregroundColor.normalizeArgbColor(
+            default = if (isNightTheme) "#FFF5F5F4" else "#FF1C1917"
+        )
+        val cardHex = cardColor.normalizeArgbColorOrNull()
+        val mutedHex = mutedColor.normalizeArgbColorOrNull()
+        val borderHex = borderColor.normalizeArgbColorOrNull()
+        val tokens = ThemeTokens(
+            background = backgroundHex,
+            foreground = foregroundHex,
+            card = cardHex,
+            primary = primaryColor.normalizeArgbColorOrNull(),
+            primaryForeground = primaryForegroundColor.normalizeArgbColorOrNull(),
+            muted = mutedHex,
+            mutedForeground = mutedForegroundColor.normalizeArgbColorOrNull(),
+            border = borderHex,
+            reader = readerColor.normalizeArgbColorOrNull(),
+            readerText = readerTextColor.normalizeArgbColorOrNull()
+        )
         return ThemeConfig.Config(
             themeName = name.trim().ifBlank { "RED Theme" },
             isNightTheme = isNightTheme,
             primaryColor = primaryColor.normalizeArgbColor(default = if (isNightTheme) "#FFD97757" else "#FFD97757"),
             accentColor = accentColor.normalizeArgbColor(default = primaryColor.ifBlank { "#FFD97757" }),
-            backgroundColor = backgroundColor.normalizeArgbColor(default = if (isNightTheme) "#FF1C1917" else "#FFFAF9F6"),
+            backgroundColor = backgroundHex,
             bottomBackground = cardColor
                 .ifBlank { mutedColor }
                 .normalizeArgbColor(default = if (isNightTheme) "#FF312E2B" else "#FFEEEBE3"),
@@ -1039,7 +1126,17 @@ object ThemePackageManager {
             uiCornerReplyFollow = true,
             fontScale = null,
             uiFontPath = null,
-            titleFontPath = null
+            titleFontPath = null,
+            uiFontColor = foregroundHex,
+            titleFontColor = foregroundHex,
+            uiSecondTextColor = mutedForegroundColor.normalizeArgbColorOrNull(),
+            themeDividerColor = borderHex,
+            themeDialogBgColor = cardHex,
+            themeMenuBgColor = cardHex,
+            cardTextColor = cardForegroundColor.normalizeArgbColorOrNull(),
+            inputBgColor = mutedHex,
+            inputBorderColor = borderHex,
+            tokens = tokens
         )
     }
 
@@ -1565,6 +1662,9 @@ object ThemePackageManager {
         val mutedForegroundColor: String = "",
         val cardColor: String = "",
         val cardForegroundColor: String = "",
+        val primaryForegroundColor: String = "",
+        val readerColor: String = "",
+        val readerTextColor: String = "",
         val cardBackgroundImage: String = "",
         val mutedColor: String = "",
         val borderColor: String = "",

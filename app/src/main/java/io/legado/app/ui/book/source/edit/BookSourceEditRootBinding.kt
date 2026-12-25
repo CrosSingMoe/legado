@@ -13,6 +13,9 @@ import com.google.android.flexbox.FlexboxLayout
 import androidx.cardview.widget.CardView
 import com.google.android.material.tabs.TabLayout
 import io.legado.app.R
+import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.lib.theme.secondaryTextColor
+import io.legado.app.lib.theme.themeCardColorOrDefault
 import io.legado.app.ui.widget.FieldNavBar
 import io.legado.app.ui.widget.TitleBar
 
@@ -67,7 +70,7 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
             radius = dp(ctx, 12).toFloat()
             cardElevation = 0f
             setCardBackgroundColor(
-                androidx.core.content.ContextCompat.getColor(ctx, R.color.background_card)
+                ctx.themeCardColorOrDefault()
             )
         }
         val cardContent = LinearLayout(ctx).apply {
@@ -89,7 +92,7 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(
-                androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText)
+                ctx.primaryTextColor
             )
         }
         llTopHeader.addView(tvTopSummary)
@@ -98,7 +101,7 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
             contentDescription = ctx.getString(R.string.expand)
             setImageResource(R.drawable.ic_arrow_down)
             setColorFilter(
-                androidx.core.content.ContextCompat.getColor(ctx, R.color.secondaryText)
+                ctx.secondaryTextColor
             )
         }
         llTopHeader.addView(ivTopArrow)
@@ -118,7 +121,7 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
         typeRow.addView(TextView(ctx).apply {
             text = ctx.getString(R.string.book_type)
             setTextColor(
-                androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText)
+                ctx.primaryTextColor
             )
         })
         cgType = SingleChoiceChipGroup(ctx).apply {
@@ -171,14 +174,17 @@ class BookSourceEditRootBinding(val context: Context) : ViewBinding {
         // ---------- Tab ----------
         tabLayout = TabLayout(ctx).apply {
             id = R.id.tab_layout
-            // 对齐 T：背景 background、40dp 高、elevation 2dp
-            setBackgroundColor(
-                androidx.core.content.ContextCompat.getColor(ctx, R.color.background)
-            )
+            // 颜色由 Activity 按真实页面底色设置；这里只定高度。
+            // 原来写死 40dp，Material Tab 自带上下内边距，字号放大后文字会被上下裁掉。
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 40)
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             )
+            minimumHeight = dp(ctx, 42)
             elevation = dp(ctx, 2).toFloat()
+            // 7 个页签在固定模式下会被均分截断，改成可横向滚动
+            tabMode = TabLayout.MODE_SCROLLABLE
+            tabGravity = TabLayout.GRAVITY_CENTER
+            isTabIndicatorFullWidth = false
         }
         root.addView(tabLayout)
 

@@ -248,27 +248,29 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
     var showBookname: Int
         get() = appCtx.getPrefInt(PreferKey.showBooknameLayout, 0)
+            .coerceIn(BookshelfLimits.bookNameMode)
         set(value) {
-            appCtx.putPrefInt(PreferKey.showBooknameLayout, value)
+            appCtx.putPrefInt(PreferKey.showBooknameLayout, value.coerceIn(BookshelfLimits.bookNameMode))
         }
     var bookshelfMargin: Int
         get() = appCtx.getPrefInt(PreferKey.bookshelfMargin, 12)
+            .coerceIn(BookshelfLimits.margin)
         set(value) {
-            appCtx.putPrefInt(PreferKey.bookshelfMargin, value)
+            appCtx.putPrefInt(PreferKey.bookshelfMargin, value.coerceIn(BookshelfLimits.margin))
         }
 
     var bookshelfListItemStyle: Int
-        get() = appCtx.getPrefInt(PreferKey.bookshelfListItemStyle, 0).let {
-            if (it > 1) 1 else it.coerceAtLeast(0)
-        }
+        get() = appCtx.getPrefInt(PreferKey.bookshelfListItemStyle, 0)
+            .coerceIn(BookshelfLimits.listItemStyle)
         set(value) {
-            appCtx.putPrefInt(PreferKey.bookshelfListItemStyle, value.coerceIn(0, 1))
+            appCtx.putPrefInt(PreferKey.bookshelfListItemStyle, value.coerceIn(BookshelfLimits.listItemStyle))
         }
 
     var bookshelfListIntroLines: Int
-        get() = appCtx.getPrefInt(PreferKey.bookshelfListIntroLines, 2).coerceIn(0, 3)
+        get() = appCtx.getPrefInt(PreferKey.bookshelfListIntroLines, 2)
+            .coerceIn(BookshelfLimits.listIntroLines)
         set(value) {
-            appCtx.putPrefInt(PreferKey.bookshelfListIntroLines, value.coerceIn(0, 3))
+            appCtx.putPrefInt(PreferKey.bookshelfListIntroLines, value.coerceIn(BookshelfLimits.listIntroLines))
         }
 
     var bookshelfReturnToTopAfterRead: Boolean
@@ -332,14 +334,70 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
     var bookGroupStyle: Int
         get() = appCtx.getPrefInt(PreferKey.bookGroupStyle, 0)
+            .coerceIn(BookshelfLimits.groupStyle)
         set(value) {
-            appCtx.putPrefInt(PreferKey.bookGroupStyle, value)
+            appCtx.putPrefInt(PreferKey.bookGroupStyle, value.coerceIn(BookshelfLimits.groupStyle))
         }
 
     var bookshelfLayout: Int
         get() = appCtx.getPrefInt(PreferKey.bookshelfLayout, 0)
+            .coerceIn(BookshelfLimits.layout)
         set(value) {
-            appCtx.putPrefInt(PreferKey.bookshelfLayout, value)
+            appCtx.putPrefInt(PreferKey.bookshelfLayout, value.coerceIn(BookshelfLimits.layout))
+        }
+
+    /** 网格列数（竖屏）。旧版把列数塞在 [bookshelfLayout] 里，迁移见 BookshelfGridSettings。 */
+    var bookshelfGridColumnsPortrait: Int
+        get() = appCtx.getPrefInt(PreferKey.bookshelfGridColumnsPortrait, 3)
+            .coerceIn(BookshelfLimits.gridColumns)
+        set(value) {
+            appCtx.putPrefInt(
+                PreferKey.bookshelfGridColumnsPortrait,
+                value.coerceIn(BookshelfLimits.gridColumns)
+            )
+        }
+
+    /** 网格列数（横屏）。 */
+    var bookshelfGridColumnsLandscape: Int
+        get() = appCtx.getPrefInt(PreferKey.bookshelfGridColumnsLandscape, 5)
+            .coerceIn(BookshelfLimits.gridColumns)
+        set(value) {
+            appCtx.putPrefInt(
+                PreferKey.bookshelfGridColumnsLandscape,
+                value.coerceIn(BookshelfLimits.gridColumns)
+            )
+        }
+
+    /** 网格封面宽（dp）：关闭「固定列数」时用它推出列数。 */
+    var bookshelfGridCoverWidth: Int
+        get() = appCtx.getPrefInt(PreferKey.bookshelfGridCoverWidth, 110)
+            .coerceIn(BookshelfLimits.gridCoverWidth)
+        set(value) {
+            appCtx.putPrefInt(
+                PreferKey.bookshelfGridCoverWidth,
+                value.coerceIn(BookshelfLimits.gridCoverWidth)
+            )
+        }
+
+    /** 固定列数：关掉后列数由 [bookshelfGridCoverWidth] 与可用宽度推出。 */
+    var bookshelfGridFixedColumns: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.bookshelfGridFixedColumns, true)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.bookshelfGridFixedColumns, value)
+        }
+
+    /** 沉浸网格：封面之间只留 1dp、去掉左右屏幕边距与封面圆角（仅网格生效）。 */
+    var bookshelfGridImmersive: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.bookshelfGridImmersive, false)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.bookshelfGridImmersive, value)
+        }
+
+    /** 顶部立体书架：0 关闭 / 1 立体书封 / 2 立体书脊。 */
+    var bookshelfHeaderStyle: Int
+        get() = appCtx.getPrefInt(PreferKey.bookshelfHeaderStyle, 0).coerceIn(0, 2)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.bookshelfHeaderStyle, value.coerceIn(0, 2))
         }
 
     var saveTabPosition: Int
@@ -2232,6 +2290,30 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), value.coerceIn(0, 100))
         }
 
+    /** 搜索框不透明度（0~100，昼夜各存一份）。 */
+    var searchFieldAlpha: Int
+        get() = appCtx.getPrefInt(ThemeRuntimeKeys.searchFieldAlpha(isNightTheme), 100)
+            .coerceIn(0, 100)
+        set(value) {
+            appCtx.putPrefInt(ThemeRuntimeKeys.searchFieldAlpha(isNightTheme), value.coerceIn(0, 100))
+        }
+
+    /** 输入框不透明度（0~100，昼夜各存一份）。 */
+    var inputFieldAlpha: Int
+        get() = appCtx.getPrefInt(ThemeRuntimeKeys.inputFieldAlpha(isNightTheme), 100)
+            .coerceIn(0, 100)
+        set(value) {
+            appCtx.putPrefInt(ThemeRuntimeKeys.inputFieldAlpha(isNightTheme), value.coerceIn(0, 100))
+        }
+
+    /** 菜单/浮层不透明度（0~100，昼夜各存一份）。 */
+    var menuAlpha: Int
+        get() = appCtx.getPrefInt(ThemeRuntimeKeys.menuAlpha(isNightTheme), 100)
+            .coerceIn(0, 100)
+        set(value) {
+            appCtx.putPrefInt(ThemeRuntimeKeys.menuAlpha(isNightTheme), value.coerceIn(0, 100))
+        }
+
     /** 弹窗字号缩放系数（统一作用于所有弹窗的文字，1 = 原样） */
     var dialogFontScale: Float
         get() = appCtx.getPrefString(ThemeRuntimeKeys.dialogFontScale(isNightTheme), "1")
@@ -2773,8 +2855,9 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
     var bookshelfSort: Int
         get() = appCtx.getPrefInt(PreferKey.bookshelfSort, 0)
+            .coerceIn(BookshelfLimits.sort)
         set(value) {
-            appCtx.putPrefInt(PreferKey.bookshelfSort, value)
+            appCtx.putPrefInt(PreferKey.bookshelfSort, value.coerceIn(BookshelfLimits.sort))
         }
 
     fun getBookSortByGroupId(groupId: Long): Int {
@@ -2984,4 +3067,24 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     val autoUpdateVariant get() = appCtx.getPrefBoolean("autoUpdateVariant", true)
+}
+
+/**
+ * 书架设置各栏的取值范围。
+ *
+ * 以前夹取散在三处：`configBookshelf()` 的手写 `if (!in 0..6)`、配置弹窗 apply 时的
+ * `coerceIn`、以及 [AppConfig] 自己的 setter——口径还不一致（列表样式 0..2 vs 0..1）。
+ * 现在 UI、夹取、自愈都读这一份，加一档只改这里。
+ */
+object BookshelfLimits {
+    /** 视图：0 列表 / 1 紧凑列表 / 2 网格。 */
+    val layout = 0..2
+    val sort = 0..5
+    val bookNameMode = 0..2
+    val listItemStyle = 0..1
+    val listIntroLines = 0..3
+    val margin = 0..60
+    val groupStyle = 0..1
+    val gridColumns = 1..8
+    val gridCoverWidth = 60..200
 }

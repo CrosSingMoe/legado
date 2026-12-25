@@ -51,6 +51,7 @@ import io.legado.app.lib.dialogs.alert
 import io.legado.app.ui.book.changecover.ChangeCoverDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.composeRootInsets
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.image.CoverImageView
@@ -115,6 +116,7 @@ class BookInfoEditActivity :
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .composeRootInsets()
                     .background(settings.page)
             ) {
                 Row(

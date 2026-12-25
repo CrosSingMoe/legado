@@ -55,6 +55,7 @@ import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.themeCardColorOrDefault
 import io.legado.app.lib.theme.themeMutedColorOrDefault
 import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.composeRootInsets
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
@@ -126,6 +127,7 @@ class AiImageGalleryActivity : BaseActivity<ComposeRootBinding>() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .composeRootInsets()
                     .background(settings.page)
             ) {
                 Row(

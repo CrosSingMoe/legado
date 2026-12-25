@@ -50,8 +50,9 @@ object HighlightDocument {
         }
         collect(document.body(), 0)
         if (chapterText.length > 2 * 1024 * 1024) return html
-        val allMatches = HighlightMatcher(rules.filterNot { it.titleOnly }).matches(chapterText.toString())
-        val titles = HighlightMatcher(rules.filter { it.titleOnly })
+        val allMatches = HighlightMatcher(rules.filterNot { it.resolvedTargetScope() == 1 })
+            .matches(chapterText.toString())
+        val titles = HighlightMatcher(rules.filter { it.resolvedTargetScope() == 1 })
         val used = hashSetOf<String>()
         val order = rules.withIndex().associate { it.value.id to it.index }
         val classes = rules.mapIndexed { index, rule -> rule.id to "legado-highlight-" + index }.toMap()
@@ -64,7 +65,8 @@ object HighlightDocument {
                 it.start < block.start + block.text.length && it.end > block.start
             }.map {
                 it.copy(start = maxOf(0, it.start - block.start), end = minOf(block.text.length, it.end - block.start))
-            } + if (block.title) titles.matches(block.text, true) else emptyList())
+            }.filter { !block.title || it.rule.resolvedTargetScope() != 2 }
+                + if (block.title) titles.matches(block.text, true) else emptyList())
                 .sortedBy { order[it.rule.id] }
             if (matches.isEmpty()) continue
             matches.forEach { used.add(it.rule.id) }

@@ -27,7 +27,27 @@ object DatabaseMigrations {
             migration_106_107, migration_107_108, migration_108_109, migration_109_110,
             migration_110_111, migration_111_112, MIGRATION_112_113, MIGRATION_113_114,
             MIGRATION_114_115,
+            MIGRATION_115_116,
         )
+    }
+
+    /**
+     * 划线/批注补齐 ng 的两块能力：
+     * - endChapterIndex：跨章划线（-1 = 同章）
+     * - canonicalStart/canonicalEnd：压掉排版空白后的 canonical 偏移，重复文本里用于就近重锚
+     */
+    val MIGRATION_115_116 = object : Migration(115, 116) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `book_highlights` ADD COLUMN `endChapterIndex` INTEGER NOT NULL DEFAULT -1"
+            )
+            db.execSQL(
+                "ALTER TABLE `book_highlights` ADD COLUMN `canonicalStart` INTEGER NOT NULL DEFAULT -1"
+            )
+            db.execSQL(
+                "ALTER TABLE `book_highlights` ADD COLUMN `canonicalEnd` INTEGER NOT NULL DEFAULT -1"
+            )
+        }
     }
 
 

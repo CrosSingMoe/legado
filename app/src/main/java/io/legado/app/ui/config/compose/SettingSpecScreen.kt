@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import io.legado.app.R
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -118,7 +121,7 @@ fun SettingSpecScreen(
                 .background(colors.page)
                 .navigationBarsPadding(),
             contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             itemsIndexed(
                 sections,
@@ -155,7 +158,8 @@ private fun SettingSectionPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PanelHorizontalPadding)
+            // 右侧多留一点安全留白，避免文字压到页面右侧的装饰
+            .padding(start = PanelHorizontalPadding, end = PanelHorizontalPadding + 8.dp)
             .appSettingPanelBackground(
                 normalColor = colors.row,
                 panelImage = panelImage,
@@ -301,7 +305,16 @@ private fun SettingRow(
             }
 
             is SettingSliderSpec -> Unit
-            is SettingActionSpec -> Unit
+            is SettingActionSpec -> {
+                // 有右侧箭头的才是"能进去"的入口，避免看着像纯说明
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_right),
+                    contentDescription = null,
+                    tint = colors.secondaryText.copy(alpha = 0.55f),
+                    modifier = Modifier.size(15.dp)
+                )
+            }
         }
     }
 }
@@ -432,7 +445,8 @@ private fun SettingText(
                 text = it.toString(),
                 color = summaryColor,
                 fontSize = 14.sp,
-                maxLines = 3,
+                // 统一最多两行，超出就省略，避免有的整段铺开、有的只露几个字
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

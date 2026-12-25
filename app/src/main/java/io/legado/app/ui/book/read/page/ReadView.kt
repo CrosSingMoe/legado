@@ -544,11 +544,27 @@ class ReadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     }
 
     /**
+     * 点中带批注的划线或规则高亮：交给活动弹 ng 那种贴行浮层；
+     * 普通划线不动，保证阅读手势不被抢。
+     */
+    private fun openHighlightPopup(x: Float, y: Float): Boolean {
+        val tap = runCatching { curPage.hitHighlightTap(x, y) }.getOrNull() ?: return false
+        val chapter = ReadBook.curTextChapter?.chapter ?: return false
+        val highlight = io.legado.app.help.book.highlight.LocalHighlights
+            .findByPos(chapter.index, tap.chapterPosition)
+        val hasNote = highlight != null && !highlight.note.isNullOrBlank()
+        if (!hasNote && tap.ruleId.isBlank()) return false
+        callBack.onHighlightTap(tap)
+        return true
+    }
+
+    /**
      * 单击
      */
     private fun onSingleTapUp() {
         when {
             isTextSelected -> Unit
+            openHighlightPopup(startX, startY) -> Unit
             mcRect.contains(startX, startY) -> if (!isAbortAnim) {
                 click(AppConfig.clickActionMC)
             }
@@ -985,5 +1001,6 @@ class ReadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         fun openSearchActivity(searchWord: String?)
         fun upSystemUiVisibility()
         fun sureNewProgress(progress: BookProgress)
+        fun onHighlightTap(tap: HighlightTap)
     }
 }

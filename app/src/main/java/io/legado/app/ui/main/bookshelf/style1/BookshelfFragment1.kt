@@ -23,11 +23,14 @@ import io.legado.app.data.dao.BookShelfDisplay
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.databinding.FragmentBookshelf1Binding
+import io.legado.app.help.book.BookGroupHelper
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.titleTextColor
 import io.legado.app.lib.theme.transparentNavBar
+import io.legado.app.ui.book.group.GroupEditDialog
+import io.legado.app.ui.book.group.GroupManageDialog
 import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.main.bookshelf.BaseBookshelfFragment
 import io.legado.app.ui.main.bookshelf.compose.BookshelfHeaderBar
@@ -171,13 +174,15 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
                     },
                     onAddTag = { showAddTagDialog() },
                     onToggleGroupShow = { group, show -> setGroupShow(group, show) },
-                    onEditGroup = {
+                    onEditGroup = { group ->
                         showFilterSheet = false
-                        showDialogFragment<io.legado.app.ui.book.group.GroupManageDialog>()
+                        // 点的是某一组的「编辑」，打开的必须是那一组的编辑框；
+                        // 以前这里把 group 丢掉、直接开分组列表，等于三个入口都只有「管理」。
+                        showDialogFragment(GroupEditDialog(group))
                     },
                     onManageGroups = {
                         showFilterSheet = false
-                        showDialogFragment<io.legado.app.ui.book.group.GroupManageDialog>()
+                        showDialogFragment<GroupManageDialog>()
                     },
                     onSaveQuickFilter = { showSaveQuickFilterDialog() },
                     onApplyQuickFilter = { applyFilter(it.filter) },
@@ -257,7 +262,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
 
     private fun setGroupShow(group: BookGroup, show: Boolean) {
         lifecycleScope.launch(IO) {
-            appDb.bookGroupDao.update(group.copy(show = show))
+            BookGroupHelper.setGroupShow(group, show)
             val groups = appDb.bookGroupDao.all
             withContext(Dispatchers.Main) { allGroups = groups }
         }

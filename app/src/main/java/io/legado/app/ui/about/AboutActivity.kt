@@ -28,6 +28,7 @@ import androidx.fragment.app.FragmentContainerView
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.composeRootInsets
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.share
@@ -62,6 +63,7 @@ class AboutActivity : BaseActivity<ComposeRootBinding>() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .composeRootInsets()
                     .background(settings.page)
             ) {
                 Row(

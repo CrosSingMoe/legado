@@ -21,6 +21,7 @@
     <string name="highlight_rule_unbound">待绑定书籍</string>
     <string name="highlight_rule_bind_hint">请先打开一本书，再绑定此规则</string>
     <string name="highlight_rule_title">仅标题</string>
+    <string name="highlight_rule_body">仅正文</string>
     <string name="highlight_rule_regex">正则表达式</string>
     <string name="highlight_rule_multiline">多行匹配（含跨行内容）</string>
     <string name="highlight_rule_styled">应用于保留样式的 EPUB</string>
@@ -35,4 +36,28 @@
     <string name="highlight_rule_sample_title">第一章 新的故事</string>
     <string name="highlight_rule_type">基础样式</string>
     <string name="highlight_rule_color">基础颜色</string>
+    <string name="highlight_rule_underline_mode">画线方式</string>
+    <string name="highlight_rule_underline_width">线宽</string>
+    <string name="highlight_rule_underline_offset">下划线偏移</string>
+    <string name="highlight_rule_underline_svg">SVG 路径（如 M0,2 L10,2）</string>
+    <string name="highlight_rule_image_fit">背景图适配</string>
+    <string name="highlight_rule_image_scale">背景图缩放</string>
+    <string name="highlight_rule_np_left">九宫格左侧</string>
+    <string name="highlight_rule_np_right">九宫格右侧</string>
+    <string name="highlight_rule_np_top">九宫格上方</string>
+    <string name="highlight_rule_np_bottom">九宫格下方</string>
+    <string name="highlight_rule_night_follow_day">夜间跟随白天</string>
+    <string name="highlight_rule_night_text">夜间文字色</string>
+    <string name="highlight_rule_night_bg">夜间底色</string>
+    <string name="highlight_rule_night_underline">夜间画线色</string>
+    <string name="highlight_rule_night_pick">夜间颜色</string>
+    <string name="highlight_note_card_title">批注</string>
+    <string name="highlight_note_card_empty">还没有写想法，点“写想法”记一句</string>
+    <string name="highlight_note_card_edit">写想法</string>
+    <string name="highlight_pick_color">划重点颜色</string>
+    <string name="highlight_color_follow_theme">跟随主题</string>
+    <string name="highlight_library_title">全部批注</string>
+    <string name="highlight_library_empty">还没有划线或想法</string>
+    <string name="highlight_filter_note_only">只看有想法</string>
+    <string name="highlight_filter_all">全</string>
 </resources>

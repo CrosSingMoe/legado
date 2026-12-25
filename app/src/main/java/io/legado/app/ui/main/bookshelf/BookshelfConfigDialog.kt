@@ -82,12 +82,21 @@ data class BookshelfConfigValues(
     val showWaitUpCount: Boolean,
     val showFastScroller: Boolean,
     val returnToTopAfterRead: Boolean,
+    /** 视图：0 列表 / 1 紧凑列表 / 2 网格。 */
     val layout: Int,
     val sort: Int,
     val showBookname: Int,
     val listItemStyle: Int,
     val listIntroLines: Int,
-    val margin: Int
+    val margin: Int,
+    /** 网格列数（当前方向）：横屏、竖屏各存一份。 */
+    val gridColumns: Int = 3,
+    val gridFixedColumns: Boolean = true,
+    /** 网格封面宽（dp）：关闭固定列数后由它推出列数。 */
+    val gridCoverWidth: Int = 110,
+    val gridImmersive: Boolean = false,
+    /** 顶部立体书架：0 关闭 / 1 立体书封 / 2 立体书脊。 */
+    val headerStyle: Int = 0,
 )
 
 private data class BookshelfConfigOption(
@@ -101,7 +110,8 @@ private data class BookshelfConfigOptions(
     val sorts: List<BookshelfConfigOption>,
     val bookNameModes: List<BookshelfConfigOption>,
     val listItemStyles: List<BookshelfConfigOption>,
-    val listIntroLines: List<BookshelfConfigOption>
+    val listIntroLines: List<BookshelfConfigOption>,
+    val headerStyles: List<BookshelfConfigOption> = emptyList(),
 )
 
 private data class BookshelfConfigTexts(
@@ -116,6 +126,10 @@ private data class BookshelfConfigTexts(
     val listIntroLinesLabel: String,
     val marginTitle: String,
     val marginLabel: String,
+    val gridTitle: String,
+    val gridColumnsLabel: String,
+    val gridCoverWidthLabel: String,
+    val headerStyleLabel: String,
     val cancelLabel: String,
     val applyLabel: String
 )
@@ -238,11 +252,7 @@ class BookshelfConfigDialog : ComposeDialogFragment() {
             layouts = listOf(
                 getString(R.string.layout_list),
                 getString(R.string.layout_list_compact),
-                getString(R.string.layout_grid2),
-                getString(R.string.layout_grid3),
-                getString(R.string.layout_grid4),
-                getString(R.string.layout_grid5),
-                getString(R.string.layout_grid6)
+                getString(R.string.bookshelf_view_grid),
             ).mapIndexed { index, label -> BookshelfConfigOption(label, index) },
             sorts = listOf(
                 getString(R.string.bookshelf_px_0),
@@ -266,6 +276,11 @@ class BookshelfConfigDialog : ComposeDialogFragment() {
                 BookshelfConfigOption(getString(R.string.bookshelf_list_intro_lines_1), 1),
                 BookshelfConfigOption(getString(R.string.bookshelf_list_intro_lines_2), 2),
                 BookshelfConfigOption(getString(R.string.bookshelf_list_intro_lines_3), 3)
+            ),
+            headerStyles = listOf(
+                BookshelfConfigOption(getString(R.string.bookshelf_header_hidden), 0),
+                BookshelfConfigOption(getString(R.string.bookshelf_header_cover), 1),
+                BookshelfConfigOption(getString(R.string.bookshelf_header_spine), 2),
             )
         )
     }
@@ -283,6 +298,10 @@ class BookshelfConfigDialog : ComposeDialogFragment() {
             listIntroLinesLabel = getString(R.string.bookshelf_list_intro_lines),
             marginTitle = getString(R.string.margin),
             marginLabel = getString(R.string.margin),
+            gridTitle = getString(R.string.bookshelf_grid_section),
+            gridColumnsLabel = getString(R.string.bookshelf_grid_columns),
+            gridCoverWidthLabel = getString(R.string.bookshelf_grid_cover_width),
+            headerStyleLabel = getString(R.string.bookshelf_header_style),
             cancelLabel = getString(android.R.string.cancel),
             applyLabel = getString(android.R.string.ok)
         )
@@ -340,6 +359,15 @@ private fun BookshelfConfigContent(
                 onSelected = { onValuesChange(values.copy(sort = it)) }
             )
         )
+        add(
+            BookshelfSelectItem(
+                key = "headerStyle",
+                label = texts.headerStyleLabel,
+                options = options.headerStyles,
+                selectedValue = values.headerStyle,
+                onSelected = { onValuesChange(values.copy(headerStyle = it)) }
+            )
+        )
         if (values.layout >= 2) {
             add(
                 BookshelfSelectItem(
@@ -371,43 +399,74 @@ private fun BookshelfConfigContent(
             )
         }
     }
-    val switchItems = listOf(
-        BookshelfSwitchItem(
-            key = "unread",
-            label = stringResource(R.string.show_unread),
-            summaryLabel = "未读",
-            checked = values.showUnread,
-            onCheckedChange = { onValuesChange(values.copy(showUnread = it)) }
-        ),
-        BookshelfSwitchItem(
-            key = "updateTime",
-            label = stringResource(R.string.show_last_update_time),
-            summaryLabel = "更新",
-            checked = values.showLastUpdateTime,
-            onCheckedChange = { onValuesChange(values.copy(showLastUpdateTime = it)) }
-        ),
-        BookshelfSwitchItem(
-            key = "waitUp",
-            label = stringResource(R.string.show_wait_up_count),
-            summaryLabel = "追更",
-            checked = values.showWaitUpCount,
-            onCheckedChange = { onValuesChange(values.copy(showWaitUpCount = it)) }
-        ),
-        BookshelfSwitchItem(
-            key = "fastScroller",
-            label = stringResource(R.string.show_bookshelf_fast_scroller),
-            summaryLabel = "快滑",
-            checked = values.showFastScroller,
-            onCheckedChange = { onValuesChange(values.copy(showFastScroller = it)) }
-        ),
-        BookshelfSwitchItem(
-            key = "returnToTopAfterRead",
-            label = stringResource(R.string.bookshelf_return_to_top_after_read),
-            summaryLabel = stringResource(R.string.bookshelf_return_to_top_after_read_short),
-            checked = values.returnToTopAfterRead,
-            onCheckedChange = { onValuesChange(values.copy(returnToTopAfterRead = it)) }
+    val switchItems = buildList {
+        add(
+            BookshelfSwitchItem(
+                key = "unread",
+                label = stringResource(R.string.show_unread),
+                summaryLabel = "未读",
+                checked = values.showUnread,
+                onCheckedChange = { onValuesChange(values.copy(showUnread = it)) }
+            )
         )
-    )
+        add(
+            BookshelfSwitchItem(
+                key = "updateTime",
+                label = stringResource(R.string.show_last_update_time),
+                summaryLabel = "更新",
+                checked = values.showLastUpdateTime,
+                onCheckedChange = { onValuesChange(values.copy(showLastUpdateTime = it)) }
+            )
+        )
+        add(
+            BookshelfSwitchItem(
+                key = "waitUp",
+                label = stringResource(R.string.show_wait_up_count),
+                summaryLabel = "追更",
+                checked = values.showWaitUpCount,
+                onCheckedChange = { onValuesChange(values.copy(showWaitUpCount = it)) }
+            )
+        )
+        add(
+            BookshelfSwitchItem(
+                key = "fastScroller",
+                label = stringResource(R.string.show_bookshelf_fast_scroller),
+                summaryLabel = "快滑",
+                checked = values.showFastScroller,
+                onCheckedChange = { onValuesChange(values.copy(showFastScroller = it)) }
+            )
+        )
+        add(
+            BookshelfSwitchItem(
+                key = "returnToTopAfterRead",
+                label = stringResource(R.string.bookshelf_return_to_top_after_read),
+                summaryLabel = stringResource(R.string.bookshelf_return_to_top_after_read_short),
+                checked = values.returnToTopAfterRead,
+                onCheckedChange = { onValuesChange(values.copy(returnToTopAfterRead = it)) }
+            )
+        )
+        // 网格专属的两项跟着视图走：列表视图下不显示，免得勾了看不到任何变化
+        if (values.layout >= 2) {
+            add(
+                BookshelfSwitchItem(
+                    key = "gridFixedColumns",
+                    label = stringResource(R.string.bookshelf_grid_fixed_columns),
+                    summaryLabel = "列数",
+                    checked = values.gridFixedColumns,
+                    onCheckedChange = { onValuesChange(values.copy(gridFixedColumns = it)) }
+                )
+            )
+            add(
+                BookshelfSwitchItem(
+                    key = "gridImmersive",
+                    label = stringResource(R.string.bookshelf_grid_immersive),
+                    summaryLabel = "沉浸",
+                    checked = values.gridImmersive,
+                    onCheckedChange = { onValuesChange(values.copy(gridImmersive = it)) }
+                )
+            )
+        }
+    }
     ConfigSection(
         title = texts.viewTitle,
         style = style,
@@ -418,6 +477,32 @@ private fun BookshelfConfigContent(
             style = style,
             spec = spec
         )
+    }
+    ConfigSection(
+        title = texts.gridTitle,
+        style = style,
+        spec = spec,
+        visible = values.layout >= 2,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            BookshelfSliderRow(
+                title = texts.gridColumnsLabel,
+                value = values.gridColumns,
+                range = 1..8,
+                style = style,
+                onValueChange = { onValuesChange(values.copy(gridColumns = it)) }
+            )
+            // 固定列数时列数说了算，封面宽只在自适应排布下参与计算
+            if (!values.gridFixedColumns) {
+                BookshelfSliderRow(
+                    title = texts.gridCoverWidthLabel,
+                    value = values.gridCoverWidth,
+                    range = 60..200,
+                    style = style,
+                    onValueChange = { onValuesChange(values.copy(gridCoverWidth = it)) }
+                )
+            }
+        }
     }
     ConfigSection(
         title = texts.showTitle,

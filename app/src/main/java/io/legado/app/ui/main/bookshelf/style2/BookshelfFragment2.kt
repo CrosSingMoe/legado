@@ -1,20 +1,14 @@
 package io.legado.app.ui.main.bookshelf.style2
 
 import android.annotation.SuppressLint
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.widget.SearchView
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,8 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
@@ -50,11 +44,16 @@ import io.legado.app.ui.book.group.GroupEditDialog
 import io.legado.app.ui.book.info.BookInfoNavigator
 import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.main.bookshelf.BaseBookshelfFragment
+import io.legado.app.ui.main.bookshelf.BookshelfGridSettings
+import io.legado.app.ui.main.bookshelf.BookshelfLayoutParams
+import io.legado.app.ui.main.bookshelf.BookshelfSort
 import io.legado.app.ui.main.bookshelf.compose.BookshelfBookItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfFolderItemUi
-import io.legado.app.ui.main.bookshelf.compose.BookshelfGridItem
 import io.legado.app.ui.main.bookshelf.compose.BookshelfItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListItem
+import io.legado.app.ui.main.bookshelf.compose.BookshelfShelfGrid
+import io.legado.app.ui.main.bookshelf.compose.BookshelfShelfList
+import io.legado.app.ui.main.bookshelf.compose.bookshelfHeaderSlot
 import io.legado.app.ui.main.bookshelf.compose.BookshelfSnapshotStore
 import io.legado.app.ui.main.bookshelf.compose.buildBookshelfItems
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
@@ -62,7 +61,6 @@ import io.legado.app.ui.main.bookshelf.compose.updateBookshelfItemUpdating
 import io.legado.app.ui.widget.compose.ComposeLazyGridFastScroller
 import io.legado.app.ui.widget.compose.ComposeLazyListFastScroller
 import io.legado.app.utils.applyMainBottomBarPadding
-import io.legado.app.utils.cnCompare
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChangeFirst
 import io.legado.app.utils.observeEvent
@@ -81,7 +79,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.max
 
 /**
  * 书架界面
@@ -107,8 +104,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     private var bookshelfMargin by mutableIntStateOf(AppConfig.bookshelfMargin)
     private var itemCount = 0
     private var totalRows = 0
-    private val useComposeGrid get() = bookshelfLayout >= 2
-    private val useComposeList get() = bookshelfLayout < 2
+    private val useComposeGrid get() = BookshelfGridSettings.isGrid()
+    private val useComposeList get() = !BookshelfGridSettings.isGrid()
     private data class ComposeScrollPosition(val index: Int, val offset: Int)
     private val composeScrollPositions = mutableMapOf<Long, ComposeScrollPosition>()
     private var composeItems by mutableStateOf<List<BookshelfItemUi>>(emptyList())
@@ -121,6 +118,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     private var composeListIntroLines by mutableIntStateOf(AppConfig.bookshelfListIntroLines)
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+        BookshelfGridSettings.ensureMigrated()
         setSupportToolbar(binding.titleBar.toolbar)
         installModernBookshelfOverflow(binding.titleBar.toolbar)
         initRecyclerView()
@@ -211,40 +209,36 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                 }
             }
         }
-        Box(modifier = Modifier.fillMaxSize()) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(bookshelfLayout),
-                state = gridState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 8.dp,
-                    top = marginDp + 24.dp,
-                    end = 8.dp,
-                    bottom = marginDp + bottomBarPadding + 12.dp
-                )
-            ) {
-                items(
-                    items = composeItems,
-                    key = { it.key },
-                    contentType = { it.contentType }
-                ) { item ->
-                    BookshelfGridItem(
-                        item = item,
-                        modifier = Modifier,
-                        fragment = this@BookshelfFragment2,
-                        lifecycle = viewLifecycleOwner.lifecycle,
-                        onClick = ::onComposeItemClick,
-                        onLongClick = ::onComposeItemLongClick,
-                        onMoreClick = ::onComposeItemLongClick
-                    )
-                }
-            }
-            ComposeLazyGridFastScroller(
-                state = gridState,
-                enabled = AppConfig.showBookshelfFastScroller,
-                modifier = Modifier.align(Alignment.CenterEnd)
-            )
-        }
+        val landscape =
+            LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val immersive = BookshelfGridSettings.immersive()
+        BookshelfShelfGrid(
+            items = composeItems,
+            state = gridState,
+            columns = BookshelfGridSettings.columns(landscape),
+            topPadding = marginDp + 24.dp,
+            bottomPadding = marginDp + bottomBarPadding,
+            fastScrollerEnabled = AppConfig.showBookshelfFastScroller,
+            header = bookshelfHeaderSlot(
+                items = composeItems,
+                onClick = ::onComposeItemClick,
+                onLongClick = ::onComposeItemLongClick,
+                fragment = this@BookshelfFragment2,
+                lifecycle = viewLifecycleOwner.lifecycle,
+            ),
+            // 沉浸网格：贴边、1dp 间距、条目不留内边距
+            itemPadding = if (immersive) null else null,
+            minCellWidth = if (BookshelfGridSettings.adaptiveColumns()) {
+                (BookshelfGridSettings.coverWidthDp() + 8).dp
+            } else null,
+            horizontalPadding = if (immersive) 0.dp else 8.dp,
+            spacing = if (immersive) 1.dp else 0.dp,
+            fragment = this@BookshelfFragment2,
+            lifecycle = viewLifecycleOwner.lifecycle,
+            onClick = ::onComposeItemClick,
+            onLongClick = ::onComposeItemLongClick,
+            onMoreClick = ::onComposeItemLongClick,
+        )
     }
 
     @Composable
@@ -300,43 +294,30 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                 }
             }
         }
-        Box(modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 8.dp,
-                    top = marginDp + 24.dp,
-                    end = 8.dp,
-                    bottom = marginDp + bottomBarPadding + 12.dp
-                )
-            ) {
-                items(
-                    items = composeItems,
-                    key = { it.key },
-                    contentType = { it.contentType }
-                ) { item ->
-                    BookshelfListItem(
-                        item = item,
-                        listLayout = bookshelfLayout,
-                        cardStyle = composeListItemStyle,
-                        introMaxLines = composeListIntroLines,
-                        renderConfig = renderConfig,
-                        modifier = Modifier.padding(vertical = marginDp.coerceAtLeast(2.dp)),
-                        fragment = this@BookshelfFragment2,
-                        lifecycle = viewLifecycleOwner.lifecycle,
-                        onClick = ::onComposeItemClick,
-                        onLongClick = ::onComposeItemLongClick,
-                        onMoreClick = ::onComposeItemLongClick
-                    )
-                }
-            }
-            ComposeLazyListFastScroller(
-                state = listState,
-                enabled = AppConfig.showBookshelfFastScroller,
-                modifier = Modifier.align(Alignment.CenterEnd)
-            )
-        }
+        BookshelfShelfList(
+            items = composeItems,
+            state = listState,
+            topPadding = marginDp + 24.dp,
+            bottomPadding = marginDp + bottomBarPadding,
+            listLayout = bookshelfLayout,
+            cardStyle = composeListItemStyle,
+            introMaxLines = composeListIntroLines,
+            renderConfig = renderConfig,
+            fastScrollerEnabled = AppConfig.showBookshelfFastScroller,
+            header = bookshelfHeaderSlot(
+                items = composeItems,
+                onClick = ::onComposeItemClick,
+                onLongClick = ::onComposeItemLongClick,
+                fragment = this@BookshelfFragment2,
+                lifecycle = viewLifecycleOwner.lifecycle,
+            ),
+            itemVerticalPadding = marginDp,
+            fragment = this@BookshelfFragment2,
+            lifecycle = viewLifecycleOwner.lifecycle,
+            onClick = ::onComposeItemClick,
+            onLongClick = ::onComposeItemLongClick,
+            onMoreClick = ::onComposeItemLongClick,
+        )
     }
 
     override fun upGroup(data: List<BookGroup>) {
@@ -553,9 +534,10 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             updateComposeItemUpdating(it)
         }
         observeEvent<String>(EventBus.BOOKSHELF_REFRESH) {
-            bookshelfMargin = AppConfig.bookshelfMargin
-            composeListItemStyle = AppConfig.bookshelfListItemStyle
-            composeListIntroLines = AppConfig.bookshelfListIntroLines
+            val params = BookshelfLayoutParams.read()
+            bookshelfMargin = params.margin
+            composeListItemStyle = params.listItemStyle
+            composeListIntroLines = params.introLines
             updateComposeItems()
         }
         observeEvent<String>(EventBus.BOOKSHELF_STRUCTURE_CHANGED) {
@@ -567,10 +549,11 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         if (!isAdded) return
         val targetGroupId = groupId
         dismissBookshelfTransientUi()
-        bookshelfLayout = AppConfig.bookshelfLayout.coerceIn(0, 6)
-        bookshelfMargin = AppConfig.bookshelfMargin
-        composeListItemStyle = AppConfig.bookshelfListItemStyle
-        composeListIntroLines = AppConfig.bookshelfListIntroLines
+        val params = BookshelfLayoutParams.read()
+        bookshelfLayout = params.layout
+        bookshelfMargin = params.margin
+        composeListItemStyle = params.listItemStyle
+        composeListIntroLines = params.introLines
         composeScrollPositions.clear()
         composeItems = emptyList()
         composeCanScrollBackward = false
@@ -594,13 +577,5 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     private fun sortShelfDisplays(
         list: List<BookShelfDisplay>,
         sort: Int
-    ): List<BookShelfDisplay> {
-        return when (sort) {
-            1 -> list.sortedByDescending { it.latestChapterTime }
-            2 -> list.sortedWith { o1, o2 -> o1.name.cnCompare(o2.name) }
-            3 -> list.sortedBy { it.order }
-            4 -> list.sortedByDescending { max(it.latestChapterTime, it.durChapterTime) }
-            else -> list.sortedByDescending { it.durChapterTime }
-        }
-    }
+    ): List<BookShelfDisplay> = BookshelfSort.sort(list, sort)
 }

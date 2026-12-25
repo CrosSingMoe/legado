@@ -32,6 +32,8 @@ data class TextHtmlColumn(
     val backgroundColor: Int? = null,
     /** usehtml / @font: resolved typeface; never named `typeface` (shadows TextPaint.typeface). */
     val htmlTypeface: Typeface? = null,
+    /** 规则命中后的原生画线 / 背景图样式（Ng 同款），为空走旧路径。 */
+    val nativeStyle: io.legado.app.help.book.highlight.NativeHighlightDraw? = null,
 ) : TextBaseColumn {
 
     override var textLine: TextLine = emptyTextLine
@@ -85,7 +87,7 @@ data class TextHtmlColumn(
             } else {
                 mTextColor ?: ReadBookConfig.textColor
             }
-            isUnderlineText = isUnderline
+            isUnderlineText = isUnderline && nativeStyle?.hasUnderline != true
             isStrikeThruText = isStrikethrough
             isFakeBoldText = isBold
             textSkewX = if (isItalic) -0.25f else 0f

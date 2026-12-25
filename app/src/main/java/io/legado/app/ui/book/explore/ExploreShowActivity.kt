@@ -16,6 +16,8 @@ import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -92,6 +94,9 @@ class ExploreShowActivity : VMBaseActivity<ComposeRootBinding, ExploreShowViewMo
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        // 躲开状态栏和底部手势区
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
                         .background(rememberAppManagementPalette().settings.page)
                 ) {
                     val palette = rememberAppManagementPalette()

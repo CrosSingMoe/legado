@@ -35,6 +35,7 @@ import io.legado.app.help.reader.ReaderAssets
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.themeCardColorOrDefault
 import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.composeRootInsets
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.CancellationException
@@ -62,6 +63,7 @@ class ReaderAssetPreviewActivity : BaseActivity<ComposeRootBinding>() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .composeRootInsets()
                     .background(palette.settings.page)
             ) {
                 Row(

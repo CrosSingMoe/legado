@@ -66,7 +66,20 @@ class TipConfigDialog : ReaderBottomSheetComposeDialogFragment() {
     companion object {
         const val TIP_COLOR = 7897
         const val TIP_DIVIDER_COLOR = 7898
+
+        /** 这个抽屉同时管标题 / 页眉 / 页脚 / 颜色；从阅读界面的子页进来时只显示相关的那一块。 */
+        const val SECTION_ALL = 0
+        const val SECTION_TITLE_ONLY = 1
+        const val SECTION_HEADER_FOOTER = 2
+        private const val ARG_SECTION = "tipSection"
+
+        fun ofSection(section: Int) = TipConfigDialog().apply {
+            arguments = Bundle().apply { putInt(ARG_SECTION, section) }
+        }
     }
+
+    private val section: Int
+        get() = arguments?.getInt(ARG_SECTION, SECTION_ALL) ?: SECTION_ALL
 
     override val maxSheetHeightFraction: Float = 0.76f
 
@@ -90,6 +103,7 @@ class TipConfigDialog : ReaderBottomSheetComposeDialogFragment() {
                     TipConfigContent(
                         style = style,
                         colorRefreshTick = colorRefreshTick,
+                        section = section,
                         onShowAdvancedTitleConfig = {
                             startActivity(Intent(requireContext(), AdvancedTitleManageActivity::class.java))
                         },
@@ -133,6 +147,7 @@ class TipConfigDialog : ReaderBottomSheetComposeDialogFragment() {
 private fun TipConfigContent(
     style: AppDialogStyle,
     colorRefreshTick: Int,
+    section: Int,
     onShowAdvancedTitleConfig: () -> Unit,
     onShowSelector: (String, List<String>, (Int) -> Unit) -> Unit,
     onShowTipColorPicker: () -> Unit,
@@ -232,7 +247,7 @@ private fun TipConfigContent(
         verticalArrangement = Arrangement.spacedBy(ReaderSheetDefaults.SectionGap)
     ) {
         // Publisher/generated document headings belong to the Direct document.
-        if (!directEpub) TipSection(style = style) {
+        if (!directEpub && section != TipConfigDialog.SECTION_HEADER_FOOTER) TipSection(style = style) {
             TipCompactSlider(
                 label = stringResource(R.string.title_font_size),
                 value = titleSize,
@@ -278,103 +293,105 @@ private fun TipConfigContent(
                 }
             }
         }
-        // 页眉
-        TipPlacementSection(
-            title = stringResource(R.string.header),
-            showLabel = if (EpubReaderChromeModePolicy.isSupported(
-                    directEpub,
-                    headerMode,
-                    ReadTipConfig.HEADER_MODE_ADVANCED
-                )
-            ) {
-                headerModes[headerMode].orEmpty()
-            } else {
-                stringResource(R.string.disabled)
-            },
-            leftLabel = tipName(headerLeft),
-            middleLabel = tipName(headerMiddle),
-            rightLabel = tipName(headerRight),
-            style = style,
-            onShowClick = {
-                val keys = headerModes.keys.toList()
-                onShowSelector(context.getString(R.string.header), headerModes.values.toList()) { index ->
-                    headerMode = keys.getOrElse(index) { 0 }
-                    ReadTipConfig.headerMode = headerMode
-                    postEvent(EventBus.UP_CONFIG, arrayListOf(2))
-                    if (headerMode == ReadTipConfig.HEADER_MODE_ADVANCED) {
-                        AdvancedTipManageActivity.start(context, AdvancedTipSlot.HEADER)
+        if (section != TipConfigDialog.SECTION_TITLE_ONLY) {
+            // 页眉
+            TipPlacementSection(
+                title = stringResource(R.string.header),
+                showLabel = if (EpubReaderChromeModePolicy.isSupported(
+                        directEpub,
+                        headerMode,
+                        ReadTipConfig.HEADER_MODE_ADVANCED
+                    )
+                ) {
+                    headerModes[headerMode].orEmpty()
+                } else {
+                    stringResource(R.string.disabled)
+                },
+                leftLabel = tipName(headerLeft),
+                middleLabel = tipName(headerMiddle),
+                rightLabel = tipName(headerRight),
+                style = style,
+                onShowClick = {
+                    val keys = headerModes.keys.toList()
+                    onShowSelector(context.getString(R.string.header), headerModes.values.toList()) { index ->
+                        headerMode = keys.getOrElse(index) { 0 }
+                        ReadTipConfig.headerMode = headerMode
+                        postEvent(EventBus.UP_CONFIG, arrayListOf(2))
+                        if (headerMode == ReadTipConfig.HEADER_MODE_ADVANCED) {
+                            AdvancedTipManageActivity.start(context, AdvancedTipSlot.HEADER)
+                        }
+                    }
+                },
+                onLeftClick = { chooseTip(context.getString(R.string.left)) { headerLeft = it; ReadTipConfig.tipHeaderLeft = it } },
+                onMiddleClick = { chooseTip(context.getString(R.string.middle)) { headerMiddle = it; ReadTipConfig.tipHeaderMiddle = it } },
+                onRightClick = { chooseTip(context.getString(R.string.right)) { headerRight = it; ReadTipConfig.tipHeaderRight = it } },
+                manageLabel = if (!directEpub && headerMode == ReadTipConfig.HEADER_MODE_ADVANCED) {
+                    stringResource(R.string.advanced_header_manage)
+                } else null,
+                onManageClick = if (!directEpub && headerMode == ReadTipConfig.HEADER_MODE_ADVANCED) {
+                    { AdvancedTipManageActivity.start(context, AdvancedTipSlot.HEADER) }
+                } else null
+            )
+            // 页脚
+            TipPlacementSection(
+                title = stringResource(R.string.footer),
+                showLabel = if (EpubReaderChromeModePolicy.isSupported(
+                        directEpub,
+                        footerMode,
+                        ReadTipConfig.FOOTER_MODE_ADVANCED
+                    )
+                ) {
+                    footerModes[footerMode].orEmpty()
+                } else {
+                    stringResource(R.string.disabled)
+                },
+                leftLabel = tipName(footerLeft),
+                middleLabel = tipName(footerMiddle),
+                rightLabel = tipName(footerRight),
+                style = style,
+                onShowClick = {
+                    val keys = footerModes.keys.toList()
+                    onShowSelector(context.getString(R.string.footer), footerModes.values.toList()) { index ->
+                        footerMode = keys.getOrElse(index) { 0 }
+                        ReadTipConfig.footerMode = footerMode
+                        postEvent(EventBus.UP_CONFIG, arrayListOf(2))
+                        if (footerMode == ReadTipConfig.FOOTER_MODE_ADVANCED) {
+                            AdvancedTipManageActivity.start(context, AdvancedTipSlot.FOOTER)
+                        }
+                    }
+                },
+                onLeftClick = { chooseTip(context.getString(R.string.left)) { footerLeft = it; ReadTipConfig.tipFooterLeft = it } },
+                onMiddleClick = { chooseTip(context.getString(R.string.middle)) { footerMiddle = it; ReadTipConfig.tipFooterMiddle = it } },
+                onRightClick = { chooseTip(context.getString(R.string.right)) { footerRight = it; ReadTipConfig.tipFooterRight = it } },
+                manageLabel = if (!directEpub && footerMode == ReadTipConfig.FOOTER_MODE_ADVANCED) {
+                    stringResource(R.string.advanced_footer_manage)
+                } else null,
+                onManageClick = if (!directEpub && footerMode == ReadTipConfig.FOOTER_MODE_ADVANCED) {
+                    { AdvancedTipManageActivity.start(context, AdvancedTipSlot.FOOTER) }
+                } else null
+            )
+            // 颜色
+            TipColorSection(
+                colorRefreshTick = colorRefreshTick,
+                style = style,
+                onTipColorClick = {
+                    onShowSelector(context.getString(R.string.text_color), ReadTipConfig.tipColorNames) { index ->
+                        when (index) {
+                            0 -> { ReadTipConfig.tipColor = 0; onColorChanged(); postEvent(EventBus.UP_CONFIG, arrayListOf(2)) }
+                            1 -> onShowTipColorPicker()
+                        }
+                    }
+                },
+                onDividerColorClick = {
+                    onShowSelector(context.getString(R.string.tip_divider_color), ReadTipConfig.tipDividerColorNames) { index ->
+                        when (index) {
+                            0, 1 -> { ReadTipConfig.tipDividerColor = index - 1; onColorChanged(); postEvent(EventBus.UP_CONFIG, arrayListOf(2)) }
+                            2 -> onShowTipDividerColorPicker()
+                        }
                     }
                 }
-            },
-            onLeftClick = { chooseTip(context.getString(R.string.left)) { headerLeft = it; ReadTipConfig.tipHeaderLeft = it } },
-            onMiddleClick = { chooseTip(context.getString(R.string.middle)) { headerMiddle = it; ReadTipConfig.tipHeaderMiddle = it } },
-            onRightClick = { chooseTip(context.getString(R.string.right)) { headerRight = it; ReadTipConfig.tipHeaderRight = it } },
-            manageLabel = if (!directEpub && headerMode == ReadTipConfig.HEADER_MODE_ADVANCED) {
-                stringResource(R.string.advanced_header_manage)
-            } else null,
-            onManageClick = if (!directEpub && headerMode == ReadTipConfig.HEADER_MODE_ADVANCED) {
-                { AdvancedTipManageActivity.start(context, AdvancedTipSlot.HEADER) }
-            } else null
-        )
-        // 页脚
-        TipPlacementSection(
-            title = stringResource(R.string.footer),
-            showLabel = if (EpubReaderChromeModePolicy.isSupported(
-                    directEpub,
-                    footerMode,
-                    ReadTipConfig.FOOTER_MODE_ADVANCED
-                )
-            ) {
-                footerModes[footerMode].orEmpty()
-            } else {
-                stringResource(R.string.disabled)
-            },
-            leftLabel = tipName(footerLeft),
-            middleLabel = tipName(footerMiddle),
-            rightLabel = tipName(footerRight),
-            style = style,
-            onShowClick = {
-                val keys = footerModes.keys.toList()
-                onShowSelector(context.getString(R.string.footer), footerModes.values.toList()) { index ->
-                    footerMode = keys.getOrElse(index) { 0 }
-                    ReadTipConfig.footerMode = footerMode
-                    postEvent(EventBus.UP_CONFIG, arrayListOf(2))
-                    if (footerMode == ReadTipConfig.FOOTER_MODE_ADVANCED) {
-                        AdvancedTipManageActivity.start(context, AdvancedTipSlot.FOOTER)
-                    }
-                }
-            },
-            onLeftClick = { chooseTip(context.getString(R.string.left)) { footerLeft = it; ReadTipConfig.tipFooterLeft = it } },
-            onMiddleClick = { chooseTip(context.getString(R.string.middle)) { footerMiddle = it; ReadTipConfig.tipFooterMiddle = it } },
-            onRightClick = { chooseTip(context.getString(R.string.right)) { footerRight = it; ReadTipConfig.tipFooterRight = it } },
-            manageLabel = if (!directEpub && footerMode == ReadTipConfig.FOOTER_MODE_ADVANCED) {
-                stringResource(R.string.advanced_footer_manage)
-            } else null,
-            onManageClick = if (!directEpub && footerMode == ReadTipConfig.FOOTER_MODE_ADVANCED) {
-                { AdvancedTipManageActivity.start(context, AdvancedTipSlot.FOOTER) }
-            } else null
-        )
-        // 颜色
-        TipColorSection(
-            colorRefreshTick = colorRefreshTick,
-            style = style,
-            onTipColorClick = {
-                onShowSelector(context.getString(R.string.text_color), ReadTipConfig.tipColorNames) { index ->
-                    when (index) {
-                        0 -> { ReadTipConfig.tipColor = 0; onColorChanged(); postEvent(EventBus.UP_CONFIG, arrayListOf(2)) }
-                        1 -> onShowTipColorPicker()
-                    }
-                }
-            },
-            onDividerColorClick = {
-                onShowSelector(context.getString(R.string.tip_divider_color), ReadTipConfig.tipDividerColorNames) { index ->
-                    when (index) {
-                        0, 1 -> { ReadTipConfig.tipDividerColor = index - 1; onColorChanged(); postEvent(EventBus.UP_CONFIG, arrayListOf(2)) }
-                        2 -> onShowTipDividerColorPicker()
-                    }
-                }
-            }
-        )
+            )
+        }
     }
 }
 

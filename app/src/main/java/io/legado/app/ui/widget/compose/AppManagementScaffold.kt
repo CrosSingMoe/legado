@@ -78,6 +78,8 @@ fun AppManagementScaffold(
     Column(
         modifier = modifier
             .fillMaxSize()
+            // 统一躲开系统栏：用这个脚手架的页面标题都不会顶到状态栏
+            .composeRootInsets()
             .background(Color.Transparent)
     ) {
         AppManagementTopBar(
@@ -232,62 +234,13 @@ private fun AppManagementSearchField(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LegadoMiuixCard(
-        modifier = modifier.fillMaxWidth(),
-        color = Color(palette.settings.row),
-        contentColor = palette.settings.primaryText,
-        cornerRadius = palette.miuix.actionRadius ?: 12.dp,
-        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_search),
-                contentDescription = null,
-                tint = palette.settings.secondaryText,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = TextStyle(
-                    color = palette.settings.primaryText,
-                    fontSize = 14.sp,
-                    fontFamily = palette.settings.bodyFontFamily
-                ),
-                cursorBrush = SolidColor(palette.settings.accent),
-                modifier = Modifier.weight(1f),
-                decorationBox = { innerTextField ->
-                    Box {
-                        if (query.isBlank()) {
-                            Text(
-                                text = hint,
-                                color = palette.settings.secondaryText,
-                                fontSize = 14.sp,
-                                fontFamily = palette.settings.bodyFontFamily,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        innerTextField()
-                    }
-                }
-            )
-            if (query.isNotEmpty()) {
-                AppManagementIconAction(
-                    iconRes = R.drawable.ic_baseline_close,
-                    contentDescription = null,
-                    tint = palette.settings.secondaryText,
-                    onClick = { onQueryChange("") },
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-        }
-    }
+    AppSearchField(
+        query = query,
+        hint = hint,
+        palette = palette.settings,
+        onQueryChange = onQueryChange,
+        modifier = modifier
+    )
 }
 
 @Composable

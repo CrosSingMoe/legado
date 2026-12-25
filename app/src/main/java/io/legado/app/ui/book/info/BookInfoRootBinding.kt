@@ -82,10 +82,12 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
             id = R.id.bg_book
             contentDescription = ctx.getString(R.string.bg_image)
             scaleType = ImageView.ScaleType.CENTER_CROP
-            layoutParams = ConstraintLayout.LayoutParams(
-                ConstraintLayout.LayoutParams.MATCH_PARENT,
-                ConstraintLayout.LayoutParams.MATCH_PARENT
-            )
+            layoutParams = ConstraintLayout.LayoutParams(0, 0).apply {
+                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+                bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            }
         }
         root.addView(bgBook)
 
@@ -94,21 +96,40 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
             setBackgroundColor(0x50000000)
             clipChildren = false
             clipToPadding = false
-            layoutParams = ConstraintLayout.LayoutParams(
-                ConstraintLayout.LayoutParams.MATCH_PARENT,
-                ConstraintLayout.LayoutParams.MATCH_PARENT
-            )
+            layoutParams = ConstraintLayout.LayoutParams(0, 0).apply {
+                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+                bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            }
         }
         root.addView(vwBg)
 
         titleBar = TitleBar(ctx).apply {
             id = R.id.title_bar
             title = ctx.getString(R.string.book_info)
+            // 顶栏贴顶、占满宽度；以前没有约束，等于和内容一起挤在 0,0，
+            // 视觉上就是"顶栏没了、书名和封面顶到状态栏"。
+            layoutParams = ConstraintLayout.LayoutParams(
+                ConstraintLayout.LayoutParams.MATCH_CONSTRAINT,
+                ConstraintLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+            }
         }
         vwBg.addView(titleBar)
 
         refreshLayout = SwipeRefreshLayout(ctx).apply {
             id = R.id.refresh_layout
+            // 内容从顶栏下方开始，铺到底部
+            layoutParams = ConstraintLayout.LayoutParams(0, 0).apply {
+                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                topToBottom = R.id.title_bar
+                bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            }
         }
         vwBg.addView(refreshLayout)
 
@@ -515,6 +536,12 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
             clipChildren = false
             clipToPadding = false
             setPadding(0, dp(ctx, 10), 0, dp(ctx, 12))
+            // 底部操作条也要有约束，否则会叠到顶部去
+            layoutParams = ConstraintLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            }
         }
         tvShelf = TextView(ctx).apply {
             id = R.id.tv_shelf

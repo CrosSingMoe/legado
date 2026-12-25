@@ -20,7 +20,9 @@ fun BookshelfComposeCover(
     fragment: Fragment? = null,
     lifecycle: Lifecycle? = null,
     fillBounds: Boolean = false,
-    style: CoverImageView.CoverStyle = CoverImageView.CoverStyle.GRID
+    style: CoverImageView.CoverStyle = CoverImageView.CoverStyle.GRID,
+    /** 覆盖默认的「默认封面自动画书名」判断：书脊里要自己竖排书名，传 false 关掉以免叠字。 */
+    showNameOverlay: Boolean? = null,
 ) {
     val coverRequest = remember(item.coverIdentityKey()) {
         item.toCoverRequest()
@@ -36,7 +38,7 @@ fun BookshelfComposeCover(
         lifecycle = lifecycle,
         preferThumb = coverRequest.preferThumb,
         forcePath = coverRequest.forcePath,
-        allowNameOverlay = coverRequest.allowNameOverlay,
+        allowNameOverlay = showNameOverlay ?: coverRequest.allowNameOverlay,
         fillBounds = fillBounds
     )
 }

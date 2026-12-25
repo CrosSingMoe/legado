@@ -67,6 +67,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -238,6 +240,8 @@ class WebViewActivity : VMBaseActivity<ComposeRootBinding, WebViewModel>() {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                // 顶部工具栏躲开状态栏
+                                .statusBarsPadding()
                                 .padding(start = 8.dp, end = 8.dp, top = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {

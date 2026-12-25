@@ -142,7 +142,10 @@ fun rememberAppDialogStyle(): AppDialogStyle {
         accent,
         if (night) 0.10f else 0.05f
     )
-    val fieldAlpha = (layoutAlpha + if (night) 0.10f else 0.08f).coerceIn(0f, 1f)
+    val fieldAlpha = (
+        (layoutAlpha + if (night) 0.10f else 0.08f) *
+            (AppConfig.inputFieldAlpha.coerceIn(0, 100) / 100f)
+        ).coerceIn(0f, 1f)
     val stroke = UiCorner.panelBorderColor(context)
         ?: if (customSurface != null || customFieldSurface != null) {
             context.themeDividerColorOrDefault()

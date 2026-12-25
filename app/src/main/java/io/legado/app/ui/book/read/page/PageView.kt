@@ -1288,6 +1288,17 @@ class PageView(context: Context) : FrameLayout(context) {
         return binding.contentTextView.getCurVisiblePage()
     }
 
+    /** 命中高亮（批注/规则），坐标换成页面窗口坐标 */
+    fun hitHighlightTap(x: Float, y: Float): HighlightTap? =
+        binding.contentTextView.hitHighlightTap(x - imgBgPaddingStart, y - headerHeight)
+            ?.let {
+                it.copy(
+                    x = it.x + imgBgPaddingStart,
+                    top = it.top + headerHeight,
+                    bottom = it.bottom + headerHeight
+                )
+            }
+
     fun getReadAloudPos(): Pair<Int, TextLine>? {
         return binding.contentTextView.getReadAloudPos()
     }

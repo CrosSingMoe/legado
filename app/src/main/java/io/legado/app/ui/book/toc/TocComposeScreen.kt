@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,6 +62,8 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.Bookmark
+import io.legado.app.data.entities.BookHighlight
+import io.legado.app.help.book.highlight.HighlightColors
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.isAudio
@@ -88,7 +92,8 @@ import kotlinx.coroutines.withContext
 
 private enum class TocPage {
     Chapters,
-    Bookmarks
+    Bookmarks,
+    Highlights
 }
 
 @Composable
@@ -122,6 +127,10 @@ fun TocComposeScreen(
         var chapterList by remember { mutableStateOf<List<BookChapter>>(emptyList()) }
         var visibleChapters by remember { mutableStateOf<List<BookChapter>>(emptyList()) }
         var bookmarks by remember { mutableStateOf<List<Bookmark>>(emptyList()) }
+        var highlights by remember { mutableStateOf<List<BookHighlight>>(emptyList()) }
+        var highlightsLoaded by remember { mutableStateOf(false) }
+        var highlightNoteOnly by remember { mutableStateOf(false) }
+        var highlightColorFilter by remember { mutableIntStateOf(0) }
         var titleContext by remember { mutableStateOf<TocTitleContext?>(null) }
         var chapterTitleMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
         var cacheFileNames by remember { mutableStateOf<Set<String>?>(null) }
@@ -293,6 +302,17 @@ fun TocComposeScreen(
             }
         }
 
+        LaunchedEffect(book, selectedPage, refreshTick, contentRefreshTick) {
+            val currentBook = book ?: return@LaunchedEffect
+            if (selectedPage != TocPage.Highlights) return@LaunchedEffect
+            highlightsLoaded = false
+            highlights = withContext(Dispatchers.IO) {
+                runCatching { appDb.bookHighlightDao.byBook(currentBook.bookUrl) }
+                    .getOrDefault(emptyList())
+            }
+            highlightsLoaded = true
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -413,6 +433,50 @@ fun TocComposeScreen(
                             else -> Box(modifier = Modifier.fillMaxSize())
                         }
                     }
+
+                    TocPage.Highlights -> {
+                        val shown = highlights.filter { item ->
+                            (searchQuery.isBlank() ||
+                                item.text.contains(searchQuery, true) ||
+                                item.note.orEmpty().contains(searchQuery, true)) &&
+                                (!highlightNoteOnly || !item.note.isNullOrBlank()) &&
+                                (highlightColorFilter == 0 || item.color == highlightColorFilter)
+                        }
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            TocHighlightFilters(
+                                noteOnly = highlightNoteOnly,
+                                colorFilter = highlightColorFilter,
+                                onToggleNoteOnly = { highlightNoteOnly = !highlightNoteOnly },
+                                onSelectColor = { highlightColorFilter = it }
+                            )
+                            when {
+                                shown.isNotEmpty() -> TocHighlightList(
+                                    highlights = shown,
+                                    listState = bookmarkListState,
+                                    onClick = { item ->
+                                        (context as? android.app.Activity)?.run {
+                                            setResult(
+                                                android.app.Activity.RESULT_OK,
+                                                android.content.Intent()
+                                                    .putExtra("index", item.chapterIndex)
+                                                    .putExtra("chapterPos", item.startPos)
+                                                    .putExtra("highlightId", item.id)
+                                            )
+                                            finish()
+                                        }
+                                    }
+                                )
+
+                                bookLoaded && book == null ->
+                                    TocEmptyState(text = stringResource(R.string.empty))
+
+                                highlightsLoaded ->
+                                    TocEmptyState(text = stringResource(R.string.empty))
+
+                                else -> Box(modifier = Modifier.fillMaxSize())
+                            }
+                        }
+                    }
                 }
             }
 
@@ -505,7 +569,11 @@ private fun TocTopBar(
             )
             Text(
                 text = stringResource(
-                    if (selectedPage == TocPage.Bookmarks) R.string.bookmark else R.string.chapter_list
+                    when (selectedPage) {
+                        TocPage.Bookmarks -> R.string.bookmark
+                        TocPage.Highlights -> R.string.highlight_note_card_title
+                        else -> R.string.chapter_list
+                    }
                 ),
                 color = palette.settings.primaryText,
                 fontSize = 17.sp,
@@ -610,6 +678,12 @@ private fun TocTabs(
             text = stringResource(R.string.bookmark),
             selected = selectedPage == TocPage.Bookmarks,
             onClick = { onSelectPage(TocPage.Bookmarks) },
+            modifier = Modifier.weight(1f)
+        )
+        TocTabButton(
+            text = stringResource(R.string.highlight_note_card_title),
+            selected = selectedPage == TocPage.Highlights,
+            onClick = { onSelectPage(TocPage.Highlights) },
             modifier = Modifier.weight(1f)
         )
     }
@@ -951,6 +1025,176 @@ private fun TocBookmarkRow(
                 fontSize = 12.sp,
                 fontFamily = palette.settings.bodyFontFamily,
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+/** 电子墨水/黑白模式下把划线色往灰里压，避免彩色扎眼 */
+private fun displayHighlightColor(color: Int): Color {
+    if (!AppConfig.isEInkMode) return Color(color)
+    val r = (color shr 16) and 0xFF
+    val g = (color shr 8) and 0xFF
+    val b = color and 0xFF
+    val gray = (0.299f * r + 0.587f * g + 0.114f * b)
+    fun mix(value: Int): Int = (value * 0.45f + gray * 0.55f).toInt().coerceIn(0, 255)
+    return Color(
+        0xFF000000.toInt() or (mix(r) shl 16) or (mix(g) shl 8) or mix(b)
+    )
+}
+
+@Composable
+private fun TocHighlightFilters(
+    noteOnly: Boolean,
+    colorFilter: Int,
+    onToggleNoteOnly: () -> Unit,
+    onSelectColor: (Int) -> Unit
+) {
+    val palette = rememberAppManagementPalette()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        val noteBg = if (noteOnly) palette.settings.accent else Color(palette.settings.row)
+        val noteFg = if (noteOnly) palette.settings.onAccent else palette.settings.primaryText
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(noteBg)
+                .clickable(onClick = onToggleNoteOnly)
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            Text(
+                text = "只看有想法",
+                color = noteFg,
+                fontSize = 12.sp,
+                fontFamily = palette.settings.bodyFontFamily
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(
+                    if (colorFilter == 0) palette.settings.accent else Color(palette.settings.row)
+                )
+                .clickable { onSelectColor(0) },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "全",
+                color = if (colorFilter == 0) Color.White else palette.settings.secondaryText,
+                fontSize = 10.sp
+            )
+        }
+        HighlightColors.bg.forEach { color ->
+            val selected = colorFilter == color
+            Box(
+                modifier = Modifier
+                    .size(if (selected) 22.dp else 18.dp)
+                    .clip(CircleShape)
+                    .background(displayHighlightColor(color))
+                    .clickable { onSelectColor(if (selected) 0 else color) }
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun TocHighlightList(
+    highlights: List<BookHighlight>,
+    listState: LazyListState,
+    onClick: (BookHighlight) -> Unit
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
+            items(
+                items = highlights,
+                key = { it.id }
+            ) { item ->
+                TocHighlightRow(item = item, onClick = { onClick(item) })
+            }
+        }
+        ComposeLazyListFastScroller(
+            state = listState,
+            modifier = Modifier.align(Alignment.CenterEnd)
+        )
+    }
+}
+
+@Composable
+private fun TocHighlightRow(
+    item: BookHighlight,
+    onClick: () -> Unit
+) {
+    val palette = rememberAppManagementPalette()
+    AppManagementCard(
+        palette = palette,
+        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        drawPanelImage = true,
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (item.color != 0) displayHighlightColor(item.color)
+                        else palette.settings.accent
+                    )
+            )
+            Text(
+                text = item.chapterTitle.orEmpty().ifBlank { "第 ${item.chapterIndex + 1} 章" },
+                color = palette.settings.secondaryText,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontFamily = palette.settings.bodyFontFamily,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp)
+            )
+            Text(
+                text = when (item.style) {
+                    "underline" -> "下划线"
+                    "wavy" -> "波浪线"
+                    "strike" -> "删除线"
+                    else -> "底色"
+                },
+                color = palette.settings.secondaryText,
+                fontSize = 10.sp
+            )
+        }
+        Text(
+            text = item.text.replace("\n", " "),
+            color = palette.settings.primaryText,
+            fontSize = 13.sp,
+            fontFamily = palette.settings.bodyFontFamily,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+        if (!item.note.isNullOrBlank()) {
+            Text(
+                text = item.note.orEmpty(),
+                color = palette.settings.accent,
+                fontSize = 12.sp,
+                fontFamily = palette.settings.bodyFontFamily,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp)
             )

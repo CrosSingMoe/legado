@@ -46,21 +46,43 @@ object LocalHighlights {
             return
         }
         val loaded = runCatching { BookHighlightStore.byChapter(url, chapter) }
-            .getOrDefault(emptyList())
+            .getOrDefault(emptyList()) +
+            runCatching { BookHighlightStore.spanning(url, chapter) }.getOrDefault(emptyList())
+        val distinct = loaded.distinctBy { it.id }
         bookUrl = url
         chapterIndex = chapter
-        rawItems = loaded
-        ranges = if (chapterText == null) {
-            loaded.map { it.toRange() }
-        } else {
-            loaded.mapNotNull { item ->
-                val anchor = HighlightAnchor.reanchor(
-                    text = chapterText,
-                    start = item.startPos,
-                    end = item.endPos,
-                    bookText = item.text
-                ) ?: return@mapNotNull null
-                item.toRange(anchor)
+        rawItems = distinct
+        ranges = distinct.mapNotNull { item ->
+            val endChapter = item.endChapterIndex.takeIf { it >= 0 } ?: item.chapterIndex
+            when {
+                // 跨章划线的中间章节：整章都算划到
+                chapter > item.chapterIndex && chapter < endChapter ->
+                    Range(
+                        id = item.id,
+                        start = 0,
+                        end = chapterText?.length ?: 0,
+                        color = item.color,
+                        style = item.style,
+                        hasNote = !item.note.isNullOrBlank()
+                    ).takeIf { it.end > 0 }
+
+                chapterText == null -> item.toRange()
+
+                else -> {
+                    val rawEnd = if (chapter == endChapter) item.endPos else chapterText.length
+                    val hint = if (item.canonicalStart >= 0 && chapter == item.chapterIndex) {
+                        HighlightCanonical.toRaw(chapterText, item.canonicalStart)
+                    } else {
+                        item.startPos
+                    }
+                    val anchor = HighlightAnchor.reanchor(
+                        text = chapterText,
+                        start = hint,
+                        end = rawEnd.coerceAtMost(chapterText.length),
+                        bookText = item.text
+                    ) ?: return@mapNotNull null
+                    item.toRange(anchor)
+                }
             }
         }
         revision++

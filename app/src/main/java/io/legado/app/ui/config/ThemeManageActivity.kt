@@ -3,6 +3,7 @@ package io.legado.app.ui.config
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
@@ -73,6 +74,7 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.config.AppearanceKitManager
 import io.legado.app.help.config.AppConfig
+import io.legado.app.utils.dpToPx
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.ThemePackageManager
 import io.legado.app.help.glide.ImageLoader
@@ -184,6 +186,9 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     private var pendingUiCornerScale = 1f
     private var pendingUiLayoutAlpha = 100
     private var pendingDialogAlpha = 100
+private var pendingSearchFieldAlpha: Int? = null
+private var pendingInputFieldAlpha: Int? = null
+private var pendingMenuAlpha: Int? = null
     private var pendingDialogFontScale = 1f
 
     private var pendingUiSecondTextColor: String? = null
@@ -255,6 +260,7 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                 requestPanelBackground -> {
                     pendingPanelBackgroundPath = resultPath
                     editDialogBinding?.let { binding -> updateImageRow(binding.rowPanelBackground, ThemeImageTarget.PANEL) }
+                    refreshOptionRowBackgrounds()
                 }
             }
         } else {
@@ -303,8 +309,10 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         binding.recyclerView.visibility = View.GONE
         binding.btnAdd.visibility = View.GONE
         binding.contentContainer.visibility = View.VISIBLE
-        setTitle(R.string.theme_edit)
-        val form = createEditBinding(ThemePackageManager.getConfig(entry), entry)
+        isNightTheme = entry.packageInfo.isNightTheme
+        val baseConfig = ThemePackageManager.getConfig(entry)
+        setTitle(baseConfig.themeName.takeIf { it.isNotBlank() } ?: getString(R.string.theme_edit))
+        val form = createEditBinding(baseConfig, entry)
         editDialogBinding = form
         editingEntry = entry
         form.root.layoutParams = ViewGroup.LayoutParams(
@@ -312,8 +320,65 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
             ViewGroup.LayoutParams.MATCH_PARENT
         )
         binding.contentContainer.addView(form.root)
+        form.setBottomActionsVisible(false)
         applyThemeEditFonts(form)
         bindThemeEditDialogActions({ finish() }, form)
+        invalidateOptionsMenu()
+        refreshEditPreview()
+        setupEditModeTabs(entry)
+    }
+
+    /** 编辑页顶部：浅色/深色切换（同名的另一套主题存在时才显示）。 */
+    private fun setupEditModeTabs(entry: ThemePackageManager.Entry) {
+        val form = editDialogBinding ?: return
+        val isNight = entry.packageInfo.isNightTheme
+        form.setActiveMode(
+            isNight = isNight,
+            accent = getCompatColor(R.color.accent),
+            inactive = getCompatColor(R.color.secondaryText)
+        )
+        lifecycleScope.launch {
+            val sibling = runCatching {
+                ThemePackageManager.loadLocalOnly(!isNight)
+                    .firstOrNull { it.packageInfo.name == entry.packageInfo.name }
+            }.getOrNull() ?: return@launch
+            form.modeTabBar.visibility = View.VISIBLE
+            form.btnLightMode.setOnClickListener {
+                if (isNight) switchEditMode(entry, sibling)
+            }
+            form.btnDarkMode.setOnClickListener {
+                if (!isNight) switchEditMode(entry, sibling)
+            }
+        }
+    }
+
+    private fun switchEditMode(current: ThemePackageManager.Entry, target: ThemePackageManager.Entry) {
+        val form = editDialogBinding ?: return
+        if (current.packageInfo.isNightTheme == target.packageInfo.isNightTheme) return
+        // 切页前先把当前这半套存掉，避免丢改动。
+        if (!saveTheme(form)) return
+        ThemeEditActivity.launch(this, target)
+        finish()
+    }
+
+    /** 用当前表单值刷新顶部预览。 */
+    private fun refreshEditPreview() {
+        val form = editDialogBinding ?: return
+        fun rowColor(row: ItemThemePackageOptionBinding, fallback: Int): Int {
+            val text = row.tvValue.text?.toString()?.trim().orEmpty()
+            return text.takeIf { it.startsWith("#") }
+                ?.let { runCatching { it.toColorInt() }.getOrNull() }
+                ?: fallback
+        }
+        val background = rowColor(form.rowBackground, ThemeStore.backgroundColor(this))
+        val card = rowColor(form.rowCardColor, background)
+        val text = rowColor(
+            form.rowUiFontColor,
+            if (isNightTheme) Color.WHITE else Color.BLACK
+        )
+        val secondText = rowColor(form.rowUiSecondTextColor, ColorUtils.withAlpha(text, 0.62f))
+        val accent = rowColor(form.rowAccent, ThemeStore.accentColor(this))
+        form.updatePreview(background, card, text, secondText, accent)
     }
 
     override fun onResume() {
@@ -358,6 +423,12 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
+        if (isEditPageMode()) {
+            menu.add(0, MENU_SAVE, 0, R.string.theme_editor_save).apply {
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            }
+            return true
+        }
         containerMenuItem = menu.add(0, MENU_CONTAINER, 0, R.string.theme_s3_container_switch).apply {
             setIcon(R.drawable.ic_outline_cloud_24)
             setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
@@ -371,6 +442,11 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == MENU_SAVE) {
+            val form = editDialogBinding ?: return false
+            if (saveTheme(form)) finish()
+            return true
+        }
         if (item.itemId == MENU_CONTAINER) {
             showContainerSelector()
             return true
@@ -564,6 +640,9 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         pendingUiCornerScale = current.uiCornerScale ?: themeUiCornerScale(configNight)
         pendingUiLayoutAlpha = current.uiLayoutAlpha ?: themeUiLayoutAlpha(configNight)
         pendingDialogAlpha = current.dialogAlpha ?: themeDialogAlpha(configNight)
+        pendingSearchFieldAlpha = current.searchFieldAlpha
+        pendingInputFieldAlpha = current.inputFieldAlpha
+        pendingMenuAlpha = current.menuAlpha
         pendingDialogFontScale = current.dialogFontScale ?: themeDialogFontScale(configNight)
         pendingUiSecondTextColor = normalizeOptionalColor(current.uiSecondTextColor)
         pendingDividerColor = normalizeOptionalColor(current.themeDividerColor)
@@ -734,6 +813,15 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         setupCornerScaleRow(rowCornerScale)
         setupLayoutAlphaRow(rowLayoutAlpha)
         setupDialogAlphaRow(rowDialogAlpha)
+        setupPercentAlphaRow(rowSearchAlpha, R.string.theme_search_field_alpha, pendingSearchFieldAlpha) {
+            pendingSearchFieldAlpha = it
+        }
+        setupPercentAlphaRow(rowInputAlpha, R.string.theme_input_field_alpha, pendingInputFieldAlpha) {
+            pendingInputFieldAlpha = it
+        }
+        setupPercentAlphaRow(rowMenuAlpha, R.string.theme_menu_alpha, pendingMenuAlpha) {
+            pendingMenuAlpha = it
+        }
         setupDialogFontScaleRow(rowDialogFontScale)
         setupPanelBorderColorRow(rowPanelBorderColor)
         setupPanelBorderAlphaRow(rowPanelBorderAlpha)
@@ -998,6 +1086,38 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                 .show {
                     pendingUiLayoutAlpha = it.coerceIn(0, 100)
                     row.tvValue.text = getString(R.string.ui_layout_alpha_value, pendingUiLayoutAlpha)
+                }
+        }
+    }
+
+    /** 百分比透明度行：null = 跟随默认 */
+    private fun setupPercentAlphaRow(
+        row: ItemThemePackageOptionBinding,
+        titleRes: Int,
+        value: Int?,
+        onChanged: (Int?) -> Unit
+    ) {
+        applyOptionRowBackground(row)
+        row.tvTitle.text = getString(titleRes)
+        row.viewSwatch.visibility = View.INVISIBLE
+        fun label(current: Int?): String = current?.let {
+            getString(R.string.ui_layout_alpha_value, it.coerceIn(0, 100))
+        } ?: getString(R.string.theme_value_follow_default)
+        row.tvValue.text = label(value)
+        row.root.setOnClickListener {
+            NumberPickerDialog(this)
+                .setTitle(getString(titleRes))
+                .setMaxValue(100)
+                .setMinValue(0)
+                .setValue(value ?: 100)
+                .setCustomButton(R.string.btn_default_s) {
+                    onChanged(null)
+                    row.tvValue.text = label(null)
+                }
+                .show {
+                    val next = it.coerceIn(0, 100)
+                    onChanged(next)
+                    row.tvValue.text = label(next)
                 }
         }
     }
@@ -1347,9 +1467,8 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
             ThemeImageTarget.PANEL -> pendingPanelBackgroundPath
         }
         row.tvValue.text = when {
-            path.isNullOrBlank() && target == ThemeImageTarget.MAIN -> getString(R.string.theme_image_value_unselected_blur, pendingBlur)
             path.isNullOrBlank() -> getString(R.string.theme_image_value_unselected)
-            target == ThemeImageTarget.MAIN -> getString(R.string.theme_image_value_file_blur, File(path).name, pendingBlur)
+            // 模糊只在下面的「图片设置」行显示一次，这里只报文件名
             else -> File(path).name
         }
     }
@@ -1398,6 +1517,7 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                         ThemeImageTarget.PANEL -> {
                             pendingPanelBackgroundPath = ""
                             editDialogBinding?.let { updateImageRow(it.rowPanelBackground, ThemeImageTarget.PANEL) }
+                            refreshOptionRowBackgrounds()
                         }
                     }
                 }
@@ -1419,6 +1539,7 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                 val mode = modes.getOrNull(index) ?: ThemeConfig.PANEL_BG_CROP
                 pendingPanelBackgroundScaleType = mode
                 updatePanelBackgroundModeRow(row)
+                refreshOptionRowBackgrounds()
                 if (mode == ThemeConfig.PANEL_BG_NINE_SLICE) {
                     showNineSliceEditor(row)
                 }
@@ -1596,10 +1717,22 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
     }
 
     private fun applyOptionRowBackground(row: ItemThemePackageOptionBinding) {
-        row.root.background = UiCorner.opaqueRounded(
-            themeCardColorOrDefault(),
-            UiCorner.panelRadius(this)
-        )
+        // 和列表卡片同一套口径：卡片色 × 界面不透明度，圆角优先跟「卡片圆角」
+        val color = UiCorner.surfaceColor(themeCardColorOrDefault())
+        val radius = AppConfig.cardCorner.takeIf { it >= 0 }?.dpToPx()?.toFloat()
+            ?: UiCorner.panelRadius(this)
+        val base = UiCorner.opaqueRounded(color, radius)
+        // 编辑中的主题有卡片壁纸就铺上；没有就回退全局卡片壁纸，别让两处表现不一致
+        val image = UiCorner.panelImageForPath(
+            pendingPanelBackgroundPath,
+            radius,
+            pendingPanelBackgroundScaleType == ThemeConfig.PANEL_BG_FIT
+        ) ?: UiCorner.panelImageDrawable(this, radius)
+        row.root.background = if (image == null) base else LayerDrawable(arrayOf(base, image))
+    }
+
+    private fun refreshOptionRowBackgrounds() {
+        editDialogBinding?.rows?.forEach { applyOptionRowBackground(it) }
     }
 
     private fun showBlurDialog() {
@@ -1656,6 +1789,9 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
                 panelBorderAlpha = pendingPanelBorderAlpha,
                 uiCornerScale = pendingUiCornerScale,
                 uiLayoutAlpha = pendingUiLayoutAlpha,
+            searchFieldAlpha = pendingSearchFieldAlpha,
+            inputFieldAlpha = pendingInputFieldAlpha,
+            menuAlpha = pendingMenuAlpha,
                 dialogAlpha = pendingDialogAlpha,
                 dialogFontScale = pendingDialogFontScale,
                 uiSecondTextColor = pendingUiSecondTextColor,
@@ -2117,7 +2253,14 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
             ) {
                 when (action) {
                     ThemeAction.APPLY -> applyTheme(entry)
-                    ThemeAction.EDIT -> showEditDialog(entry)
+                    ThemeAction.EDIT -> {
+                        // 编辑走整页（Reeden 那种），只有拿不到本地包时才退回弹窗。
+                        if (entry.localDir != null) {
+                            ThemeEditActivity.launch(this@ThemeManageActivity, entry)
+                        } else {
+                            showEditDialog(entry)
+                        }
+                    }
                     ThemeAction.EXPORT -> exportThemeZip(entry)
                     ThemeAction.DOWNLOAD -> runAction(getString(R.string.theme_downloaded)) {
                         ThemePackageManager.download(entry, cloudContainerId, CLOUD_SCOPE)
@@ -2479,6 +2622,7 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         }
         row.tvValue.text = hex
         updateSwatch(row, color)
+        refreshEditPreview()
     }
 
     private fun setOptionalColor(dialogId: Int, hex: String?): Boolean {
@@ -2553,6 +2697,7 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         if (dialogId == colorUiFont || dialogId == colorTitleFont) {
             editDialogBinding?.let { applyThemeEditFonts(it) }
         }
+        refreshEditPreview()
         return true
     }
 
@@ -2593,6 +2738,7 @@ open class ThemeManageActivity : BaseActivity<ThemeManageRootBinding>(),
         private const val CLOUD_SCOPE = "theme"
         private const val MENU_CONTAINER = 0x5401
         private const val MENU_SYNC_TASKS = 0x5402
+        private const val MENU_SAVE = 0x5403
     }
 
     private enum class ThemeAction(val titleRes: Int) {

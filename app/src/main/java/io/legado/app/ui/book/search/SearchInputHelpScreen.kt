@@ -79,7 +79,6 @@ fun SearchInputHelpScreen(
             SearchHelpCard(
                 palette = palette,
                 title = stringResource(R.string.searchHistory),
-                modifier = Modifier.weight(1f),
                 headerAction = {
                     if (historyKeywords.isNotEmpty()) {
                         SearchChip(
@@ -106,9 +105,7 @@ fun SearchInputHelpScreen(
                     }
                 } else {
                     SearchChipFlow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         historyKeywords.forEach { keyword ->
                             SearchChip(

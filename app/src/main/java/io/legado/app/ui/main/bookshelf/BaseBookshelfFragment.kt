@@ -1,6 +1,7 @@
 package io.legado.app.ui.main.bookshelf
 
 import android.annotation.SuppressLint
+import android.content.res.Configuration
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -20,6 +21,7 @@ import io.legado.app.data.entities.BookGroup
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.BookshelfLimits
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.cache.CacheActivity
 import io.legado.app.ui.book.group.GroupManageDialog
@@ -250,35 +252,17 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
     }
 
     fun configBookshelf() {
-        val groupStyleCount = resources.getStringArray(R.array.group_style).size
-        if (AppConfig.bookGroupStyle !in 0 until groupStyleCount) {
-            AppConfig.bookGroupStyle = 0
-        }
-        var bookshelfLayout = AppConfig.bookshelfLayout
-        var bookshelfSort = AppConfig.bookshelfSort
-        var showBookname = AppConfig.showBookname
-        var listItemStyle = AppConfig.bookshelfListItemStyle
-        var listIntroLines = AppConfig.bookshelfListIntroLines
-        if (bookshelfLayout !in 0..6) {
-            bookshelfLayout = 0
-            AppConfig.bookshelfLayout = 0
-        }
-        if (bookshelfSort !in 0..5) {
-            bookshelfSort = 0
-            AppConfig.bookshelfSort = 0
-        }
-        if (showBookname !in 0..2) {
-            showBookname = 0
-            AppConfig.showBookname = 0
-        }
-        if (listItemStyle !in 0..2) {
-            listItemStyle = 0
-            AppConfig.bookshelfListItemStyle = 0
-        }
-        if (listIntroLines !in 0..3) {
-            listIntroLines = 2
-            AppConfig.bookshelfListIntroLines = 2
-        }
+        // 旧版把列数塞在 bookshelfLayout 里（2..6）；打开设置前先迁成「网格 + 列数」
+        BookshelfGridSettings.ensureMigrated()
+        // 越界值（旧备份 / 改过版式的数据）由 AppConfig 的 getter 按 BookshelfLimits 夹住，
+        // 这里不再逐项手写 if，夹取口径只留一份。
+        val bookshelfLayout = AppConfig.bookshelfLayout
+        val bookshelfSort = AppConfig.bookshelfSort
+        val showBookname = AppConfig.showBookname
+        val listItemStyle = AppConfig.bookshelfListItemStyle
+        val listIntroLines = AppConfig.bookshelfListIntroLines
+        val landscape =
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         showDialogFragment(
             BookshelfConfigDialog.create(
                 initialValues = BookshelfConfigValues(
@@ -293,7 +277,12 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
                     showBookname = showBookname,
                     listItemStyle = listItemStyle,
                     listIntroLines = listIntroLines,
-                    margin = AppConfig.bookshelfMargin
+                    margin = AppConfig.bookshelfMargin,
+                    gridColumns = BookshelfGridSettings.columns(landscape),
+                    gridFixedColumns = AppConfig.bookshelfGridFixedColumns,
+                    gridCoverWidth = AppConfig.bookshelfGridCoverWidth,
+                    gridImmersive = AppConfig.bookshelfGridImmersive,
+                    headerStyle = AppConfig.bookshelfHeaderStyle,
                 ),
                 onPreviewMarginChange = ::previewBookshelfMargin,
                 onApply = { values ->
@@ -327,13 +316,13 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         var notifyMain = false
         var refreshBookshelf = false
         var structureChanged = false
-        val groupStyle = values.groupStyle.coerceIn(0, 1)
-        val layout = values.layout.coerceIn(0, 6)
-        val sort = values.sort.coerceIn(0, 5)
-        val showBookname = values.showBookname.coerceIn(0, 2)
-        val listItemStyle = values.listItemStyle.coerceIn(0, 2)
-        val listIntroLines = values.listIntroLines.coerceIn(0, 3)
-        val margin = values.margin.coerceIn(0, 60)
+        val groupStyle = values.groupStyle.coerceIn(BookshelfLimits.groupStyle)
+        val layout = values.layout.coerceIn(BookshelfLimits.layout)
+        val sort = values.sort.coerceIn(BookshelfLimits.sort)
+        val showBookname = values.showBookname.coerceIn(BookshelfLimits.bookNameMode)
+        val listItemStyle = values.listItemStyle.coerceIn(BookshelfLimits.listItemStyle)
+        val listIntroLines = values.listIntroLines.coerceIn(BookshelfLimits.listIntroLines)
+        val margin = values.margin.coerceIn(BookshelfLimits.margin)
         if (AppConfig.bookGroupStyle != groupStyle) {
             AppConfig.bookGroupStyle = groupStyle
             notifyMain = true
@@ -379,6 +368,36 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         }
         if (previousLayout != layout) {
             AppConfig.bookshelfLayout = layout
+            structureChanged = true
+        }
+        // 网格三件套：列数按当前方向写、封面宽与沉浸是全局
+        val landscape =
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val gridColumns = values.gridColumns.coerceIn(BookshelfLimits.gridColumns)
+        if (BookshelfGridSettings.columns(landscape) != gridColumns) {
+            if (landscape) {
+                AppConfig.bookshelfGridColumnsLandscape = gridColumns
+            } else {
+                AppConfig.bookshelfGridColumnsPortrait = gridColumns
+            }
+            structureChanged = true
+        }
+        if (AppConfig.bookshelfGridFixedColumns != values.gridFixedColumns) {
+            AppConfig.bookshelfGridFixedColumns = values.gridFixedColumns
+            structureChanged = true
+        }
+        val coverWidth = values.gridCoverWidth.coerceIn(BookshelfLimits.gridCoverWidth)
+        if (AppConfig.bookshelfGridCoverWidth != coverWidth) {
+            AppConfig.bookshelfGridCoverWidth = coverWidth
+            structureChanged = true
+        }
+        if (AppConfig.bookshelfGridImmersive != values.gridImmersive) {
+            AppConfig.bookshelfGridImmersive = values.gridImmersive
+            structureChanged = true
+        }
+        val headerStyle = values.headerStyle.coerceIn(0, 2)
+        if (AppConfig.bookshelfHeaderStyle != headerStyle) {
+            AppConfig.bookshelfHeaderStyle = headerStyle
             structureChanged = true
         }
         if (notifyMain) {

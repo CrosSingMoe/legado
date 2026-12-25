@@ -25,9 +25,12 @@ class HighlightMatcher(rules: List<HighlightRule>) {
         val input by lazy(LazyThreadSafetyMode.NONE) { text.toByteArray(Charsets.UTF_8) }
         for ((rule, pattern) in compiled) {
             if (System.nanoTime() >= deadline || result.size >= 4096) break
-            if (rule.titleOnly && !title) continue
+            // 作用域：1 只打标题、2 只打正文、0 两边都打（老的 titleOnly 由 resolvedTargetScope 兜住）。
+            val scope = rule.resolvedTargetScope()
+            if (scope == 1 && !title) continue
+            if (scope == 2 && title) continue
             if (rule.keyword.isEmpty()) {
-                if (rule.titleOnly && title) result.add(Match(0, text.length, rule))
+                if (scope == 1 && title) result.add(Match(0, text.length, rule))
                 continue
             }
             // Android's java.util.regex converts CharSequence to String before native matching,
@@ -278,7 +281,7 @@ class HighlightMatcher(rules: List<HighlightRule>) {
         }
 
         fun validationError(rule: HighlightRule): String? {
-            if (rule.keyword.isEmpty() && !rule.titleOnly) return "正文匹配内容不能为空"
+            if (rule.keyword.isEmpty() && rule.resolvedTargetScope() != 1) return "正文匹配内容不能为空"
             return runCatching { compile(rule); null }.getOrElse { it.message ?: "正则表达式无效" }
         }
     }

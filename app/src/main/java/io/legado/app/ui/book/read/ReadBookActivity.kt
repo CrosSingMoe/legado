@@ -273,6 +273,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import com.script.rhino.runScriptWithContext
@@ -337,6 +338,21 @@ class ReadBookActivity : BaseReadBookActivity(),
                     binding.readAloudPlayerPanel.post {
                         binding.readAloudPlayerPanel.open(force = false)
                         binding.readAloudPlayerPanel.refresh()
+                    }
+                }
+                val jumpHighlightId = (it.getOrNull(7) as? Long) ?: 0L
+                if (jumpHighlightId > 0) {
+                    lifecycleScope.launch {
+                        val target = withContext(IO) {
+                            io.legado.app.help.book.highlight.BookHighlightStore
+                                .byId(jumpHighlightId)
+                        }
+                        if (target != null && !isFinishing) {
+                            binding.readView.postDelayed(
+                                { showHighlightNoteCard(target) },
+                                500
+                            )
+                        }
                     }
                 }
             }
@@ -1698,22 +1714,48 @@ class ReadBookActivity : BaseReadBookActivity(),
             toastOnUi(R.string.highlight_locate_failed)
             return
         }
-        lifecycleScope.launch {
-            val insertedId = io.legado.app.help.book.highlight.BookHighlightStore.addHighlight(
-                bookUrl = book.bookUrl,
-                chapterIndex = chapterIndex,
-                chapterTitle = if (chapterIndex == chapter.index) chapter.title else null,
-                startPos = range.first,
-                endPos = range.last + 1,
-                text = text
-            )
-            io.legado.app.help.book.highlight.LocalHighlights.refresh(book.bookUrl, chapterIndex)
-            binding.readView.invalidate()
-            val highlight = io.legado.app.help.book.highlight.BookHighlightStore
-                .byChapter(book.bookUrl, chapterIndex)
-                .firstOrNull { it.id == insertedId }
-            if (highlight != null) {
-                showHighlightNoteDialog(highlight)
+        // 选中的文字已经有批注/高亮：直接接着改，别叠一层
+        val existing = io.legado.app.help.book.highlight.LocalHighlights.itemsAt(chapterIndex)
+            .firstOrNull { range.first < it.endPos && range.last + 1 > it.startPos }
+        if (existing != null) {
+            showHighlightNoteDialog(existing)
+            return
+        }
+        // 先选划重点的颜色（参考 ng 的划线色板），选完立刻上色再写想法
+        val chapterText = buildChapterPlainText(ReadBook.curTextChapter)
+        val canonicalStart = chapterText?.let {
+            io.legado.app.help.book.highlight.HighlightCanonical.toCanonical(it, range.first)
+        } ?: -1
+        val canonicalEnd = chapterText?.let {
+            io.legado.app.help.book.highlight.HighlightCanonical.toCanonical(it, range.last + 1)
+        } ?: -1
+        val colorNames = io.legado.app.help.book.highlight.HighlightColors.names.toList() +
+            getString(R.string.highlight_color_follow_theme)
+        showComposeChoiceListDialog(getString(R.string.highlight_pick_color), colorNames) { index ->
+            val color = io.legado.app.help.book.highlight.HighlightColors.bg.getOrNull(index) ?: 0
+            lifecycleScope.launch {
+                val highlight = withContext(IO) {
+                    val insertedId = io.legado.app.help.book.highlight.BookHighlightStore.addHighlight(
+                        bookUrl = book.bookUrl,
+                        chapterIndex = chapterIndex,
+                        chapterTitle = if (chapterIndex == chapter.index) chapter.title else null,
+                        startPos = range.first,
+                        endPos = range.last + 1,
+                        text = text,
+                        color = color,
+                        canonicalStart = canonicalStart,
+                        canonicalEnd = canonicalEnd
+                    )
+                    io.legado.app.help.book.highlight.LocalHighlights
+                        .refresh(book.bookUrl, chapterIndex)
+                    io.legado.app.help.book.highlight.BookHighlightStore
+                        .byChapter(book.bookUrl, chapterIndex)
+                        .firstOrNull { it.id == insertedId }
+                }
+                binding.readView.invalidate()
+                if (highlight != null) {
+                    showHighlightNoteDialog(highlight)
+                }
             }
         }
     }
@@ -1735,6 +1777,156 @@ class ReadBookActivity : BaseReadBookActivity(),
 
 
 
+
+    /** 批注浮层（照 ng 的贴行小卡片，不占全屏） */
+    private var highlightPopup: HighlightNoteOverlay? = null
+
+    /** 本章高亮与批注列表浮层（非模态，不再是 DialogFragment） */
+    private var highlightManageOverlay: HighlightManageOverlay? = null
+
+    override fun onHighlightTap(tap: io.legado.app.ui.book.read.page.HighlightTap) {
+        val book = ReadBook.book ?: return
+        val chapter = ReadBook.curTextChapter?.chapter ?: return
+        val note = io.legado.app.help.book.highlight.LocalHighlights
+            .findByPos(chapter.index, tap.chapterPosition)
+        if (note != null && !note.note.isNullOrBlank()) {
+            showHighlightPopup(note, null, tap)
+            return
+        }
+        if (tap.ruleId.isBlank() || tap.ruleStart < 0 || tap.ruleEnd <= tap.ruleStart) return
+        val item = io.legado.app.data.entities.BookHighlight(
+            bookUrl = book.bookUrl,
+            chapterIndex = chapter.index,
+            chapterTitle = chapter.title,
+            startPos = tap.ruleStart,
+            endPos = tap.ruleEnd,
+            text = tap.ruleText
+        )
+        showHighlightPopup(item, tap.ruleName, tap)
+    }
+
+    private fun showHighlightPopup(
+        item: io.legado.app.data.entities.BookHighlight,
+        ruleName: String?,
+        tap: io.legado.app.ui.book.read.page.HighlightTap,
+    ) {
+        highlightPopup?.dismiss()
+        val popup = HighlightNoteOverlay(this)
+        popup.onEditNote = { target ->
+            binding.readView.post {
+                if (target.id > 0) showHighlightNoteDialog(target) else promptRuleNote(target)
+            }
+        }
+        popup.onChangeColor = { target ->
+            binding.readView.post { showHighlightColorPicker(target) }
+        }
+        popup.onChangeColorValue = { target, color ->
+            lifecycleScope.launch {
+                withContext(IO) {
+                    io.legado.app.help.book.highlight.BookHighlightStore.updateColor(target, color)
+                }
+                io.legado.app.help.book.highlight.LocalHighlights.reload()
+                binding.readView.invalidate()
+            }
+        }
+        popup.onChangeStyle = { target, style ->
+            lifecycleScope.launch {
+                withContext(IO) {
+                    io.legado.app.help.book.highlight.BookHighlightStore.updateStyle(target, style)
+                }
+                io.legado.app.help.book.highlight.LocalHighlights.reload()
+                binding.readView.invalidate()
+            }
+        }
+        popup.onDelete = { target ->
+            lifecycleScope.launch {
+                withContext(IO) {
+                    io.legado.app.help.book.highlight.BookHighlightStore.delete(target)
+                }
+                io.legado.app.help.book.highlight.LocalHighlights.reload()
+                binding.readView.invalidate()
+            }
+        }
+        popup.onDismissAction = {
+            if (highlightPopup === popup) highlightPopup = null
+        }
+        highlightPopup = popup
+        popup.show(
+            anchor = binding.readView,
+            anchorX = tap.x.toInt(),
+            anchorTop = tap.top.toInt(),
+            anchorBottom = tap.bottom.toInt(),
+            windowHeight = binding.root.height,
+            highlight = item,
+            ruleName = ruleName
+        )
+    }
+
+    /** 给规则命中的那一段写批注：写完整段落成一条本地批注 */
+    private fun promptRuleNote(item: io.legado.app.data.entities.BookHighlight) {
+        showComposeTextInputDialog(
+            title = getString(R.string.highlight_note_title),
+            hint = getString(R.string.highlight_note_hint),
+            initialValue = "",
+            positiveText = getString(R.string.ok),
+            negativeText = getString(R.string.cancel),
+            minLines = 2,
+            onPositive = { text ->
+                lifecycleScope.launch {
+                    withContext(IO) {
+                        io.legado.app.help.book.highlight.BookHighlightStore.addHighlight(
+                            bookUrl = item.bookUrl,
+                            chapterIndex = item.chapterIndex,
+                            chapterTitle = item.chapterTitle,
+                            startPos = item.startPos,
+                            endPos = item.endPos,
+                            text = item.text,
+                            note = text.ifBlank { null }
+                        )
+                    }
+                    io.legado.app.help.book.highlight.LocalHighlights.reload()
+                    binding.readView.invalidate()
+                }
+            }
+        )
+    }
+
+    /** 批注卡片：查看原文与想法，可改色、删除、继续写（非模态浮层，别用弹窗挡阅读页） */
+    private fun showHighlightNoteCard(highlight: io.legado.app.data.entities.BookHighlight) {
+        val popup = HighlightNoteOverlay(this)
+        popup.onEditNote = { item -> binding.readView.post { showHighlightNoteDialog(item) } }
+        popup.onChangeColor = { item -> binding.readView.post { showHighlightColorPicker(item) } }
+        popup.onChangeColorValue = { target, color ->
+            lifecycleScope.launch {
+                withContext(IO) {
+                    io.legado.app.help.book.highlight.BookHighlightStore.updateColor(target, color)
+                }
+                io.legado.app.help.book.highlight.LocalHighlights.reload()
+                binding.readView.invalidate()
+            }
+        }
+        popup.onChangeStyle = { target, style ->
+            lifecycleScope.launch {
+                withContext(IO) {
+                    io.legado.app.help.book.highlight.BookHighlightStore.updateStyle(target, style)
+                }
+                io.legado.app.help.book.highlight.LocalHighlights.reload()
+                binding.readView.invalidate()
+            }
+        }
+        popup.onDelete = { item ->
+            lifecycleScope.launch {
+                withContext(IO) {
+                    io.legado.app.help.book.highlight.BookHighlightStore.delete(item)
+                }
+                io.legado.app.help.book.highlight.LocalHighlights.reload()
+                binding.readView.invalidate()
+            }
+        }
+        highlightPopup?.dismiss()
+        highlightPopup = popup
+        popup.showCentered(binding.readView, highlight)
+    }
 
     /** 单条高亮的操作：编辑批注 / 换颜色 / 删除 */
     private fun showHighlightActions(highlight: io.legado.app.data.entities.BookHighlight) {
@@ -1774,18 +1966,21 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     /** 全书高亮/批注列表（在章节内打开时也列出其它章节，方便回看） */
-    private fun showHighlightManageDialog() {
+    internal fun showHighlightManageDialog() {
         val book = ReadBook.book ?: return
         lifecycleScope.launch {
             val items = runCatching {
                 io.legado.app.help.book.highlight.BookHighlightStore.byBook(book.bookUrl)
             }.getOrDefault(emptyList())
-            showDialogFragment(
-                HighlightManageDialog().apply {
-                    highlights = items
-                    onPick = { highlight -> showHighlightActions(highlight) }
+            // 阅读页里不能用 DialogFragment（模态窗口会把阅读页卡死），走根布局上的非模态浮层
+            highlightManageOverlay?.dismiss()
+            highlightManageOverlay = HighlightManageOverlay(this@ReadBookActivity).apply {
+                onPick = { highlight ->
+                    binding.readView.post { showHighlightNoteCard(highlight) }
                 }
-            )
+                onDismissAction = { highlightManageOverlay = null }
+                show(binding.readView, items)
+            }
         }
     }
 
@@ -6242,6 +6437,10 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onDestroy() {
+        highlightPopup?.dismiss()
+        highlightPopup = null
+        highlightManageOverlay?.dismiss()
+        highlightManageOverlay = null
         binding.epubReadView.setListener(null)
         epubLoadingWindow?.dismiss()
         epubLoadingWindow = null

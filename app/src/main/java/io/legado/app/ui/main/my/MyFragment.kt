@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -103,6 +105,7 @@ class MyFragment() : BaseFragment(0),
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .statusBarsPadding()
                             .padding(start = 16.dp, end = 8.dp, top = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -121,24 +124,12 @@ class MyFragment() : BaseFragment(0),
                             )
                         }
                     }
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { searchQueryState.value = it.trim() },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.search)) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = palette.primaryText,
-                            unfocusedTextColor = palette.primaryText,
-                            focusedContainerColor = palette.page,
-                            unfocusedContainerColor = palette.page,
-                            cursorColor = palette.accent,
-                            focusedBorderColor = palette.accent,
-                            unfocusedBorderColor = palette.divider
-                        )
+                    AppSearchField(
+                        query = query,
+                        hint = stringResource(R.string.search),
+                        palette = palette,
+                        onQueryChange = { searchQueryState.value = it.trim() },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                     MySettingsScreen(
                         sections = sections,
@@ -335,6 +326,7 @@ class MyFragment() : BaseFragment(0),
             "txtTocRuleManage" -> startActivity<TxtTocRuleActivity>()
             "autoTaskManage" -> startActivity<AutoTaskActivity>()
             "bookmark" -> startActivity<AllBookmarkActivity>()
+            "highlightLibrary" -> startActivity<io.legado.app.ui.book.highlight.HighlightLibraryActivity>()
             "setting" -> startActivity<ConfigActivity> {
                 putExtra("configTag", ConfigTag.OTHER_CONFIG)
             }
@@ -425,6 +417,11 @@ class MyFragment() : BaseFragment(0),
                 rows = listOf(
                     actionRow("setting", R.string.other_setting, R.string.other_setting_s),
                     actionRow("bookmark", R.string.bookmark, R.string.all_bookmark),
+                    actionRow(
+                        "highlightLibrary",
+                        R.string.highlight_library_title,
+                        R.string.highlight_library_empty
+                    ),
                     actionRow("readRecord", R.string.read_record, R.string.read_record_summary),
                     actionRow("fileManage", R.string.file_manage, R.string.file_manage_summary),
                     actionRow("about", R.string.about, null),

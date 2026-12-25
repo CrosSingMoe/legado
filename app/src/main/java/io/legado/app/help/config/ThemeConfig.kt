@@ -20,6 +20,7 @@ import io.legado.app.lib.theme.CenterInsideBitmapDrawable
 import io.legado.app.lib.theme.NineSliceDrawable
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.ThemeRuntimeKeys
+import io.legado.app.lib.theme.ThemeTokens
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.defaultThemeTextColor
 import io.legado.app.lib.theme.defaultThemeTextColorHex
@@ -369,7 +370,22 @@ object ThemeConfig {
     }
 
     private fun commitConfigList(candidate: List<Config>) {
-        val normalized = normalizeConfigList(candidate)
+        val previous = configSnapshot.orEmpty()
+        // 编辑器只回写旧字段：同名日夜条目若原来带 tokens，继承 token 声明（reader 两键只在 token 里）。
+        val withInheritedTokens = candidate.map { config ->
+            if (config.tokens == null) {
+                previous.firstOrNull {
+                    it.themeName == config.themeName && it.isNightTheme == config.isNightTheme
+                }?.tokens?.let { config.copy(tokens = ThemeTokens.fromConfig(config).fillFrom(it)) }
+                    ?: config
+            } else {
+                config
+            }
+        }.map { config ->
+            if (config.tokens == null) config
+            else config.copy(tokens = ThemeTokens.fromConfig(config))
+        }
+        val normalized = normalizeConfigList(withInheritedTokens)
         val json = GSON.toJson(normalized)
         configStore.writeVerified(json) { persistedJson ->
             val persisted = GSON.fromJsonArray<Config>(persistedJson).getOrNull()
@@ -449,33 +465,29 @@ object ThemeConfig {
             config.dialogAlpha?.let {
                 context.putPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), it.coerceIn(0, 100))
             }
+            config.searchFieldAlpha?.let {
+                context.putPrefInt(
+                    ThemeRuntimeKeys.searchFieldAlpha(isNightTheme), it.coerceIn(0, 100)
+                )
+            }
+            config.inputFieldAlpha?.let {
+                context.putPrefInt(
+                    ThemeRuntimeKeys.inputFieldAlpha(isNightTheme), it.coerceIn(0, 100)
+                )
+            }
+            config.menuAlpha?.let {
+                context.putPrefInt(ThemeRuntimeKeys.menuAlpha(isNightTheme), it.coerceIn(0, 100))
+            }
             config.dialogFontScale?.let {
                 context.putPrefString(
                     ThemeRuntimeKeys.dialogFontScale(isNightTheme),
                     it.coerceIn(0.6f, 2f).toPlainScale()
                 )
             }
-            config.uiSecondTextColor?.let {
-                context.putPrefString(ThemeRuntimeKeys.uiSecondTextColor(isNightTheme), it)
-            }
-            config.themeDividerColor?.let {
-                context.putPrefString(ThemeRuntimeKeys.themeDividerColor(isNightTheme), it)
-            }
-            config.themeDialogBgColor?.let {
-                context.putPrefString(ThemeRuntimeKeys.themeDialogBgColor(isNightTheme), it)
-            }
-            config.themeMenuBgColor?.let {
-                context.putPrefString(ThemeRuntimeKeys.themeMenuBgColor(isNightTheme), it)
-            }
-            config.cardTextColor?.let {
-                context.putPrefString(ThemeRuntimeKeys.cardTextColor(isNightTheme), it)
-            }
-            config.inputBgColor?.let {
-                context.putPrefString(ThemeRuntimeKeys.inputBgColor(isNightTheme), it)
-            }
-            config.inputBorderColor?.let {
-                context.putPrefString(ThemeRuntimeKeys.inputBorderColor(isNightTheme), it)
-            }
+            // 语义 token：显式字段优先，缺省时用 token 推导，再缺省则清掉旧值，
+            // 避免从带自定义卡片的主题切到普通主题时残留上一套颜色。
+            applyTokenColors(context, config)
+            applyReaderTokens(config)
             config.cardCorner?.let {
                 context.putPrefInt(PreferKey.cardCorner, it)
             }
@@ -506,7 +518,7 @@ object ThemeConfig {
             config.cardBackgroundImgPath?.let {
                 context.putPrefString(PreferKey.cardBackgroundImgPath, it)
             }
-            applyExtendedInterfaceColors(context, config)
+            applyExtendedInterfaceEffects(context, config)
             config.uiCornerSearchFollow?.let {
                 context.putPrefBoolean(ThemeRuntimeKeys.uiCornerSearchFollow(isNightTheme), it)
             }
@@ -659,6 +671,10 @@ object ThemeConfig {
         return getPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), 100).coerceIn(0, 100)
     }
 
+    private fun Context.themeAlphaOrDefault(key: String): Int {
+        return getPrefInt(key, 100).coerceIn(0, 100)
+    }
+
     private fun Context.themeDialogFontScale(isNightTheme: Boolean): Float {
         return getPrefString(ThemeRuntimeKeys.dialogFontScale(isNightTheme), "1")
             ?.toFloatOrNull()
@@ -723,6 +739,15 @@ object ThemeConfig {
                 uiCornerScale = stored?.uiCornerScale ?: context.themeUiCornerScale(false),
                 uiLayoutAlpha = stored?.uiLayoutAlpha ?: context.themeUiLayoutAlpha(false),
                 dialogAlpha = stored?.dialogAlpha ?: context.themeDialogAlpha(false),
+        searchFieldAlpha = stored?.searchFieldAlpha ?: context.themeAlphaOrDefault(
+            ThemeRuntimeKeys.searchFieldAlpha(false)
+        ),
+        inputFieldAlpha = stored?.inputFieldAlpha ?: context.themeAlphaOrDefault(
+            ThemeRuntimeKeys.inputFieldAlpha(false)
+        ),
+        menuAlpha = stored?.menuAlpha ?: context.themeAlphaOrDefault(
+            ThemeRuntimeKeys.menuAlpha(false)
+        ),
                 dialogFontScale = stored?.dialogFontScale ?: context.themeDialogFontScale(false),
                 uiSecondTextColor = stored?.uiSecondTextColor ?: context.getPrefString(ThemeRuntimeKeys.uiSecondTextColor(false) )?.takeIf { it.isNotBlank() },
                 themeDividerColor = stored?.themeDividerColor ?: context.getPrefString(ThemeRuntimeKeys.themeDividerColor(false) )?.takeIf { it.isNotBlank() },
@@ -749,7 +774,8 @@ object ThemeConfig {
                 uiFontColor = stored?.uiFontColor ?: context.getPrefString(ThemeRuntimeKeys.uiFontColor(false)).orEmpty()
                     .takeIf { it.isNotBlank() } ?: defaultThemeTextColorHex(false),
                 titleFontColor = stored?.titleFontColor ?: context.getPrefString(ThemeRuntimeKeys.titleFontColor(false)).orEmpty()
-                    .takeIf { it.isNotBlank() } ?: defaultThemeTextColorHex(false)
+                    .takeIf { it.isNotBlank() } ?: defaultThemeTextColorHex(false),
+                tokens = stored?.tokens
             )
         )
     }
@@ -839,7 +865,8 @@ object ThemeConfig {
                 uiFontColor = stored?.uiFontColor ?: context.getPrefString(ThemeRuntimeKeys.uiFontColor(true)).orEmpty()
                     .takeIf { it.isNotBlank() } ?: defaultThemeTextColorHex(true),
                 titleFontColor = stored?.titleFontColor ?: context.getPrefString(ThemeRuntimeKeys.titleFontColor(true)).orEmpty()
-                    .takeIf { it.isNotBlank() } ?: defaultThemeTextColorHex(true)
+                    .takeIf { it.isNotBlank() } ?: defaultThemeTextColorHex(true),
+                tokens = stored?.tokens
             )
         )
     }
@@ -875,6 +902,9 @@ object ThemeConfig {
             uiCornerScale = config.uiCornerScale ?: stored.uiCornerScale,
             uiLayoutAlpha = config.uiLayoutAlpha ?: stored.uiLayoutAlpha,
             dialogAlpha = config.dialogAlpha ?: stored.dialogAlpha,
+        searchFieldAlpha = config.searchFieldAlpha ?: stored.searchFieldAlpha,
+        inputFieldAlpha = config.inputFieldAlpha ?: stored.inputFieldAlpha,
+        menuAlpha = config.menuAlpha ?: stored.menuAlpha,
             dialogFontScale = config.dialogFontScale ?: stored.dialogFontScale,
             uiSecondTextColor = config.uiSecondTextColor ?: stored.uiSecondTextColor,
             themeDividerColor = config.themeDividerColor ?: stored.themeDividerColor,
@@ -934,16 +964,72 @@ object ThemeConfig {
         }
     }
 
-    private fun applyExtendedInterfaceColors(context: Context, config: Config) {
+    /**
+     * 写入语义 token 派生的界面色。
+     *
+     * 优先级：Config 里的显式字段 > token 推导值 > 清空（回到资源默认）。
+     * 旧主题没有 tokens，行为与之前一致：只有显式字段会写。
+     */
+    private fun applyTokenColors(context: Context, config: Config) {
         val isNightTheme = config.isNightTheme
-        context.putOrClearThemeColor(ThemeRuntimeKeys.themeCardColor(isNightTheme), config.cardColor)
-        context.putOrClearThemeColor(ThemeRuntimeKeys.themeMutedColor(isNightTheme), config.mutedColor)
+        val tokens = config.resolvedTokens()
+        context.putOrClearThemeColor(ThemeRuntimeKeys.themeCardColor(isNightTheme), config.cardColor ?: tokens?.card)
+        context.putOrClearThemeColor(ThemeRuntimeKeys.themeMutedColor(isNightTheme), config.mutedColor ?: tokens?.muted)
         context.putOrClearThemeColor(
             ThemeRuntimeKeys.themeSearchFieldBackgroundColor(isNightTheme),
-            config.searchFieldBackgroundColor
+            config.searchFieldBackgroundColor ?: tokens?.muted
         )
-        context.putOrClearThemeColor(ThemeRuntimeKeys.themeTabBackgroundColor(isNightTheme), config.tabBackgroundColor)
-        context.putOrClearThemeColor(ThemeRuntimeKeys.themeShelfColor(isNightTheme), config.shelfColor)
+        context.putOrClearThemeColor(
+            ThemeRuntimeKeys.themeTabBackgroundColor(isNightTheme),
+            config.tabBackgroundColor ?: tokens?.muted
+        )
+        context.putOrClearThemeColor(
+            ThemeRuntimeKeys.themeShelfColor(isNightTheme),
+            config.shelfColor ?: tokens?.background
+        )
+        context.putOrClearThemeColor(
+            ThemeRuntimeKeys.uiSecondTextColor(isNightTheme),
+            config.uiSecondTextColor ?: tokens?.mutedForeground
+        )
+        context.putOrClearThemeColor(
+            ThemeRuntimeKeys.themeDividerColor(isNightTheme),
+            config.themeDividerColor ?: tokens?.border
+        )
+        context.putOrClearThemeColor(
+            ThemeRuntimeKeys.themeDialogBgColor(isNightTheme),
+            config.themeDialogBgColor ?: tokens?.card
+        )
+        context.putOrClearThemeColor(
+            ThemeRuntimeKeys.themeMenuBgColor(isNightTheme),
+            config.themeMenuBgColor ?: tokens?.card
+        )
+        context.putOrClearThemeColor(
+            ThemeRuntimeKeys.cardTextColor(isNightTheme),
+            config.cardTextColor ?: tokens?.foreground
+        )
+        context.putOrClearThemeColor(
+            ThemeRuntimeKeys.inputBgColor(isNightTheme),
+            config.inputBgColor ?: tokens?.muted
+        )
+        context.putOrClearThemeColor(
+            ThemeRuntimeKeys.inputBorderColor(isNightTheme),
+            config.inputBorderColor ?: tokens?.border
+        )
+    }
+
+    /**
+     * 阅读页 token：只有主题**显式声明** reader / readerText 才接管阅读页颜色；
+     * 推导出来的值不接管，避免每个 token 主题都把阅读页刷成界面底色。
+     */
+    private fun applyReaderTokens(config: Config) {
+        val declared = config.tokens?.normalized()?.takeUnless { it.isEmpty() }
+        val readerBg = declared?.reader?.let { runCatching { it.toColorInt() }.getOrNull() }
+        val readerText = declared?.readerText?.let { runCatching { it.toColorInt() }.getOrNull() }
+        ReadBookConfig.setThemeTokenOverride(readerBg, readerText)
+    }
+
+    private fun applyExtendedInterfaceEffects(context: Context, config: Config) {
+        val isNightTheme = config.isNightTheme
         config.cardShadow?.let {
             context.putPrefInt(ThemeRuntimeKeys.themeCardShadow(isNightTheme), it.coerceIn(0, 24))
         } ?: context.removePref(ThemeRuntimeKeys.themeCardShadow(isNightTheme))
@@ -1085,13 +1171,15 @@ object ThemeConfig {
         val isNightTheme = config.isNightTheme
         // 文字主要落在主背景、卡片、底部背景上，字体色与这些表面撞色时文字会不可读；
         // 设置了背景图时主背景色被图片遮盖，不参与判断以免误杀
+        val tokens = config.resolvedTokens()
         val surfaces = listOfNotNull(
             config.backgroundColor.toSurfaceColorOrNull()
                 .takeIf { config.backgroundImgPath.isNullOrBlank() },
-            config.cardColor?.toSurfaceColorOrNull(),
+            (config.cardColor ?: tokens?.card)?.toSurfaceColorOrNull(),
+            (config.mutedColor ?: tokens?.muted)?.toSurfaceColorOrNull(),
             config.bottomBackground.toSurfaceColorOrNull()
         )
-        val defaultColor = defaultThemeTextColorHex(isNightTheme)
+        val defaultColor = tokens?.foreground ?: defaultThemeTextColorHex(isNightTheme)
         val uiColor = sanitizeFontColorAgainstSurfaces(
             normalizeThemeColor(config.uiFontColor) ?: defaultColor, isNightTheme, surfaces
         )
@@ -1264,6 +1352,19 @@ object ThemeConfig {
         }
     }
 
+    /**
+     * 编辑器只回写旧字段：如果同名条目原来声明过 tokens，这里把 token 声明接回来，
+     * 避免保存主题包时把 tokens 丢掉。
+     */
+    internal fun inheritTokens(config: Config): Config {
+        if (config.tokens != null) return config
+        val stored = configList.firstOrNull {
+            it.themeName == config.themeName && it.isNightTheme == config.isNightTheme
+        } ?: return config
+        val tokens = stored.tokens ?: return config
+        return config.copy(tokens = ThemeTokens.fromConfig(config).fillFrom(tokens))
+    }
+
     @Keep
     data class Config(
         var themeName: String,
@@ -1291,6 +1392,9 @@ object ThemeConfig {
         var uiCornerScale: Float? = null,
         var uiLayoutAlpha: Int? = null,
         var dialogAlpha: Int? = null,
+        var searchFieldAlpha: Int? = null,
+        var inputFieldAlpha: Int? = null,
+        var menuAlpha: Int? = null,
         var dialogFontScale: Float? = null,
         var uiSecondTextColor: String? = null,
         var themeDividerColor: String? = null,
@@ -1322,8 +1426,20 @@ object ThemeConfig {
         var uiFontPath: String? = null,
         var titleFontPath: String? = null,
         var uiFontColor: String? = null,
-        var titleFontColor: String? = null
+        var titleFontColor: String? = null,
+        /**
+         * 语义 token（Reeden 同款十键）。null = 旧主题，不启用推导，
+         * 保持原有“只有显式字段生效”的行为。
+         */
+        var tokens: ThemeTokens? = null
     ) {
+
+        /** token 声明经过归一 + 推导后的十个值；未声明 token 时返回 null。 */
+        fun resolvedTokens(): ThemeTokens? {
+            val declared = tokens?.normalized()?.takeUnless { it.isEmpty() } ?: return null
+            val legacy = ThemeTokens.fromConfig(this)
+            return declared.fillFrom(legacy).resolved(isNightTheme)
+        }
 
         override fun hashCode(): Int {
             return GSON.toJson(this).hashCode()
@@ -1350,6 +1466,9 @@ object ThemeConfig {
                         && other.uiCornerScale == uiCornerScale
                         && other.uiLayoutAlpha == uiLayoutAlpha
                         && other.dialogAlpha == dialogAlpha
+            && other.searchFieldAlpha == searchFieldAlpha
+            && other.inputFieldAlpha == inputFieldAlpha
+            && other.menuAlpha == menuAlpha
                         && other.dialogFontScale == dialogFontScale
                         && other.uiSecondTextColor == uiSecondTextColor
                         && other.themeDividerColor == themeDividerColor
@@ -1382,6 +1501,7 @@ object ThemeConfig {
                         && other.titleFontPath == titleFontPath
                         && other.uiFontColor == uiFontColor
                         && other.titleFontColor == titleFontColor
+                        && other.tokens == tokens
             }
             return false
         }
@@ -1405,6 +1525,9 @@ object ThemeConfig {
             "uiCornerScale" to uiCornerScale,
             "uiLayoutAlpha" to uiLayoutAlpha,
             "dialogAlpha" to dialogAlpha,
+            "searchFieldAlpha" to searchFieldAlpha,
+            "inputFieldAlpha" to inputFieldAlpha,
+            "menuAlpha" to menuAlpha,
             "dialogFontScale" to dialogFontScale,
             "uiSecondTextColor" to uiSecondTextColor,
             "themeDividerColor" to themeDividerColor,
@@ -1436,7 +1559,8 @@ object ThemeConfig {
             "uiFontPath" to uiFontPath,
             "titleFontPath" to titleFontPath,
             "uiFontColor" to uiFontColor,
-            "titleFontColor" to titleFontColor
+            "titleFontColor" to titleFontColor,
+            "tokens" to tokens
         )
 
     }

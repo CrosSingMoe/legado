@@ -27,6 +27,8 @@ class BookSearchRootBinding(val context: Context) : ViewBinding {
 
     val root: FrameLayout
     val searchView: SearchView
+    val btnBack: AppCompatImageButton
+    val btnSearch: android.widget.TextView
     val btnMenu: AppCompatImageButton
     val refreshProgressBar: RefreshProgressBar
     val contentView: DynamicFrameLayout
@@ -50,16 +52,27 @@ class BookSearchRootBinding(val context: Context) : ViewBinding {
             )
         }
 
-        // 顶栏行：搜索框 + 菜单按钮
+        // 顶栏行：返回 + 搜索框 + 搜索按钮 + 菜单
         val topRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(ctx, 12), 0, 0)
+            setPadding(0, dp(ctx, 10), 0, dp(ctx, 2))
         }
+        btnBack = AppCompatImageButton(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 40), dp(ctx, 40)).apply {
+                marginStart = dp(ctx, 6)
+            }
+            setBackgroundResource(R.drawable.bg_more_icon_button_clear)
+            contentDescription = ctx.getString(R.string.back)
+            setPadding(dp(ctx, 10), dp(ctx, 10), dp(ctx, 10), dp(ctx, 10))
+            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            setImageResource(R.drawable.ic_arrow_back)
+        }
+        topRow.addView(btnBack)
         searchView = SearchView(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 42), 1f).apply {
-                marginStart = dp(ctx, 16)
-                marginEnd = dp(ctx, 12)
+                marginStart = dp(ctx, 6)
+                marginEnd = dp(ctx, 4)
             }
             setBackgroundResource(R.drawable.bg_searchview)
             isFocusable = false
@@ -70,9 +83,22 @@ class BookSearchRootBinding(val context: Context) : ViewBinding {
         }
         topRow.addView(searchView)
 
+        btnSearch = android.widget.TextView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(ctx, 42)
+            ).apply {
+                marginEnd = dp(ctx, 4)
+            }
+            text = ctx.getString(R.string.search)
+            gravity = Gravity.CENTER
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(ctx, 8), 0, dp(ctx, 8), 0)
+        }
+        topRow.addView(btnSearch)
+
         btnMenu = AppCompatImageButton(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 42), dp(ctx, 42)).apply {
-                marginEnd = dp(ctx, 16)
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 38), dp(ctx, 38)).apply {
+                marginEnd = dp(ctx, 8)
             }
             setBackgroundResource(R.drawable.bg_more_icon_button_clear)
             contentDescription = ctx.getString(R.string.menu)

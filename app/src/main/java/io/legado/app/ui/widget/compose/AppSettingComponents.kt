@@ -59,6 +59,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -272,7 +274,21 @@ fun AppManagementCard(
     val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val panelRadiusPx = palette.settings.panelRadiusPx
+    // 主题里的「卡片圆角 / 左右上下内边距」对管理页卡片同样生效
+    val density = LocalDensity.current
+    val themeCornerDp = AppConfig.cardCorner.takeIf { it >= 0 }?.dp
+    val panelRadiusPx = themeCornerDp?.let { with(density) { it.toPx() } }
+        ?: palette.settings.panelRadiusPx
+    val themePadH = AppConfig.cardPaddingH.takeIf { it >= 0 }?.dp
+    val themePadV = AppConfig.cardPaddingV.takeIf { it >= 0 }?.dp
+    val effectivePadding = if (themePadH != null || themePadV != null) {
+        PaddingValues(
+            horizontal = themePadH ?: insidePadding.calculateLeftPadding(LayoutDirection.Ltr),
+            vertical = themePadV ?: insidePadding.calculateTopPadding()
+        )
+    } else {
+        insidePadding
+    }
     val panelImage = if (drawPanelImage) {
         remember(context, panelRadiusPx, palette.settings.themeSignature) {
             UiCorner.panelImageDrawable(context, panelRadiusPx)
@@ -307,7 +323,7 @@ fun AppManagementCard(
                 radiusPx = panelRadiusPx
             )
             .then(clickableModifier)
-            .padding(insidePadding),
+            .padding(effectivePadding),
         content = content
     )
 }

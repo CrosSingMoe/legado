@@ -44,6 +44,7 @@ import io.legado.app.ui.association.ParagraphRuleImportPolicy
 import io.legado.app.ui.code.CodeEditActivity
 import io.legado.app.ui.widget.compose.AppDialogSwitchRow
 import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.composeRootInsets
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
@@ -115,6 +116,7 @@ class ParagraphRuleEditActivity : BaseActivity<ComposeRootBinding>() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .composeRootInsets()
                     .background(settings.page)
             ) {
                 Row(

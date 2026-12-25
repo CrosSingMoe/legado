@@ -166,6 +166,9 @@ fun BookshelfGridItem(
     val titleColor = remember(context, themeSignature, titleColorArgb) {
         Color(titleColorArgb)
     }
+    // 主题里的「卡片左右/上下内边距」在网格布局也要生效（默认仍是 4dp）
+    val gridPadH = AppConfig.cardPaddingH.takeIf { it >= 0 }?.dp ?: 4.dp
+    val gridPadV = AppConfig.cardPaddingV.takeIf { it >= 0 }?.dp ?: 4.dp
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -173,7 +176,7 @@ fun BookshelfGridItem(
                 onClick = { onClick(item) },
                 onLongClick = { onLongClick(item) }
             )
-            .padding(4.dp),
+            .padding(horizontal = gridPadH, vertical = gridPadV),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(

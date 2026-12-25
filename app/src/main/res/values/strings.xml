@@ -61,6 +61,16 @@
     <string name="action_search">Search</string>
     <string name="action_download">Download</string>
     <string name="layout_list">List</string>
+    <string name="bookshelf_view_grid">Grid</string>
+    <string name="bookshelf_grid_section">Grid</string>
+    <string name="bookshelf_grid_columns">Columns</string>
+    <string name="bookshelf_grid_cover_width">Cover width</string>
+    <string name="bookshelf_grid_fixed_columns">Fixed columns</string>
+    <string name="bookshelf_grid_immersive">Immersive grid</string>
+    <string name="bookshelf_header_style">Top shelf</string>
+    <string name="bookshelf_header_hidden">Off</string>
+    <string name="bookshelf_header_cover">3D covers</string>
+    <string name="bookshelf_header_spine">3D spines</string>
     <string name="layout_grid2">Grid-2</string>
     <string name="layout_grid3">Grid-3</string>
     <string name="layout_grid4">Grid-4</string>
@@ -1994,6 +2004,10 @@ function login() {
     <string name="theme_import_zip">Import ZIP</string>
     <string name="theme_manual_add">Add theme manually</string>
     <string name="theme_edit">Edit theme</string>
+    <string name="theme_preview">Preview</string>
+    <string name="theme_editor_save">Save</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
     <string name="theme_package_summary_default">Theme packages are saved separately and can sync to the WebDAV themes directory.</string>
     <string name="theme_package_empty">No theme yet. Adding one saves the current %s theme.</string>
     <string name="theme_package_load_failed">Load failed: %s</string>
@@ -2137,7 +2151,7 @@ function login() {
     <string name="advanced_title_rule_error">Rule error: %1$s</string>
     <string name="advanced_title_preview_template">s1: %1$s\ns2: %2$s</string>
     <string name="advanced_title_manage">Advanced title management</string>
-    <string name="advanced_title_manage_summary">Manage Lottie chapter titles. Tap Add to create from built-in or import JSON. Titles over 2 MB are read-only; hard limit is 8 MB.</string>
+    <string name="advanced_title_manage_summary">管理 Lottie 章节标题，可新建或导入 JSON</string>
     <string name="advanced_title_json_too_large_to_edit">JSON is too large to open in the editor (2 MB max)</string>
     <string name="advanced_title_added">Created from built-in template</string>
     <string name="advanced_title_add">Add</string>
@@ -2436,7 +2450,7 @@ Selected text or question:
     <string name="theme_suite_export_failed">Bundle export failed</string>
     <string name="theme_suite_import_failed">Bundle import failed</string>
     <string name="theme_suite_name">Bundle name</string>
-    <string name="layout_profile_manage">Layout profiles</string>
+    <string name="layout_profile_manage">排版方案</string>
     <string name="layout_profile_import">Import layout profile</string>
     <string name="layout_profile_imported">Layout profile imported</string>
     <string name="layout_profile_applied">Layout profile applied</string>
@@ -2545,8 +2559,8 @@ Selected text or question:
     <string name="advanced_footer_manage">Advanced footer</string>
     <string name="advanced_header_builtin">Built-in header</string>
     <string name="advanced_footer_builtin">Built-in footer</string>
-    <string name="advanced_footer_manage_summary">Independent Lottie packages for the reading footer. Supports ${book}/${title}/${page}/${pages}/${progress}/${time}/${battery}.</string>
-    <string name="advanced_header_manage_summary">Independent Lottie packages for the reading header. Supports ${book}/${title}/${page}/${pages}/${progress}/${time}/${battery}.</string>
+    <string name="advanced_footer_manage_summary">管理页脚独立包，支持 ${book}/${title}/${page} 等变量</string>
+    <string name="advanced_header_manage_summary">管理页眉独立包，支持 ${book}/${title}/${page} 等变量</string>
     <string name="auto_task_service">Scheduled tasks</string>
     <string name="auto_task_service_desc">Run enabled tasks in the background</string>
     <string name="auto_task_group">Scheduled tasks</string>
@@ -2692,4 +2706,17 @@ Selected text or question:
     <string name="highlight_manage_action">Manage highlights</string>
     <string name="highlight_edit_note">Edit note</string>
     <string name="highlight_change_color">Change color</string>
+    <string name="theme_search_field_alpha">搜索栏不透明度</string>
+    <string name="theme_input_field_alpha">输入框不透明度</string>
+    <string name="theme_menu_alpha">菜单背景不透明度</string>
+    <string name="reader_style_tab_preset">预设</string>
+    <string name="reader_style_tab_appearance">外观</string>
+    <string name="reader_style_tab_typography">排版</string>
+    <string name="reader_style_tab_highlight">高亮</string>
+    <string name="reader_style_preset_section">我的预设</string>
+    <string name="read_style_section_colors">颜色</string>
+    <string name="reader_style_highlight_hint">高亮规则对全书生效，按列表顺序叠加；本章高亮列出本书所有划线批注。规则管理在设置 → 主题 → 阅读页也能进入。</string>
+    <string name="read_style_section_text">文字与段落</string>
+    <string name="reader_style_preset_hint">长按预设可编辑配色、背景与导入导出</string>
+    <string name="layout_profile_imported_to_preset">已导入排版并加入阅读预设</string>
 </resources>

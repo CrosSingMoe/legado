@@ -74,8 +74,12 @@ object UiCorner {
     }
 
     fun surfaceColor(color: Int, pressed: Boolean = false): Int {
-        val alpha = (layoutAlpha() + if (pressed) 0.08f else 0f).coerceIn(0f, 1f)
-        return ColorUtils.setAlphaComponent(color, (alpha * 255).toInt())
+        // 卡片色自身带的透明度要保留，再乘界面不透明度；以前是直接覆盖，
+        // 结果主题里调过的卡片透明度被「界面不透明度」抹平了。
+        val baseAlpha = (color ushr 24) / 255f
+        val factor = (layoutAlpha() + if (pressed) 0.08f else 0f).coerceIn(0f, 1f)
+        val alpha = (baseAlpha * factor * 255).toInt().coerceIn(0, 255)
+        return ColorUtils.setAlphaComponent(color, alpha)
     }
 
     fun effectStrokeColor(color: Int): Int {
@@ -188,6 +192,16 @@ object UiCorner {
                 if (night) PreferKey.panelNineSliceStretchN else PreferKey.panelNineSliceStretch
             ) ?: NineSliceDrawer.MODE_ALL
         )
+    }
+
+    /** 按指定图片路径构建卡片壁纸（编辑页预览用，不读全局偏好）。 */
+    fun panelImageForPath(
+        path: String?,
+        radius: Float,
+        fitInside: Boolean = false
+    ): Drawable? {
+        val bitmap = loadPanelBitmap(path) ?: return null
+        return RoundedBitmapDrawable(bitmap, radius, fitInside)
     }
 
     fun warmPanelBitmap(context: Context = appCtx) {

@@ -66,6 +66,21 @@ private data class PaddingItem(
 
 class PaddingConfigDialog : ComposeDialogFragment() {
 
+    companion object {
+        /** 这个对话框同时管页眉 / 正文 / 页脚三段边距；从阅读界面的子页进来时只显示相关的那一段。 */
+        const val AREA_ALL = 0
+        const val AREA_BODY = 1
+        const val AREA_HEADER_FOOTER = 2
+        private const val ARG_AREA = "paddingArea"
+
+        fun ofArea(area: Int) = PaddingConfigDialog().apply {
+            arguments = Bundle().apply { putInt(ARG_AREA, area) }
+        }
+    }
+
+    private val area: Int
+        get() = arguments?.getInt(ARG_AREA, AREA_ALL) ?: AREA_ALL
+
     override val widthFraction: Float = 0.91f
     override val maxWidthDp: Int? = 400
 
@@ -120,9 +135,18 @@ class PaddingConfigDialog : ComposeDialogFragment() {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HeaderSection(style = style)
-                BodySection(style = style)
-                FooterSection(style = style)
+                when (area) {
+                    AREA_BODY -> BodySection(style = style)
+                    AREA_HEADER_FOOTER -> {
+                        HeaderSection(style = style)
+                        FooterSection(style = style)
+                    }
+                    else -> {
+                        HeaderSection(style = style)
+                        BodySection(style = style)
+                        FooterSection(style = style)
+                    }
+                }
             }
         }
     }

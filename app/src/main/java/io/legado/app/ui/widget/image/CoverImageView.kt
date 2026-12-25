@@ -79,7 +79,9 @@ class CoverImageView @JvmOverloads constructor(
         LIST(8f, 1.5f, 0f, 0f),
         GRID(8f, 2f, 0f, 0f),
         DETAIL(12f, 5f, 0f, 0f),
-        PREVIEW(10f, 6f, 0f, 0f)
+        PREVIEW(10f, 6f, 0f, 0f),
+        /** 书脊条：无圆角、无投影，避免在浅色底上出现一圈灰边。 */
+        SPINE(0f, 0f, 0f, 0f)
     }
 
     private var viewWidth: Float = 0f

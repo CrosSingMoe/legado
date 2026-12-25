@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +61,7 @@ import com.bumptech.glide.signature.ObjectKey
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.databinding.ActivityThemeManageBinding
+import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.AppearanceKit
 import io.legado.app.help.config.AppearanceKitManager
 import io.legado.app.help.config.AppearanceKitType
@@ -70,6 +72,7 @@ import io.legado.app.lib.theme.UiCorner
 import io.legado.app.ui.book.cache.WebDavTaskType
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.compose.AppManagementPalette
+import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.AppSettingPalette
 import io.legado.app.ui.widget.compose.AppSettingSectionTitle
@@ -463,15 +466,12 @@ private fun AppearanceKitScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item("search") {
-            androidx.compose.material3.OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                singleLine = true,
-                label = { Text(stringResourceCompat(R.string.search)) },
-                placeholder = { Text(stringResourceCompat(R.string.appearance_kit_search_hint)) }
+            AppSearchField(
+                query = query,
+                hint = stringResourceCompat(R.string.appearance_kit_search_hint),
+                palette = palette.settings,
+                onQueryChange = { query = it },
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
         }
         item("kits") {
@@ -704,21 +704,36 @@ private fun AppearanceKitCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?
 ) {
+    val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    // 和「界面管理」卡片保持一致：读当前主题的卡片壁纸、圆角、内边距
+    val density = LocalDensity.current
+    val themeCornerDp = AppConfig.cardCorner.takeIf { it >= 0 }?.dp
+    val panelRadiusPx = themeCornerDp?.let { with(density) { it.toPx() } }
+        ?: palette.settings.panelRadiusPx
+    val panelImage = remember(context, panelRadiusPx, palette.settings.themeSignature) {
+        UiCorner.panelImageDrawable(context, panelRadiusPx)
+    }
+    val cardPadH = AppConfig.cardPaddingH.takeIf { it >= 0 }?.dp ?: 9.dp
+    val cardPadV = AppConfig.cardPaddingV.takeIf { it >= 0 }?.dp ?: 9.dp
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .height(206.dp)
-            .clip(RoundedCornerShape(palette.miuix.panelRadius ?: 14.dp))
-            .background(if (pressed) Color(palette.settings.rowPressed) else Color(palette.settings.row))
+            .appSettingPanelBackground(
+                normalColor = if (pressed) palette.settings.rowPressed else palette.settings.row,
+                panelImage = panelImage,
+                borderColor = palette.settings.border,
+                radiusPx = panelRadiusPx
+            )
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(9.dp)
+            .padding(horizontal = cardPadH, vertical = cardPadV)
     ) {
         AppearanceKitPreview(
             preview = preview,

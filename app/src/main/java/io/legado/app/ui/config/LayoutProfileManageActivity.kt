@@ -51,7 +51,9 @@ import io.legado.app.utils.externalFiles
 import io.legado.app.utils.getFile
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
@@ -122,8 +124,20 @@ class LayoutProfileManageActivity : BaseActivity<ActivityThemeManageBinding>() {
                     FileOutputStream(file).use { output -> input.copyTo(output) }
                 } ?: throw IllegalArgumentException("读取文件失败")
                 LayoutProfileStore.importPackage(file)
-            }.onSuccess {
-                toastOnUi(R.string.layout_profile_imported)
+            }.onSuccess { profile ->
+                // 和「外观套装」安装时的行为对齐：导入后立刻同步进阅读页的预设列表，
+                // 否则用户会看到「导入成功」却在 阅读页 → 界面 → 预设 里找不到。
+                // EPUB 渲染包没有 readConfig，syncToConfigList 会返回 false，此时跳过。
+                val synced = runCatching {
+                    withContext(Dispatchers.IO) { LayoutProfileStore.syncToConfigList(profile) }
+                }.getOrDefault(false)
+                toastOnUi(
+                    if (synced) {
+                        R.string.layout_profile_imported_to_preset
+                    } else {
+                        R.string.layout_profile_imported
+                    }
+                )
                 refresh()
             }.onFailure {
                 toastOnUi(it.localizedMessage ?: getString(R.string.error))

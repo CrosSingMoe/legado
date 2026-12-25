@@ -65,6 +65,7 @@ import io.legado.app.lib.theme.UiCorner
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListRenderConfig
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.AppManagementMoreActionButton
 import io.legado.app.ui.widget.compose.BookCoverImage
 import io.legado.app.ui.widget.compose.SearchBookPreviewOverlay
@@ -255,85 +256,59 @@ private fun DiscoverySuiteSearchBar(
     val context = LocalContext.current
     val palette = renderConfig.palette
     val managementPalette = rememberAppManagementPalette()
-    val radiusPx = with(LocalDensity.current) { 22.dp.toPx() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-            .height(44.dp)
-            .appSettingPanelBackground(
-                normalColor = palette.rowColor,
-                panelImage = renderConfig.panelImage,
-                borderColor = palette.borderColor,
-                radiusPx = radiusPx
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clickable(onClick = onSearchClick)
-                .padding(start = 16.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SearchGlyph(color = palette.secondaryText)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = context.getString(R.string.search),
-                color = palette.secondaryText,
-                fontSize = 16.sp,
-                fontFamily = palette.bodyFontFamily,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+    AppSearchField(
+        query = "",
+        hint = context.getString(R.string.search),
+        palette = managementPalette.settings,
+        onQueryChange = {},
+        readOnly = true,
+        onClick = onSearchClick,
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+        trailingContent = {
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(22.dp)
+                    .background(
+                        managementPalette.settings.border?.let { Color(it) }?.copy(alpha = 0.50f)
+                            ?: managementPalette.settings.secondaryText.copy(alpha = 0.18f)
+                    )
             )
-        }
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .height(28.dp)
-                .background(
-                    palette.borderColor?.let { Color(it) }?.copy(alpha = 0.50f)
-                        ?: palette.secondaryText.copy(alpha = 0.18f)
-                )
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(50.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            AppManagementMoreActionButton(
-                actionsProvider = {
-                    buildList {
-                        add(
-                            AppManagementMenuAction(
-                                text = context.getString(R.string.discovery_suite_manage),
-                                onClick = onSuiteClick
-                            )
-                        )
-                        suites.forEach { suite ->
+            Box(
+                modifier = Modifier.width(44.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AppManagementMoreActionButton(
+                    actionsProvider = {
+                        buildList {
                             add(
                                 AppManagementMenuAction(
-                                    text = if (suite.id == selectedSuiteId) {
-                                        "当前 ${suite.displayName}"
-                                    } else {
-                                        suite.displayName
-                                    },
-                                    onClick = { onSuiteSelect(suite) }
+                                    text = context.getString(R.string.discovery_suite_manage),
+                                    onClick = onSuiteClick
                                 )
                             )
+                            suites.forEach { suite ->
+                                add(
+                                    AppManagementMenuAction(
+                                        text = if (suite.id == selectedSuiteId) {
+                                            "当前 ${suite.displayName}"
+                                        } else {
+                                            suite.displayName
+                                        },
+                                        onClick = { onSuiteSelect(suite) }
+                                    )
+                                )
+                            }
                         }
-                    }
-                },
-                palette = managementPalette,
-                contentDescription = context.getString(R.string.more_menu),
-                tint = palette.primaryText,
-                modifier = Modifier
-                    .fillMaxSize()
-            )
+                    },
+                    palette = managementPalette,
+                    contentDescription = context.getString(R.string.more_menu),
+                    tint = managementPalette.settings.primaryText,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
         }
-    }
+    )
 }
 
 @Composable

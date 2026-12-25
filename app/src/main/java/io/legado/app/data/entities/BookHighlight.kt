@@ -24,6 +24,12 @@ data class BookHighlight(
     var startPos: Int = 0,
     /** 章节正文内终点（不含） */
     var endPos: Int = 0,
+    /** 跨章划线：终点所在章节；-1 表示与起点同章（对齐 ng 的 endChapterIndex） */
+    var endChapterIndex: Int = -1,
+    /** canonical 起点：压掉排版空白后的章节文本偏移，用于重复文本里就近重锚（ng 的 canonical offset） */
+    var canonicalStart: Int = -1,
+    /** canonical 终点 */
+    var canonicalEnd: Int = -1,
     /** 被高亮的原文，用于偏移失效时兜底重定位 */
     var text: String = "",
     /** ARGB 颜色，0 表示跟随主题强调色 */

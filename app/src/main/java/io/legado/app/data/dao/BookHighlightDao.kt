@@ -25,6 +25,20 @@ interface BookHighlightDao {
     @Query("select * from book_highlights where bookUrl = :bookUrl order by chapterIndex, startPos")
     suspend fun byBook(bookUrl: String): List<BookHighlight>
 
+    /** 跨章划线：起点在前面的章节、终点覆盖到当前章节 */
+    @Query(
+        "select * from book_highlights where bookUrl = :bookUrl " +
+            "and chapterIndex < :chapterIndex and endChapterIndex >= :chapterIndex " +
+            "order by chapterIndex, startPos"
+    )
+    suspend fun spanning(bookUrl: String, chapterIndex: Int): List<BookHighlight>
+
+    @Query("select * from book_highlights where id = :id limit 1")
+    suspend fun byId(id: Long): BookHighlight?
+
+    @Query("select * from book_highlights order by bookUrl, chapterIndex, startPos")
+    suspend fun all(): List<BookHighlight>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(highlight: BookHighlight): Long
 

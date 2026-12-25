@@ -103,7 +103,25 @@ object ReadBookConfig {
     var isComic: Boolean = false
     var bg: Drawable? = null
     var bgMeanColor: Int = 0
-    val textColor: Int get() = durConfig.curTextColor()
+
+    // 应用主题声明了 reader/readerText token 时，阅读页跟随它。
+    // 只覆盖显示用的颜色，不改用户选的阅读排版，也不写入 readConfig.json。
+    @Volatile
+    private var themeTokenBg: Int? = null
+
+    @Volatile
+    private var themeTokenText: Int? = null
+
+    val hasThemeTokenOverride: Boolean
+        get() = themeTokenBg != null || themeTokenText != null
+
+    fun setThemeTokenOverride(backgroundColor: Int?, textColor: Int?) {
+        if (themeTokenBg == backgroundColor && themeTokenText == textColor) return
+        themeTokenBg = backgroundColor
+        themeTokenText = textColor
+    }
+
+    val textColor: Int get() = themeTokenText ?: durConfig.curTextColor()
     val textAccentColor: Int get() = durConfig.curTextAccentColor()
     var isNineBgImg = false
 
@@ -197,7 +215,9 @@ object ReadBookConfig {
     }
 
     fun upBg(width: Int, height: Int) {
-        val drawable = durConfig.curBgDrawable(width, height)
+        val overrideBg = themeTokenBg?.takeIf { durConfig.curBgType() == 0 }
+        val drawable = overrideBg?.toDrawable()
+            ?: durConfig.curBgDrawable(width, height)
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
             bgMeanColor = drawable.bitmap.getMeanColor()
         } else if (drawable is ColorDrawable) {

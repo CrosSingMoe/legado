@@ -148,10 +148,23 @@ class SearchActivity : VMBaseActivity<BookSearchRootBinding, SearchViewModel>(),
     private fun initTopBar() {
         rootBaseTopPadding = binding.root.paddingTop
         binding.btnMenu.setColorFilter(secondaryTextColor)
+        binding.btnBack.setColorFilter(primaryTextColor)
+        binding.btnSearch.setTextColor(accentColor)
         TopBarSearchStyle.apply(binding.searchView)
         updateSourceGroupTags()
         binding.btnMenu.setOnClickListener {
             showSearchMenu(it)
+        }
+        binding.btnBack.setOnClickListener {
+            finish()
+        }
+        binding.btnSearch.setOnClickListener {
+            val text = searchView.query?.toString()?.trim().orEmpty()
+            if (text.isNotEmpty()) {
+                searchView.setQuery(text, true)
+                (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                    ?.hideSoftInputFromWindow(binding.root.windowToken, 0)
+            }
         }
     }
 
@@ -222,7 +235,12 @@ class SearchActivity : VMBaseActivity<BookSearchRootBinding, SearchViewModel>(),
             ?.setBackgroundColor(Color.TRANSPARENT)
         searchView.findViewById<android.view.View>(androidx.appcompat.R.id.submit_area)
             ?.setBackgroundColor(Color.TRANSPARENT)
-        searchView.isSubmitButtonEnabled = true
+        // 提交改由顶栏的「搜索」按钮负责，去掉输入框里的箭头
+        searchView.isSubmitButtonEnabled = false
+        searchView.findViewById<android.view.View>(androidx.appcompat.R.id.search_go_btn)
+            ?.visibility = View.GONE
+        // 光标跟随主题主色
+        searchEditText?.highlightColor = accentColor
         searchView.queryHint = getString(R.string.search_book_key)
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String): Boolean {
@@ -243,6 +261,7 @@ class SearchActivity : VMBaseActivity<BookSearchRootBinding, SearchViewModel>(),
                 searchEditText?.apply {
                     setTextColor(primaryTextColor)
                     setHintTextColor(secondaryTextColor)
+                    highlightColor = accentColor
                 }
                 upHistory(newText.trim())
                 return false

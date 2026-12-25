@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.composeRootInsets
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
 
 class CodeEditActivity :
@@ -237,6 +238,7 @@ class CodeEditActivity :
     private fun CodeEditScreen() {
         androidx.compose.foundation.layout.Column(
             modifier = androidx.compose.ui.Modifier.fillMaxSize()
+            .composeRootInsets()
         ) {
             androidx.compose.foundation.layout.Row(
                 modifier = androidx.compose.ui.Modifier

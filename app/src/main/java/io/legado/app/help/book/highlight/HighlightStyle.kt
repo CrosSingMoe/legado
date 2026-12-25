@@ -38,6 +38,12 @@ object HighlightStyle {
         return colors[name] ?: palette.accent
     }
 
+    /** ARGB → CSS，与 [HighlightRules.palette] 同一口径（带 alpha，页面底色能透出来）。 */
+    fun cssColor(value: Int): String = String.format(
+        java.util.Locale.ROOT, "rgba(%d,%d,%d,%.3f)",
+        value ushr 16 and 255, value ushr 8 and 255, value and 255, (value ushr 24 and 255) / 255.0
+    )
+
     fun declarations(rule: HighlightRule, palette: Palette, assetUrl: (String) -> String): Map<String, String> {
         val values = linkedMapOf<String, String>()
         val raw = rule.styleCssText.split(';').mapNotNull { entry ->
@@ -45,23 +51,56 @@ object HighlightStyle {
             if (split < 1) null else entry.substring(0, split).trim().lowercase() to
                 entry.substring(split + 1).trim()
         }.toMap()
+        // 结构化四栏先落（md3 口径）：老规则这两栏为空，等于什么都没加；
+        // 下面 raw CSS 最后覆盖，所以用户手写的声明仍然赢。
+        val night = rule.usesNightColors(palette.night)
+        (if (night) rule.textColorNight ?: rule.textColor else rule.textColor)?.let {
+            values["color"] = cssColor(it)
+        }
+        (if (night) rule.bgColorNight ?: rule.bgColor else rule.bgColor)?.let {
+            values["background-color"] = cssColor(it)
+        }
+        rule.borderColor?.let { day ->
+            val edge = if (!night) day else rule.borderColorNight ?: day
+            values["border"] = String.format(
+                java.util.Locale.ROOT, "%.2fpx solid %s",
+                rule.borderWidth.coerceIn(0.5f, 10f), cssColor(edge)
+            )
+            values["border-radius"] = String.format(
+                java.util.Locale.ROOT, "%.1fpx", rule.borderRadius.coerceIn(0f, 24f)
+            )
+        }
+        if (rule.fontSizeOffset != 0) {
+            values["font-size"] = "calc(1em + ${rule.fontSizeOffset.coerceIn(-10, 10)}px)"
+        }
+        if (rule.fontWeight != 400) {
+            values["font-weight"] = when (rule.fontWeight.coerceIn(300, 700)) {
+                700 -> "bold"
+                600 -> "600"
+                else -> rule.fontWeight.coerceIn(300, 700).toString()
+            }
+        }
+        if (rule.isItalic) values["font-style"] = "italic"
         if (raw.isEmpty() || raw.keys.all { it == "font-family" }) {
             val color = color(rule.styleColorType, palette)
             when (rule.styleType) {
                 "background" -> {
-                    values["background-color"] = color
-                    values["color"] = "#ffffff"
+                    values.putIfAbsent("background-color", color)
+                    values.putIfAbsent("color", "#ffffff")
                 }
-                "textColor" -> values["color"] = color
+                "textColor" -> values.putIfAbsent("color", color)
                 else -> {
-                    values["text-decoration-line"] = if (rule.styleType == "strikethrough") "line-through" else "underline"
-                    values["text-decoration-style"] = when (rule.styleType) {
+                    values.putIfAbsent(
+                        "text-decoration-line",
+                        if (rule.styleType == "strikethrough") "line-through" else "underline"
+                    )
+                    values.putIfAbsent("text-decoration-style", when (rule.styleType) {
                         "doubleLine" -> "double"
                         "dottedLine" -> "dotted"
                         "wavyLine" -> "wavy"
                         else -> "solid"
-                    }
-                    values["text-decoration-color"] = color
+                    })
+                    values.putIfAbsent("text-decoration-color", color)
                 }
             }
         }

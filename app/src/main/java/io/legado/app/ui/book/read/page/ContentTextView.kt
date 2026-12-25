@@ -638,6 +638,58 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     }
 
     /**
+     * 只做命中，不改选区：返回点中的高亮（含规则信息），供批注浮层定位
+     */
+    fun hitHighlightTap(x: Float, y: Float): HighlightTap? {
+        var result: HighlightTap? = null
+        touchRough(x, y) { relativeOffset, _, _, textLine, column ->
+            var position = textLine.chapterPosition
+            for (item in textLine.columns) {
+                if (item === column) break
+                position += (item as? TextBaseColumn)?.charData?.length ?: 1
+            }
+            val native = (column as? TextHtmlColumn)?.nativeStyle
+            var ruleId = ""
+            var ruleName = ""
+            var ruleText = ""
+            var ruleStart = -1
+            var ruleEnd = -1
+            if (native != null && native.ruleId.isNotBlank()) {
+                ruleId = native.ruleId
+                ruleName = native.ruleName
+                var cursor = textLine.chapterPosition
+                val builder = StringBuilder()
+                for (item in textLine.columns) {
+                    val base = item as? TextBaseColumn
+                    val length = base?.charData?.length ?: 1
+                    val same = (item as? TextHtmlColumn)?.nativeStyle?.ruleId == ruleId
+                    if (same) {
+                        if (ruleStart < 0) ruleStart = cursor
+                        ruleEnd = cursor + length
+                        builder.append(base?.charData.orEmpty())
+                    } else if (ruleStart >= 0) {
+                        break
+                    }
+                    cursor += length
+                }
+                ruleText = builder.toString()
+            }
+            result = HighlightTap(
+                chapterPosition = position,
+                x = column.end,
+                top = textLine.lineTop + relativeOffset,
+                bottom = textLine.lineBottom + relativeOffset,
+                ruleId = ruleId,
+                ruleName = ruleName,
+                ruleText = ruleText,
+                ruleStart = ruleStart,
+                ruleEnd = ruleEnd,
+            )
+        }
+        return result
+    }
+
+    /**
      * 选择文字
      */
     fun selectText(
@@ -1275,3 +1327,16 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
         fun clickImg(click: String, src: String)
     }
 }
+
+/** 点中的高亮：位置 + 规则命中信息，用来给批注浮层定位 */
+data class HighlightTap(
+    val chapterPosition: Int,
+    val x: Float,
+    val top: Float,
+    val bottom: Float,
+    val ruleId: String = "",
+    val ruleName: String = "",
+    val ruleText: String = "",
+    val ruleStart: Int = -1,
+    val ruleEnd: Int = -1,
+)
