@@ -18,7 +18,6 @@ import io.legado.app.base.VMBaseFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssArticle
-import io.legado.app.databinding.FragmentRssArticlesBinding
 import io.legado.app.databinding.ViewLoadMoreBinding
 import io.legado.app.help.webView.WebViewPool
 import io.legado.app.lib.theme.accentColor
@@ -29,7 +28,6 @@ import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.utils.applyMainBottomBarPadding
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.setEdgeEffectColor
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -38,7 +36,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
-class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.fragment_rss_articles),
+class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(0),
     BaseRssArticlesAdapter.CallBack {
 
     constructor(sortName: String, sortUrl: String, searchKey: String?) : this() {
@@ -50,7 +48,35 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
     }
     private var isResumed = false
 
-    private val binding by viewBinding(FragmentRssArticlesBinding::bind)
+    // 外壳改成代码里建 View（不再用 fragment_rss_articles.xml）：SwipeRefreshLayout + RecyclerViewAtPager2
+    private lateinit var refreshLayout: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+    private lateinit var recyclerView: io.legado.app.ui.widget.recycler.RecyclerViewAtPager2
+
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: android.view.ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        refreshLayout = androidx.swiperefreshlayout.widget.SwipeRefreshLayout(ctx).apply {
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        recyclerView = io.legado.app.ui.widget.recycler.RecyclerViewAtPager2(ctx).apply {
+            clipToPadding = false
+        }
+        refreshLayout.addView(
+            recyclerView,
+            android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        return refreshLayout
+    }
+
     private val activityViewModel by lazy(LazyThreadSafetyMode.NONE) {
         ViewModelProvider(parentFragment ?: requireActivity())[RssSortViewModel::class.java]
     }
@@ -85,7 +111,7 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
         initData()
     }
 
-    private fun initView() = binding.run {
+    private fun initView() {
         refreshLayout.setColorSchemeColors(accentColor)
         if (embeddedInModernRss) {
             refreshLayout.isEnabled = false
@@ -162,7 +188,7 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
                 refreshLayout.isRefreshing = !embeddedInModernRss
                 loadArticles()
             }
-            return@run
+            return
         }
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -183,14 +209,14 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
 
     private fun applyTopOverlaySpace() {
         if (view == null || !embeddedInModernRss) return
-        binding.recyclerView.clipToPadding = true
-        binding.recyclerView.setPadding(
-            binding.recyclerView.paddingLeft,
+        recyclerView.clipToPadding = true
+        recyclerView.setPadding(
+            recyclerView.paddingLeft,
             topOverlaySpace,
-            binding.recyclerView.paddingRight,
-            binding.recyclerView.paddingBottom
+            recyclerView.paddingRight,
+            recyclerView.paddingBottom
         )
-        binding.refreshLayout.setProgressViewOffset(
+        refreshLayout.setProgressViewOffset(
             true,
             (topOverlaySpace - 28.dpToPx()).coerceAtLeast(0),
             topOverlaySpace + 56.dpToPx()
@@ -276,7 +302,7 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
     private fun finishExternalRefresh() {
         val onFinished = externalRefreshFinish ?: return
         externalRefreshFinish = null
-        binding.recyclerView.post(onFinished)
+        recyclerView.post(onFinished)
     }
 
     private fun scrollToBottom(forceLoad: Boolean = false) {
@@ -295,7 +321,7 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
             loadMoreView.error(it)
         }
         viewModel.loadFinallyLiveData.observe(viewLifecycleOwner) { hasMore ->
-            binding.refreshLayout.isRefreshing = false
+            refreshLayout.isRefreshing = false
             finishExternalRefresh()
             if (!hasMore) {
                 loadMoreView.noMore()

@@ -14,7 +14,9 @@ import androidx.annotation.RequiresApi
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.tabs.TabLayout
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.unit.dp
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -67,6 +69,7 @@ class RssSourceEditActivity :
         KeyboardToolPop(this, lifecycleScope, binding.root, this)
     }
     private val adapter by lazy { RssSourceEditAdapter() }
+    private val selectedTabIndex = mutableIntStateOf(0)
     private val sourceEntities: ArrayList<EditEntity> = ArrayList()
     private val listEntities: ArrayList<EditEntity> = ArrayList()
     private val webViewEntities: ArrayList<EditEntity> = ArrayList()
@@ -208,18 +211,7 @@ class RssSourceEditActivity :
     }
 
     private fun initView() {
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_base)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_start)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_list)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            text = "WEB_VIEW"
-        })
+        initTabRow()
         binding.recyclerView.setEdgeEffectColor(primaryColor)
         val createSpanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int): Int = when (adapter.getItemViewType(position)) {
@@ -247,27 +239,43 @@ class RssSourceEditActivity :
                 newFocus.postDelayed({ sendText("") }, 120)
             }
         }
-        binding.tabLayout.setBackgroundColor(backgroundColor)
-        binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
-        binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabReselected(tab: TabLayout.Tab?) {
-
-            }
-
-            override fun onTabUnselected(tab: TabLayout.Tab?) {
-
-            }
-
-            override fun onTabSelected(tab: TabLayout.Tab?) {
-                setEditEntities(tab?.position)
-            }
-        })
         binding.recyclerView.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
             val navigationBarHeight = windowInsets.navigationBarHeight
             val imeHeight = windowInsets.imeHeight
             view.bottomPadding = if (imeHeight == 0) navigationBarHeight else 0
             softKeyboardTool.initialPadding = imeHeight
             windowInsets
+        }
+    }
+
+    /** Compose 胶囊页签（AppRuleTabRow），跟书源编辑页同一套 */
+    private fun initTabRow() {
+        val tabTitles = listOf(
+            getString(R.string.source_tab_base),
+            getString(R.string.source_tab_start),
+            getString(R.string.source_tab_list),
+            "WEB_VIEW",
+        )
+        binding.tabLayout.setViewCompositionStrategy(
+            androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        binding.tabLayout.setContent {
+            io.legado.app.ui.widget.compose.LegadoComposeTheme {
+                io.legado.app.ui.widget.compose.AppRuleTabRow(
+                    tabs = tabTitles,
+                    selectedIndex = selectedTabIndex.intValue,
+                    onSelected = { index ->
+                        if (selectedTabIndex.intValue != index) {
+                            selectedTabIndex.intValue = index
+                            setEditEntities(index)
+                        }
+                    },
+                    modifier = androidx.compose.ui.Modifier.padding(
+                        horizontal = 12.dp,
+                        vertical = 6.dp
+                    )
+                )
+            }
         }
     }
 
@@ -380,7 +388,7 @@ class RssSourceEditActivity :
                 )
             )
         }
-        binding.tabLayout.selectTab(binding.tabLayout.getTabAt(0))
+        selectedTabIndex.intValue = 0
         setEditEntities(0)
     }
 

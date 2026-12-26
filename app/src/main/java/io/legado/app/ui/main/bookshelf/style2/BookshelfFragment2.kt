@@ -3,6 +3,7 @@ package io.legado.app.ui.main.bookshelf.style2
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Rect
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.widget.SearchView
@@ -20,7 +21,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
@@ -36,10 +39,12 @@ import io.legado.app.data.appDb
 import io.legado.app.data.dao.BookShelfDisplay
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
-import io.legado.app.databinding.FragmentBookshelf2Binding
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.TopBarConfig
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryColor
+import io.legado.app.lib.theme.titleTextColor
+import io.legado.app.lib.theme.transparentNavBar
 import io.legado.app.ui.book.group.GroupEditDialog
 import io.legado.app.ui.book.info.BookInfoNavigator
 import io.legado.app.ui.book.search.SearchActivity
@@ -49,6 +54,7 @@ import io.legado.app.ui.main.bookshelf.BookshelfLayoutParams
 import io.legado.app.ui.main.bookshelf.BookshelfSort
 import io.legado.app.ui.main.bookshelf.compose.BookshelfBookItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfFolderItemUi
+import io.legado.app.ui.main.bookshelf.compose.BookshelfHeaderBar
 import io.legado.app.ui.main.bookshelf.compose.BookshelfItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListItem
 import io.legado.app.ui.main.bookshelf.compose.BookshelfShelfGrid
@@ -59,6 +65,7 @@ import io.legado.app.ui.main.bookshelf.compose.buildBookshelfItems
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
 import io.legado.app.ui.main.bookshelf.compose.updateBookshelfItemUpdating
 import io.legado.app.ui.widget.compose.ComposeLazyGridFastScroller
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.ComposeLazyListFastScroller
 import io.legado.app.utils.applyMainBottomBarPadding
 import io.legado.app.utils.dpToPx
@@ -83,7 +90,7 @@ import kotlinx.coroutines.withContext
 /**
  * 书架界面
  */
-class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2),
+class BookshelfFragment2() : BaseBookshelfFragment(0),
     SearchView.OnQueryTextListener {
 
     constructor(position: Int) : this() {
@@ -92,7 +99,67 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         arguments = bundle
     }
 
-    private val binding by viewBinding(FragmentBookshelf2Binding::bind)
+    // 外壳改成代码里建 View（不再用 fragment_bookshelf2.xml）：Compose 顶栏 + SwipeRefresh + ComposeView + 空提示
+    private lateinit var rootView: android.widget.LinearLayout
+    private lateinit var composeHeader: androidx.compose.ui.platform.ComposeView
+    private lateinit var refreshLayout: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+    private lateinit var composeBookshelf: androidx.compose.ui.platform.ComposeView
+    private lateinit var tvEmptyMsg: android.widget.TextView
+
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: android.view.ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        rootView = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+        }
+        composeHeader = androidx.compose.ui.platform.ComposeView(ctx).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val body = android.widget.FrameLayout(ctx).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+        refreshLayout = androidx.swiperefreshlayout.widget.SwipeRefreshLayout(ctx).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        composeBookshelf = androidx.compose.ui.platform.ComposeView(ctx).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        refreshLayout.addView(composeBookshelf)
+        body.addView(refreshLayout)
+        tvEmptyMsg = android.widget.TextView(ctx).apply {
+            text = ctx.getString(R.string.bookshelf_empty)
+            gravity = android.view.Gravity.CENTER
+            val margin = (16 * resources.displayMetrics.density).toInt()
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER
+            ).apply {
+                setMargins(margin, margin, margin, margin)
+            }
+            visibility = View.GONE
+        }
+        body.addView(tvEmptyMsg)
+        rootView.addView(composeHeader)
+        rootView.addView(body)
+        return rootView
+    }
     private var bookshelfLayout by mutableIntStateOf(AppConfig.bookshelfLayout)
     private var bookGroups: List<BookGroup> = emptyList()
     private var booksFlowJob: Job? = null
@@ -116,39 +183,83 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     private var composeScrollToTopTick by mutableStateOf(0)
     private var composeListItemStyle by mutableIntStateOf(AppConfig.bookshelfListItemStyle)
     private var composeListIntroLines by mutableIntStateOf(AppConfig.bookshelfListIntroLines)
+    /** 顶栏标题（书架 / 书架(分组名)） */
+    private var headerTitle by mutableStateOf("")
+    /** 顶栏设置变更时 +1，触发 Compose 顶栏重读 TopBarConfig */
+    private var topBarRefreshTick by mutableStateOf(0)
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         BookshelfGridSettings.ensureMigrated()
-        setSupportToolbar(binding.titleBar.toolbar)
-        installModernBookshelfOverflow(binding.titleBar.toolbar)
+        initComposeHeader()
         initRecyclerView()
         initComposeBookshelf()
         initBookGroupData()
         initBooksData()
     }
 
+    private fun initComposeHeader() {
+        composeHeader.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeHeader.setContent {
+            LegadoComposeTheme {
+                val context = LocalContext.current
+                val topBarTick = topBarRefreshTick
+                val topBarConfig = remember(topBarTick) {
+                    TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
+                }
+                val isEInk = AppConfig.isEInkMode
+                val transparentBar = !isEInk && context.transparentNavBar
+                val barColor = if (isEInk) Color.White else Color.Transparent
+                val contentColor = if (isEInk) Color.Black else Color(context.titleTextColor)
+                val secondaryColor = contentColor.copy(alpha = 0.66f)
+                val searchBarColor = if (transparentBar || isEInk) {
+                    contentColor.copy(alpha = 0.10f)
+                } else {
+                    Color.White.copy(alpha = 0.18f)
+                }
+                BookshelfHeaderBar(
+                    title = headerTitle.ifBlank { getString(R.string.bookshelf) },
+                    bookCount = books.size,
+                    topBarConfig = topBarConfig,
+                    backgroundColor = barColor,
+                    contentColor = contentColor,
+                    secondaryColor = secondaryColor,
+                    searchBarColor = searchBarColor,
+                    onTitleClick = {},
+                    onSearchClick = {
+                        startActivity(Intent(requireContext(), SearchActivity::class.java))
+                    },
+                    onMoreClick = {
+                        showModernBookshelfMenu(composeHeader)
+                    }
+                )
+            }
+        }
+    }
+
     private fun initRecyclerView() {
-        binding.refreshLayout.setColorSchemeColors(accentColor)
-        binding.refreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
+        refreshLayout.setColorSchemeColors(accentColor)
+        refreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
         bindRefreshScrollCallback()
-        binding.refreshLayout.setOnRefreshListener {
-            binding.refreshLayout.isRefreshing = false
+        refreshLayout.setOnRefreshListener {
+            refreshLayout.isRefreshing = false
             activityViewModel.upToc(books, onlyUpdateRead)
         }
-        binding.composeBookshelf.isGone = false
+        composeBookshelf.isGone = false
     }
 
     private fun bindRefreshScrollCallback() {
-        binding.refreshLayout.setOnChildScrollUpCallback { _, _ ->
+        refreshLayout.setOnChildScrollUpCallback { _, _ ->
             composeCanScrollBackward
         }
     }
 
     private fun initComposeBookshelf() {
-        binding.composeBookshelf.setViewCompositionStrategy(
+        composeBookshelf.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeBookshelf.setContent {
+        composeBookshelf.setContent {
             if (useComposeGrid) {
                 BookshelfGridContent()
             } else {
@@ -330,8 +441,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                 saveComposeSnapshot(currentComposeSnapshotKey(), composeItems)
             }
             itemCount = getItemCount()
-            binding.tvEmptyMsg.isGone = itemCount > 0
-            binding.refreshLayout.isEnabled = enableRefresh && itemCount > 0
+            tvEmptyMsg.isGone = itemCount > 0
+            refreshLayout.isEnabled = enableRefresh && itemCount > 0
         }
     }
 
@@ -342,8 +453,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     private fun initBooksData() {
         if (groupId == BookGroup.IdRoot) {
             if (isAdded) {
-                binding.titleBar.title = getString(R.string.bookshelf)
-                binding.refreshLayout.isEnabled = true
+                headerTitle = getString(R.string.bookshelf)
+                refreshLayout.isEnabled = true
                 enableRefresh = true
                 onlyUpdateRead = false
             }
@@ -351,8 +462,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             bookGroups.firstOrNull {
                 groupId == it.groupId
             }?.let {
-                binding.titleBar.title = "${getString(R.string.bookshelf)}(${it.groupName})"
-                binding.refreshLayout.isEnabled = it.enableRefresh
+                headerTitle = "${getString(R.string.bookshelf)}(${it.groupName})"
+                refreshLayout.isEnabled = it.enableRefresh
                 enableRefresh = it.enableRefresh
                 onlyUpdateRead = it.onlyUpdateRead
             }
@@ -383,8 +494,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                 composeItems = items
                 composeDataVersion++
                 itemCount = getItemCount()
-                binding.tvEmptyMsg.isGone = itemCount > 0
-                binding.refreshLayout.isEnabled = enableRefresh && itemCount > 0
+                tvEmptyMsg.isGone = itemCount > 0
+                refreshLayout.isEnabled = enableRefresh && itemCount > 0
                 saveComposeSnapshot(snapshotKey, items)
                 delay(100)
             }
@@ -473,8 +584,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         books = shelfDisplays.map { it.toMinimalBook() }
         composeDataVersion++
         itemCount = items.size
-        binding.tvEmptyMsg.isGone = itemCount > 0
-        binding.refreshLayout.isEnabled = enableRefresh && itemCount > 0
+        tvEmptyMsg.isGone = itemCount > 0
+        refreshLayout.isEnabled = enableRefresh && itemCount > 0
     }
 
     private fun saveComposeSnapshot(
@@ -505,7 +616,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             composeItems = emptyList()
             composeDataVersion = 0
             composeCanScrollBackward = false
-            binding.tvEmptyMsg.isGone = true
+            tvEmptyMsg.isGone = true
         initBooksData()
     }
 
@@ -543,6 +654,9 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         observeEvent<String>(EventBus.BOOKSHELF_STRUCTURE_CHANGED) {
             rebuildBookshelfContent()
         }
+        observeEvent<Boolean>(EventBus.TOP_BAR_CHANGED) {
+            topBarRefreshTick++
+        }
     }
 
     private fun rebuildBookshelfContent() {
@@ -560,9 +674,9 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         composePendingScrollRestoreGroupId = targetGroupId
         composeDataVersion = 0
         composeGroupId = targetGroupId
-        binding.composeBookshelf.isGone = false
+        composeBookshelf.isGone = false
         bindRefreshScrollCallback()
-        binding.tvEmptyMsg.isGone = true
+        tvEmptyMsg.isGone = true
         initBooksData()
     }
 

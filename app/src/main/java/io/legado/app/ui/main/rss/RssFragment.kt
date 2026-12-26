@@ -10,7 +10,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.appcompat.widget.SearchView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,7 +28,6 @@ import io.legado.app.constant.EventBus
 import io.legado.app.data.AppDatabase
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssSource
-import io.legado.app.databinding.FragmentRssBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.TopBarConfig
 import io.legado.app.help.source.sortUrls
@@ -69,7 +67,6 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.transaction
 import io.legado.app.utils.visible
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.ui.widget.SourceSelectDialog
 import io.legado.app.ui.widget.RoundedTagBarView
 import kotlinx.coroutines.Dispatchers.IO
@@ -82,7 +79,7 @@ import kotlinx.coroutines.launch
 /**
  * 订阅页面
  */
-class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainFragmentInterface,
+class RssFragment() : VMBaseFragment<RssViewModel>(0), MainFragmentInterface,
     RssAdapter.CallBack {
 
     constructor(position: Int) : this() {
@@ -93,14 +90,146 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
 
     override val position: Int? get() = arguments?.getInt("position")
 
-    private val binding by viewBinding(FragmentRssBinding::bind)
+    // 外壳改成代码里建 View（不再用 fragment_rss.xml）
+    private lateinit var rootView: android.view.ViewGroup
+    private lateinit var composeClassicHeader: androidx.compose.ui.platform.ComposeView
+    private lateinit var swipeRefreshLayout: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+    private lateinit var recyclerView: io.legado.app.ui.widget.recycler.RecyclerViewAtPager2
+    private lateinit var rssFragmentContainer: android.widget.FrameLayout
+    private lateinit var rssWebContainer: android.widget.FrameLayout
+    private lateinit var tvEmptyMsg: android.widget.TextView
+    private lateinit var pbRssLoading: android.widget.ProgressBar
+    private lateinit var topBar: io.legado.app.ui.widget.MainTopBarView
+
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: android.view.ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        val density = resources.displayMetrics.density
+        val column = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+        }
+        rootView = column
+        composeClassicHeader = androidx.compose.ui.platform.ComposeView(ctx).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        swipeRefreshLayout = androidx.swiperefreshlayout.widget.SwipeRefreshLayout(ctx).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+        val content = android.widget.FrameLayout(ctx).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
+        swipeRefreshLayout.addView(
+            content,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        val flContent = android.widget.FrameLayout(ctx).apply {
+            clipToPadding = false
+            val hm = resources.getDimensionPixelSize(R.dimen.bookshelf_tag_bar_margin_horizontal)
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            ).apply {
+                marginStart = hm
+                marginEnd = hm
+            }
+        }
+        recyclerView = io.legado.app.ui.widget.recycler.RecyclerViewAtPager2(ctx).apply {
+            visibility = View.GONE
+            layoutManager = androidx.recyclerview.widget.GridLayoutManager(ctx, 1)
+        }
+        flContent.addView(
+            recyclerView,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        rssFragmentContainer = android.widget.FrameLayout(ctx).apply {
+            id = R.id.rss_fragment_container
+            visibility = View.GONE
+        }
+        flContent.addView(
+            rssFragmentContainer,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        rssWebContainer = android.widget.FrameLayout(ctx).apply {
+            visibility = View.GONE
+        }
+        flContent.addView(
+            rssWebContainer,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        tvEmptyMsg = android.widget.TextView(ctx).apply {
+            text = ctx.getString(R.string.rss_source_empty)
+            gravity = android.view.Gravity.CENTER
+            val padding = (24 * density).toInt()
+            setPadding(padding, padding, padding, padding)
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.secondaryText))
+            textSize = 14f
+            visibility = View.GONE
+        }
+        flContent.addView(
+            tvEmptyMsg,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER
+            )
+        )
+        pbRssLoading = android.widget.ProgressBar(ctx).apply {
+            visibility = View.GONE
+        }
+        flContent.addView(
+            pbRssLoading,
+            android.widget.FrameLayout.LayoutParams(
+                (28 * density).toInt(),
+                (28 * density).toInt(),
+                android.view.Gravity.CENTER
+            )
+        )
+        content.addView(
+            flContent,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        topBar = io.legado.app.ui.widget.MainTopBarView(ctx).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        content.addView(topBar)
+        column.addView(composeClassicHeader)
+        column.addView(swipeRefreshLayout)
+        return column
+    }
+
     override val viewModel by viewModels<RssViewModel>()
     private val sortHostViewModel by viewModels<RssSortViewModel>()
     private val adapter by lazy {
         RssAdapter(requireContext(), this, this, viewLifecycleOwner.lifecycle)
-    }
-    private val searchView: SearchView by lazy {
-        binding.titleBar.findViewById(R.id.search_view)
     }
 
     private var groupsFlowJob: Job? = null
@@ -126,20 +255,17 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
     private var classicGroups by mutableStateOf(emptyList<String>())
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        setSupportToolbar(binding.titleBar.toolbar)
-        binding.titleBar.applyStatusBarPadding(withInitialPadding = true)
         initClassicHeaderCompose()
         applyWebContainerBottomPadding()
-        initSearchView()
         initGroupData()
         applyRssMode()
     }
 
     private fun initClassicHeaderCompose() {
-        binding.composeClassicHeader.setViewCompositionStrategy(
+        composeClassicHeader.setViewCompositionStrategy(
             androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeClassicHeader.setContent {
+        composeClassicHeader.setContent {
             LegadoComposeTheme {
                 val tick = topBarRefreshTick
                 val context = LocalContext.current
@@ -156,10 +282,29 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
                         observeClassicRssSources(query)
                     },
                     showGroupButton = classicGroups.isNotEmpty(),
-                    onGroupClick = { showClassicGroupDialog() }
+                    onGroupClick = { showClassicGroupDialog() },
+                    onMoreClick = { showClassicRssMenu(composeClassicHeader) }
                 )
             }
         }
+    }
+
+    private var classicMenuPopup: io.legado.app.ui.widget.ModernActionPopup.Handle? = null
+
+    /** 经典订阅的「更多」菜单（原来在 TitleBar 的 toolbar 菜单里，TitleBar 去掉后挪到 Compose 顶栏） */
+    private fun showClassicRssMenu(anchor: View) {
+        val actions = listOf(
+            io.legado.app.ui.widget.ModernActionPopup.Action(getString(R.string.history)) {
+                showDialogFragment<ReadRecordDialog>()
+            },
+            io.legado.app.ui.widget.ModernActionPopup.Action(getString(R.string.favorite)) {
+                startActivity<RssFavoritesActivity>()
+            },
+            io.legado.app.ui.widget.ModernActionPopup.Action(getString(R.string.rss_source_manage)) {
+                startActivity<RssSourceActivity>()
+            }
+        )
+        classicMenuPopup = io.legado.app.ui.widget.ModernActionPopup.show(anchor, actions, classicMenuPopup)
     }
 
     private fun showClassicGroupDialog() {
@@ -188,7 +333,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             applyRssMode()
         }
         if (pendingRenderCurrentSort && usingModernRss) {
-            binding.root.post {
+            rootView.post {
                 if (pendingRenderCurrentSort) {
                     renderCurrentSort()
                 }
@@ -219,7 +364,6 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
 
     override fun onPause() {
         super.onPause()
-        searchView.clearFocus()
         WebViewPool.scheduleDestroyScope(WebViewPool.Scope.RSS)
     }
 
@@ -230,7 +374,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
         rssFlowJob = null
         pendingRenderCurrentSort = false
         rssWebView?.let { webView ->
-            binding.rssWebContainer.removeView(webView)
+            rssWebContainer.removeView(webView)
             webView.stopLoading()
             webView.loadUrl("about:blank")
             webView.destroy()
@@ -242,15 +386,14 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
 
     private fun applyRssMode() {
         usingModernRss = AppConfig.modernRssPage
-        binding.titleBar.isGone = true
-        binding.composeClassicHeader.isGone = usingModernRss
-        binding.topBar.isVisible = usingModernRss
-        binding.topBar.showTags(false)
-        binding.rssFragmentContainer.isGone = true
-        binding.rssWebContainer.isGone = true
-        binding.recyclerView.isGone = usingModernRss
-        binding.pbRssLoading.gone()
-        binding.tvEmptyMsg.gone()
+        composeClassicHeader.isGone = usingModernRss
+        topBar.isVisible = usingModernRss
+        topBar.showTags(false)
+        rssFragmentContainer.isGone = true
+        rssWebContainer.isGone = true
+        recyclerView.isGone = usingModernRss
+        pbRssLoading.gone()
+        tvEmptyMsg.gone()
         if (usingModernRss) {
             initModernRssView()
             observeRssSources()
@@ -268,65 +411,47 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
         }
     }
 
-    private fun initSearchView() {
-        searchView.applyTint(primaryTextColor)
-        searchView.isSubmitButtonEnabled = true
-        searchView.queryHint = getString(R.string.rss)
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean = false
-
-            override fun onQueryTextChange(newText: String?): Boolean {
-                if (usingModernRss) {
-                    observeRssSources(newText)
-                } else {
-                    observeClassicRssSources(newText)
-                }
-                return false
-            }
-        })
-    }
-
     private fun initClassicRecycler() {
-        binding.recyclerView.setEdgeEffectColor(primaryColor)
-        binding.recyclerView.clipToPadding = false
-        binding.recyclerView.applyMainBottomBarPadding(withInitialPadding = true)
-        if (binding.recyclerView.adapter !== adapter) {
-            binding.recyclerView.adapter = adapter
+        recyclerView.setEdgeEffectColor(primaryColor)
+        recyclerView.clipToPadding = false
+        recyclerView.applyMainBottomBarPadding(withInitialPadding = true)
+        if (recyclerView.adapter !== adapter) {
+            recyclerView.adapter = adapter
         }
-        binding.swipeRefreshLayout.setColorSchemeColors(accentColor)
-        binding.swipeRefreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
-        binding.swipeRefreshLayout.setOnRefreshListener {
+        swipeRefreshLayout.setColorSchemeColors(accentColor)
+        swipeRefreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
+        swipeRefreshLayout.setOnRefreshListener {
             observeClassicRssSources(classicSearchQuery)
         }
-        binding.swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
+        swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
             currentRssScrollTarget()?.canScrollVertically(-1) == true
         }
     }
 
     private fun initModernRssView() {
-        binding.topBar.setMode(io.legado.app.ui.widget.MainTopBarView.Mode.RSS)
-        binding.topBar.titleText.applyUiTitleTypeface(requireContext())
-        binding.topBar.applyStatusBarPadding(withInitialPadding = true)
-        binding.topBar.doOnLayout {
+        topBar.setMode(io.legado.app.ui.widget.MainTopBarView.Mode.RSS)
+        topBar.titleText.applyUiTitleTypeface(requireContext())
+        topBar.applyStatusBarPadding(withInitialPadding = true)
+        topBar.doOnLayout {
             updateModernRssTopBarOverlay()
         }
-        binding.swipeRefreshLayout.setColorSchemeColors(accentColor)
+        swipeRefreshLayout.setColorSchemeColors(accentColor)
         updateModernRssTopBarOverlay()
-        binding.swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
+        swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
             currentRssScrollTarget()?.canScrollVertically(-1) == true
         }
         val updateSourceNameWidth = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             updateRssSourceNameWidth()
         }
-        binding.topBar.addOnLayoutChangeListener(updateSourceNameWidth)
-        binding.topBar.post(::updateRssSourceNameWidth)
-        binding.swipeRefreshLayout.setOnRefreshListener {
+        topBar.addOnLayoutChangeListener(updateSourceNameWidth)
+        topBar.post(::updateRssSourceNameWidth)
+        swipeRefreshLayout.setOnRefreshListener {
             refreshCurrentRssContent()
         }
-        binding.topBar.titleSelect.setOnClickListener {
+        topBar.titleSelect.setOnClickListener {
             showSourceSelector()
         }
-        binding.topBar.primaryBar.setOnTagClickListener { index ->
+        topBar.primaryBar.setOnTagClickListener { index ->
             val source = rssSources.getOrNull(index) ?: return@setOnTagClickListener
             if (source.canRenderInModernPage()) {
                 selectSource(source, reload = true)
@@ -334,88 +459,88 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
                 openRssLegacy(source)
             }
         }
-        binding.topBar.searchEntry.setOnClickListener {
+        topBar.searchEntry.setOnClickListener {
             openRssSearch()
         }
-        binding.topBar.loginButton.setOnClickListener {
+        topBar.loginButton.setOnClickListener {
             selectedRssSource?.let(::openRssLogin)
         }
-        binding.topBar.starButton.setOnClickListener {
+        topBar.starButton.setOnClickListener {
             startActivity<RssFavoritesActivity>()
         }
-        binding.topBar.refreshButton.setOnClickListener {
+        topBar.refreshButton.setOnClickListener {
             refreshCurrentRssContent(forceWebRefresh = true)
         }
-        binding.topBar.searchButton.setOnClickListener {
+        topBar.searchButton.setOnClickListener {
             openRssSearch()
         }
-        binding.topBar.tagsBar.setOnTagClickListener { index ->
+        topBar.tagsBar.setOnTagClickListener { index ->
             val targetIndex = validRssSortIndex(index) ?: return@setOnTagClickListener
             if (targetIndex == selectedTagIndex) return@setOnTagClickListener
             selectedTagIndex = targetIndex
-            binding.topBar.tagsBar.setSelectedIndex(targetIndex)
+            topBar.tagsBar.setSelectedIndex(targetIndex)
             renderCurrentSort()
         }
-        binding.topBar.setOnHeightChangedListener {
+        topBar.setOnHeightChangedListener {
             updateModernRssTopBarOverlay()
         }
     }
 
     private fun updateModernRssTopBarOverlay() {
         if (!usingModernRss || view == null) return
-        val topSpace = binding.topBar.height
-        val overlay = binding.topBar.isOverlayMode()
+        val topSpace = topBar.height
+        val overlay = topBar.isOverlayMode()
         rssTopOverlaySpace = topSpace
         rssTopOverlayEnabled = overlay
-        binding.recyclerView.clipToPadding = true
-        binding.recyclerView.setPadding(
-            binding.recyclerView.paddingLeft,
+        recyclerView.clipToPadding = true
+        recyclerView.setPadding(
+            recyclerView.paddingLeft,
             topSpace,
-            binding.recyclerView.paddingRight,
-            binding.recyclerView.paddingBottom
+            recyclerView.paddingRight,
+            recyclerView.paddingBottom
         )
         rssWebView?.let { webView ->
             applyModernRssWebViewTopSpace(webView)
         }
         (childFragmentManager.findFragmentById(R.id.rss_fragment_container) as? RssArticlesFragment)
             ?.setTopOverlaySpace(topSpace, overlay)
-        binding.swipeRefreshLayout.setProgressViewOffset(
+        swipeRefreshLayout.setProgressViewOffset(
             true,
             (topSpace - 28.dpToPx()).coerceAtLeast(0),
             topSpace + 56.dpToPx()
         )
-        binding.topBar.bringToFront()
+        topBar.bringToFront()
     }
 
     private fun scheduleModernRssTopBarOverlayUpdate() {
         if (!usingModernRss || view == null) return
-        binding.topBar.post {
+        topBar.post {
             updateModernRssTopBarOverlay()
         }
     }
 
     private fun updateRssSourceNameWidth() {
-        val rowWidth = binding.topBar.width
+        val rowWidth = topBar.width
         if (rowWidth <= 0) return
         val actionsWidth = listOf(
-            binding.topBar.searchButton,
-            binding.topBar.starButton,
-            binding.topBar.refreshButton,
-            binding.topBar.loginButton
+            topBar.searchButton,
+            topBar.starButton,
+            topBar.refreshButton,
+            topBar.loginButton
         ).filter { it.isVisible }.sumOf { it.measuredWidth.takeIf { width -> width > 0 } ?: it.layoutParams.width }
         val spacing = 36.dpToPx()
         val maxWidth = (rowWidth - actionsWidth - spacing).coerceIn(96.dpToPx(), 190.dpToPx())
-        binding.topBar.titleText.maxWidth = maxWidth
+        topBar.titleText.maxWidth = maxWidth
     }
 
     private fun currentRssScrollTarget(): View? {
         return when {
-            usingModernRss && binding.rssWebContainer.isVisible -> rssWebView
-            usingModernRss && binding.rssFragmentContainer.isVisible ->
+            usingModernRss && rssWebContainer.isVisible -> rssWebView
+            usingModernRss && rssFragmentContainer.isVisible ->
                 childFragmentManager.findFragmentById(R.id.rss_fragment_container)
                     ?.view
                     ?.findViewById<View>(R.id.recycler_view)
-            else -> binding.recyclerView
+            else -> recyclerView
         }
     }
 
@@ -460,8 +585,8 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
                     }) {
                     adapter.setItems(it)
                 }
-                binding.swipeRefreshLayout.isRefreshing = false
-                binding.tvEmptyMsg.visibility = if (it.isEmpty()) View.VISIBLE else View.GONE
+                swipeRefreshLayout.isRefreshing = false
+                tvEmptyMsg.visibility = if (it.isEmpty()) View.VISIBLE else View.GONE
             }
         }
     }
@@ -481,7 +606,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             ).catch {
                 AppLog.put("订阅页面更新数据出错\n${it.localizedMessage}", it)
             }.flowOn(IO).collect { sources ->
-                binding.swipeRefreshLayout.isRefreshing = false
+                swipeRefreshLayout.isRefreshing = false
                 rssSources.clear()
                 rssSources.addAll(sources)
                 renderRssSourceSelector()
@@ -511,16 +636,16 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
         selectedRssSource = source
         AppConfig.modernRssSourceUrl = source.sourceUrl
         val hasSearch = !source.searchUrl.isNullOrBlank()
-        binding.topBar.setSearchEntryVisible(hasSearch)
-        binding.topBar.setTitle(if (binding.topBar.isRegularStyle() && hasSearch) getString(R.string.rss) else source.sourceName)
-        binding.topBar.setSearchHint(source.sourceName)
-        binding.topBar.loginButton.isVisible = !source.loginUrl.isNullOrBlank()
-        binding.topBar.searchButton.isVisible = hasSearch && !binding.topBar.isRegularStyle()
-        binding.topBar.searchEntry.isEnabled = hasSearch
-        binding.topBar.searchEntry.alpha = if (hasSearch) 1f else 0.58f
-        binding.topBar.refreshButton.isVisible = source.ruleArticles.isNullOrBlank()
+        topBar.setSearchEntryVisible(hasSearch)
+        topBar.setTitle(if (topBar.isRegularStyle() && hasSearch) getString(R.string.rss) else source.sourceName)
+        topBar.setSearchHint(source.sourceName)
+        topBar.loginButton.isVisible = !source.loginUrl.isNullOrBlank()
+        topBar.searchButton.isVisible = hasSearch && !topBar.isRegularStyle()
+        topBar.searchEntry.isEnabled = hasSearch
+        topBar.searchEntry.alpha = if (hasSearch) 1f else 0.58f
+        topBar.refreshButton.isVisible = source.ruleArticles.isNullOrBlank()
         renderRssSourceSelector()
-        binding.topBar.post(::updateRssSourceNameWidth)
+        topBar.post(::updateRssSourceNameWidth)
         scheduleModernRssTopBarOverlayUpdate()
         if (changed) {
             selectedTagIndex = 0
@@ -533,17 +658,17 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
     }
 
     private suspend fun presentSource(source: RssSource) {
-        if (binding.swipeRefreshLayout.isRefreshing) {
-            binding.pbRssLoading.gone()
+        if (swipeRefreshLayout.isRefreshing) {
+            pbRssLoading.gone()
         } else {
-            binding.pbRssLoading.visible()
+            pbRssLoading.visible()
         }
         if (!source.canRenderInModernPage()) {
-            binding.pbRssLoading.gone()
+            pbRssLoading.gone()
             renderEmptyState()
             return
         }
-        binding.tvEmptyMsg.gone()
+        tvEmptyMsg.gone()
         sortHostViewModel.url = source.sourceUrl
         sortHostViewModel.rssSource = source
         sortHostViewModel.sourceName = source.sourceName
@@ -551,7 +676,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
 
         if (source.ruleArticles.isNullOrBlank()) {
             currentSorts.clear()
-            binding.topBar.showTags(false)
+            topBar.showTags(false)
             scheduleModernRssTopBarOverlayUpdate()
             renderWebSource(source)
             return
@@ -571,8 +696,8 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             ?: 0
         val visibleTags = currentSorts.filter { it.first.isNotBlank() }
         if (visibleTags.size > 1 || (currentSorts.size == 1 && currentSorts.first().first.isNotBlank())) {
-            binding.topBar.showTags(true)
-            binding.topBar.tagsBar.submitItems(
+            topBar.showTags(true)
+            topBar.tagsBar.submitItems(
                 currentSorts.map {
                     io.legado.app.ui.widget.RoundedTagBarView.Item(
                         it.first,
@@ -582,7 +707,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
                 selectedTagIndex.coerceIn(0, currentSorts.lastIndex)
             )
         } else {
-            binding.topBar.showTags(false)
+            topBar.showTags(false)
         }
         scheduleModernRssTopBarOverlayUpdate()
         renderCurrentSort()
@@ -591,7 +716,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
     private fun renderCurrentSort() {
         val source = selectedRssSource ?: return
         if (currentSorts.isEmpty()) {
-            binding.pbRssLoading.gone()
+            pbRssLoading.gone()
             renderEmptyState()
             return
         }
@@ -600,15 +725,15 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             return
         }
         pendingRenderCurrentSort = false
-        binding.swipeRefreshLayout.isEnabled = true
+        swipeRefreshLayout.isEnabled = true
         selectedTagIndex = selectedTagIndex.coerceIn(0, currentSorts.lastIndex)
         selectedTagIndex = validRssSortIndex(selectedTagIndex) ?: return
-        binding.topBar.tagsBar.setSelectedIndex(selectedTagIndex, smooth = false)
+        topBar.tagsBar.setSelectedIndex(selectedTagIndex, smooth = false)
         val sort = currentSorts[selectedTagIndex]
-        binding.recyclerView.gone()
-        binding.rssWebContainer.gone()
-        binding.rssFragmentContainer.visible()
-        binding.pbRssLoading.gone()
+        recyclerView.gone()
+        rssWebContainer.gone()
+        rssFragmentContainer.visible()
+        pbRssLoading.gone()
         childFragmentManager.commit {
             replace(
                 R.id.rss_fragment_container,
@@ -618,7 +743,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             runOnCommit {
                 (childFragmentManager.findFragmentById(R.id.rss_fragment_container) as? RssArticlesFragment)
                     ?.setTopOverlaySpace(rssTopOverlaySpace, rssTopOverlayEnabled)
-                binding.root.post {
+                rootView.post {
                     updateModernRssTopBarOverlay()
                 }
             }
@@ -640,11 +765,11 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
         }
         webSourceVersion += 1
         val currentVersion = webSourceVersion
-        binding.swipeRefreshLayout.isRefreshing = false
-        binding.swipeRefreshLayout.isEnabled = false
-        binding.recyclerView.gone()
-        binding.rssFragmentContainer.gone()
-        binding.rssWebContainer.visible()
+        swipeRefreshLayout.isRefreshing = false
+        swipeRefreshLayout.isEnabled = false
+        recyclerView.gone()
+        rssFragmentContainer.gone()
+        rssWebContainer.visible()
         val webView = rssWebView ?: WebView(requireContext()).also { created ->
             created.layoutParams = android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
@@ -658,7 +783,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             created.settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             created.webViewClient = WebViewClient()
             created.webChromeClient = WebChromeClient()
-            binding.rssWebContainer.addView(created)
+            rssWebContainer.addView(created)
             rssWebView = created
         }
         applyModernRssWebViewTopSpace(webView)
@@ -674,16 +799,16 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             if (currentVersion != webSourceVersion || selectedRssSource?.sourceUrl != source.sourceUrl) {
                 return@launchRssWithHtml
             }
-            binding.pbRssLoading.gone()
-            binding.swipeRefreshLayout.isRefreshing = false
+            pbRssLoading.gone()
+            swipeRefreshLayout.isRefreshing = false
             lastRenderedWebSourceUrl = source.sourceUrl
             webView.loadUrl(source.sourceUrl)
         }) { html ->
             if (currentVersion != webSourceVersion || selectedRssSource?.sourceUrl != source.sourceUrl) {
                 return@launchRssWithHtml
             }
-            binding.pbRssLoading.gone()
-            binding.swipeRefreshLayout.isRefreshing = false
+            pbRssLoading.gone()
+            swipeRefreshLayout.isRefreshing = false
             lastRenderedWebSourceUrl = source.sourceUrl
             webView.loadDataWithBaseURL(
                 source.sourceUrl,
@@ -710,50 +835,50 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
                 val articlesFragment = childFragmentManager.findFragmentById(
                     R.id.rss_fragment_container
                 ) as? RssArticlesFragment
-                if (binding.rssFragmentContainer.isVisible && articlesFragment != null) {
+                if (rssFragmentContainer.isVisible && articlesFragment != null) {
                     articlesFragment.refreshFromParent {
                         if (view != null) {
-                            binding.swipeRefreshLayout.isRefreshing = false
+                            swipeRefreshLayout.isRefreshing = false
                         }
                     }
                 } else {
                     viewLifecycleOwner.lifecycleScope.launch {
                         presentSource(source)
-                        binding.swipeRefreshLayout.isRefreshing = false
+                        swipeRefreshLayout.isRefreshing = false
                     }
                 }
             }
         } ?: run {
-            binding.swipeRefreshLayout.isRefreshing = false
+            swipeRefreshLayout.isRefreshing = false
         }
     }
 
     private fun renderEmptyState() {
         selectedRssSource = null
         currentSorts.clear()
-        binding.topBar.setTitle(getString(R.string.rss))
-        binding.topBar.setSearchHint(getString(R.string.rss_search_hint))
-        binding.topBar.setSearchEntryVisible(false)
+        topBar.setTitle(getString(R.string.rss))
+        topBar.setSearchHint(getString(R.string.rss_search_hint))
+        topBar.setSearchEntryVisible(false)
         renderRssSourceSelector()
-        binding.topBar.loginButton.gone()
-        binding.topBar.searchButton.gone()
-        binding.topBar.refreshButton.gone()
-        binding.swipeRefreshLayout.isEnabled = true
-        binding.topBar.showTags(false)
-        binding.recyclerView.gone()
-        binding.rssFragmentContainer.gone()
-        binding.rssWebContainer.gone()
-        binding.pbRssLoading.gone()
-        binding.tvEmptyMsg.visible()
+        topBar.loginButton.gone()
+        topBar.searchButton.gone()
+        topBar.refreshButton.gone()
+        swipeRefreshLayout.isEnabled = true
+        topBar.showTags(false)
+        recyclerView.gone()
+        rssFragmentContainer.gone()
+        rssWebContainer.gone()
+        pbRssLoading.gone()
+        tvEmptyMsg.visible()
     }
 
     private fun applyWebContainerBottomPadding() {
-        val initialPadding = binding.rssWebContainer.paddingBottom
+        val initialPadding = rssWebContainer.paddingBottom
         val webBottomSpace =
             resources.getDimensionPixelSize(R.dimen.main_bottom_controls_bottom_padding) +
                 resources.getDimensionPixelSize(R.dimen.main_bottom_bar_height) +
                 5.dpToPx()
-        binding.rssWebContainer.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
+        rssWebContainer.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
             view.setPadding(
                 view.paddingLeft,
                 view.paddingTop,
@@ -808,7 +933,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
     }
 
     private fun renderRssSourceSelector() {
-        binding.topBar.setPrimaryItems(
+        topBar.setPrimaryItems(
             rssSources.map { RoundedTagBarView.Item(it.sourceName) },
             rssSources.indexOfFirst { it.sourceUrl == selectedRssSource?.sourceUrl }
         )
@@ -897,7 +1022,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
 
     fun gotoTop() {
         val target = when {
-            binding.rssWebContainer.isVisible -> rssWebView
+            rssWebContainer.isVisible -> rssWebView
             else -> childFragmentManager.findFragmentById(R.id.rss_fragment_container)?.view?.findViewById<View>(R.id.recycler_view)
         }
         when (target) {

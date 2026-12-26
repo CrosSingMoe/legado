@@ -97,7 +97,8 @@ fun DiscoverySearchHeader(
     hint: String = stringResource(R.string.screen_find),
     title: String = stringResource(R.string.discovery),
     showGroupButton: Boolean = false,
-    onGroupClick: () -> Unit = {}
+    onGroupClick: () -> Unit = {},
+    onMoreClick: (() -> Unit)? = null
 ) {
     val palette = rememberAppSettingPalette()
     MainTopBarBackdrop(
@@ -137,6 +138,17 @@ fun DiscoverySearchHeader(
                         tint = palette.primaryText,
                         modifier = Modifier
                             .clickable(onClick = onGroupClick)
+                            .padding(8.dp)
+                            .size(22.dp)
+                    )
+                }
+                if (onMoreClick != null) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_more_vert),
+                        contentDescription = stringResource(R.string.more_menu),
+                        tint = palette.primaryText,
+                        modifier = Modifier
+                            .clickable(onClick = onMoreClick)
                             .padding(8.dp)
                             .size(22.dp)
                     )

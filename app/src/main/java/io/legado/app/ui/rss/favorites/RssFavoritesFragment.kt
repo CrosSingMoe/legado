@@ -11,20 +11,18 @@ import io.legado.app.base.VMBaseFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssStar
-import io.legado.app.databinding.FragmentRssArticlesBinding
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.ui.rss.read.ReadRss
 import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.setEdgeEffectColor
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
-class RssFavoritesFragment() : VMBaseFragment<RssFavoritesViewModel>(R.layout.fragment_rss_articles),
+class RssFavoritesFragment() : VMBaseFragment<RssFavoritesViewModel>(0),
     RssFavoritesAdapter.CallBack {
 
     constructor(group: String) : this() {
@@ -33,7 +31,35 @@ class RssFavoritesFragment() : VMBaseFragment<RssFavoritesViewModel>(R.layout.fr
         }
     }
 
-    private val binding by viewBinding(FragmentRssArticlesBinding::bind)
+    // 外壳改成代码里建 View（不再用 fragment_rss_articles.xml）：SwipeRefreshLayout + RecyclerViewAtPager2
+    private lateinit var refreshLayout: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+    private lateinit var recyclerView: io.legado.app.ui.widget.recycler.RecyclerViewAtPager2
+
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: android.view.ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        refreshLayout = androidx.swiperefreshlayout.widget.SwipeRefreshLayout(ctx).apply {
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        recyclerView = io.legado.app.ui.widget.recycler.RecyclerViewAtPager2(ctx).apply {
+            clipToPadding = false
+        }
+        refreshLayout.addView(
+            recyclerView,
+            android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        return refreshLayout
+    }
+
     override val viewModel by viewModels<RssFavoritesViewModel>()
     private val adapter: RssFavoritesAdapter by lazy {
         RssFavoritesAdapter(requireContext(), this@RssFavoritesFragment)
@@ -44,7 +70,7 @@ class RssFavoritesFragment() : VMBaseFragment<RssFavoritesViewModel>(R.layout.fr
         loadArticles()
     }
 
-    private fun initView() = binding.run {
+    private fun initView() {
         refreshLayout.isEnabled = false
         recyclerView.setEdgeEffectColor(primaryColor)
         recyclerView.layoutManager = run {

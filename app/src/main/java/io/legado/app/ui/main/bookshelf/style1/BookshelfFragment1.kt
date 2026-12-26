@@ -23,7 +23,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.dao.BookShelfDisplay
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
-import io.legado.app.databinding.FragmentBookshelf1Binding
+import io.legado.app.ui.widget.LockableViewPager
 import io.legado.app.help.book.BookGroupHelper
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.config.AppConfig
@@ -60,7 +60,7 @@ import kotlinx.coroutines.withContext
  *
  * 顶栏改为 Compose 的 [BookshelfHeaderBar]：左上角标题（点开底部筛选面板）+ 正下方固定搜索栏。
  */
-class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
+class BookshelfFragment1() : BaseBookshelfFragment(0) {
 
     constructor(position: Int) : this() {
         val bundle = Bundle()
@@ -68,7 +68,40 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         arguments = bundle
     }
 
-    private val binding by viewBinding(FragmentBookshelf1Binding::bind)
+    // 外壳改成代码里建 View（不再用 fragment_bookshelf1.xml）：Compose 顶栏 + 锁定 ViewPager
+    private lateinit var composeBookshelfHeader: androidx.compose.ui.platform.ComposeView
+    private lateinit var viewPagerBookshelf: LockableViewPager
+
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        val root = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
+        }
+        composeBookshelfHeader = androidx.compose.ui.platform.ComposeView(ctx).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        viewPagerBookshelf = LockableViewPager(ctx).apply {
+            // FragmentStatePagerAdapter 要求容器 ViewPager 有稳定 id（原来在 fragment_bookshelf1.xml 里）
+            id = R.id.view_pager_bookshelf
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+        root.addView(composeBookshelfHeader)
+        root.addView(viewPagerBookshelf)
+        return root
+    }
     private val adapter by lazy { TabFragmentPageAdapter(childFragmentManager) }
     private val bookGroups = mutableListOf<BookGroup>()
     private val fragmentMap = hashMapOf<Long, BooksFragment>()
@@ -104,16 +137,16 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     }
 
     private val selectedGroup: BookGroup?
-        get() = bookGroups.getOrNull(binding.viewPagerBookshelf.currentItem)
+        get() = bookGroups.getOrNull(viewPagerBookshelf.currentItem)
 
     private fun initView() {
         initComposeHeader()
         loadAllGroups()
-        binding.viewPagerBookshelf.setEdgeEffectColor(primaryColor)
-        binding.viewPagerBookshelf.offscreenPageLimit = 1
-        binding.viewPagerBookshelf.swipeEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
-        binding.viewPagerBookshelf.adapter = adapter
-        binding.viewPagerBookshelf.addOnPageChangeListener(
+        viewPagerBookshelf.setEdgeEffectColor(primaryColor)
+        viewPagerBookshelf.offscreenPageLimit = 1
+        viewPagerBookshelf.swipeEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
+        viewPagerBookshelf.adapter = adapter
+        viewPagerBookshelf.addOnPageChangeListener(
             object : androidx.viewpager.widget.ViewPager.SimpleOnPageChangeListener() {
                 override fun onPageSelected(position: Int) {
                     if (position !in bookGroups.indices) return
@@ -129,10 +162,10 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     }
 
     private fun initComposeHeader() {
-        binding.composeBookshelfHeader.setViewCompositionStrategy(
+        composeBookshelfHeader.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeBookshelfHeader.setContent {
+        composeBookshelfHeader.setContent {
             val context = LocalContext.current
             val topBarTick = topBarRefreshTick
             val topBarConfig = remember(topBarTick) {
@@ -162,7 +195,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
                     startActivity(Intent(requireContext(), SearchActivity::class.java))
                 },
                 onMoreClick = {
-                    showModernBookshelfMenu(binding.composeBookshelfHeader)
+                    showModernBookshelfMenu(composeBookshelfHeader)
                 }
             )
             if (showFilterSheet) {
@@ -201,7 +234,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
 
     override fun onResume() {
         super.onResume()
-        binding.viewPagerBookshelf.swipeEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
+        viewPagerBookshelf.swipeEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
     }
 
     // ---------------- 筛选 / 计数 ----------------
@@ -303,7 +336,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     }
 
     private fun selectSavedGroup() {
-        binding.viewPagerBookshelf.post {
+        viewPagerBookshelf.post {
             if (bookGroups.isEmpty()) {
                 updateHeaderTitle()
                 refreshHeaderCounts()
@@ -331,7 +364,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     private fun switchToGroup(index: Int) {
         if (index !in bookGroups.indices) return
         currentGroupIndex = index
-        binding.viewPagerBookshelf.setCurrentItem(index, false)
+        viewPagerBookshelf.setCurrentItem(index, false)
         AppConfig.saveTabPosition = index
         fragmentMap[groupId]?.setFilter(filter)
         updateHeaderTitle()
@@ -409,7 +442,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         dismissBookshelfTransientUi()
         structureVersion++
         fragmentMap.clear()
-        binding.viewPagerBookshelf.post {
+        viewPagerBookshelf.post {
             if (!isAdded) return@post
             adapter.notifyDataSetChanged()
             if (bookGroups.any { it.groupId == targetGroupId }) {

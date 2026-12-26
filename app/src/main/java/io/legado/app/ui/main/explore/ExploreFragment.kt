@@ -70,7 +70,6 @@ import io.legado.app.databinding.ItemFilletCompleteTextBinding
 import io.legado.app.databinding.ItemFilletSelectorSingleBinding
 import io.legado.app.databinding.ItemFilletTextBinding
 import io.legado.app.databinding.ItemFindBookBinding
-import io.legado.app.databinding.FragmentExploreBinding
 import io.legado.app.help.CoverDisplayResolver
 import io.legado.app.help.CoverThumbnailCache
 import io.legado.app.help.config.AppConfig
@@ -161,7 +160,7 @@ import kotlin.random.Random
 /**
  * 发现页面
  */
-class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explore),
+class ExploreFragment() : VMBaseFragment<ExploreViewModel>(0),
     MainFragmentInterface,
     ExploreAdapter.CallBack,
     ExploreShowBookCallback {
@@ -175,14 +174,181 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     override val position: Int? get() = arguments?.getInt("position")
 
     override val viewModel by viewModels<ExploreViewModel>()
-    private val binding by viewBinding(FragmentExploreBinding::bind)
+    // 外壳改成代码里建 View（不再用 fragment_explore.xml）
+    private lateinit var rootView: android.view.ViewGroup
+    private lateinit var composeClassicHeader: androidx.compose.ui.platform.ComposeView
+    private lateinit var swipeRefreshLayout: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+    private lateinit var rvDiscoverBooks: androidx.recyclerview.widget.RecyclerView
+    private lateinit var rvFind: io.legado.app.ui.widget.recycler.RecyclerViewAtPager2
+    private lateinit var composeDiscoverBooksView: androidx.compose.ui.platform.ComposeView
+    private lateinit var tvDiscoverEmpty: android.widget.TextView
+    private lateinit var pbDiscoverLoading: android.widget.ProgressBar
+    private lateinit var composeDiscoverySuite: androidx.compose.ui.platform.ComposeView
+    private lateinit var topBar: io.legado.app.ui.widget.MainTopBarView
+    private lateinit var flDiscoverBooks: android.widget.FrameLayout
+    private lateinit var llModernDiscovery: android.widget.FrameLayout
+    private lateinit var tvEmptyMsg: android.widget.TextView
+
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: android.view.ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        val density = resources.displayMetrics.density
+        val column = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+        }
+        rootView = column
+        composeClassicHeader = androidx.compose.ui.platform.ComposeView(ctx).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        swipeRefreshLayout = androidx.swiperefreshlayout.widget.SwipeRefreshLayout(ctx).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+        val content = android.widget.FrameLayout(ctx)
+        swipeRefreshLayout.addView(
+            content,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        llModernDiscovery = android.widget.FrameLayout(ctx).apply {
+            clipChildren = false
+            clipToPadding = false
+            visibility = View.GONE
+        }
+        flDiscoverBooks = android.widget.FrameLayout(ctx).apply {
+            clipToPadding = false
+            val hm = resources.getDimensionPixelSize(R.dimen.bookshelf_tag_bar_margin_horizontal)
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            ).apply {
+                marginStart = hm
+                marginEnd = hm
+            }
+        }
+        rvDiscoverBooks = androidx.recyclerview.widget.RecyclerView(ctx).apply {
+            clipToPadding = false
+            setPadding(0, 0, 0, (14 * density).toInt())
+        }
+        flDiscoverBooks.addView(
+            rvDiscoverBooks,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        composeDiscoverBooksView = androidx.compose.ui.platform.ComposeView(ctx).apply {
+            visibility = View.GONE
+        }
+        flDiscoverBooks.addView(
+            composeDiscoverBooksView,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        tvDiscoverEmpty = android.widget.TextView(ctx).apply {
+            text = ctx.getString(R.string.explore_empty)
+            gravity = android.view.Gravity.CENTER
+            val padding = (24 * density).toInt()
+            setPadding(padding, padding, padding, padding)
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.secondaryText))
+            textSize = 14f
+            visibility = View.GONE
+        }
+        flDiscoverBooks.addView(
+            tvDiscoverEmpty,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER
+            )
+        )
+        pbDiscoverLoading = android.widget.ProgressBar(ctx).apply {
+            visibility = View.GONE
+        }
+        flDiscoverBooks.addView(
+            pbDiscoverLoading,
+            android.widget.FrameLayout.LayoutParams(
+                (28 * density).toInt(),
+                (28 * density).toInt(),
+                android.view.Gravity.CENTER
+            )
+        )
+        llModernDiscovery.addView(
+            flDiscoverBooks,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        topBar = io.legado.app.ui.widget.MainTopBarView(ctx).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        llModernDiscovery.addView(topBar)
+
+        rvFind = io.legado.app.ui.widget.recycler.RecyclerViewAtPager2(ctx).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        composeDiscoverySuite = androidx.compose.ui.platform.ComposeView(ctx).apply {
+            visibility = View.GONE
+        }
+        tvEmptyMsg = android.widget.TextView(ctx).apply {
+            text = ctx.getString(R.string.explore_empty)
+            gravity = android.view.Gravity.CENTER
+            val margin = (16 * density).toInt()
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER
+            ).apply {
+                setMargins(margin, margin, margin, margin)
+            }
+            visibility = View.GONE
+        }
+        content.addView(
+            llModernDiscovery,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        content.addView(rvFind)
+        content.addView(
+            composeDiscoverySuite,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        content.addView(tvEmptyMsg)
+        column.addView(composeClassicHeader)
+        column.addView(swipeRefreshLayout)
+        return column
+    }
+
     private val adapter by lazy { ExploreAdapter(requireContext(), this) }
     private val linearLayoutManager by lazy { LinearLayoutManager(context) }
     private var discoverBookAdapter: RecyclerAdapter<SearchBook, *>? = null
     private var discoverBookLayoutMode = 0
-    private val searchView: SearchView? by lazy {
-        binding.titleBar.findViewById<SearchView?>(R.id.search_view)
-    }
     private val diffItemCallBack = ExploreDiffItemCallBack()
     private val groups = linkedSetOf<String>()
     private var exploreFlowJob: Job? = null
@@ -260,23 +426,22 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private var discoverDefaultFiltersAppliedKey: String? = null
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        setSupportToolbar(binding.titleBar.toolbar)
         discoveryPageMode = AppConfig.discoveryPageMode
         usingModernDiscovery = discoveryPageMode == AppConfig.DISCOVERY_PAGE_MODE_MODERN
         usingSuiteDiscovery = discoveryPageMode == AppConfig.DISCOVERY_PAGE_MODE_SUITE
         discoveryModeLoaded = false
-        binding.swipeRefreshLayout.setColorSchemeColors(accentColor)
-        binding.swipeRefreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
-        binding.swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
-            if (usingModernDiscovery && binding.composeDiscoverBooks.isVisible) {
+        swipeRefreshLayout.setColorSchemeColors(accentColor)
+        swipeRefreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
+        swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
+            if (usingModernDiscovery && composeDiscoverBooksView.isVisible) {
                 composeDiscoverCanScrollBackward
-            } else if (usingSuiteDiscovery && binding.composeDiscoverySuite.isVisible) {
+            } else if (usingSuiteDiscovery && composeDiscoverySuite.isVisible) {
                 composeSuiteCanScrollBackward
             } else {
                 currentDiscoverScrollTarget()?.canScrollVertically(-1) == true
             }
         }
-        binding.swipeRefreshLayout.setOnRefreshListener {
+        swipeRefreshLayout.setOnRefreshListener {
             if (usingModernDiscovery) {
                 if (discoverTagItems.isEmpty()) {
                     refreshModernDiscoverKinds()
@@ -284,31 +449,31 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                     loadDiscoverBooks(reset = true)
                 }
             } else if (usingSuiteDiscovery) {
-                binding.swipeRefreshLayout.isRefreshing = false
+                swipeRefreshLayout.isRefreshing = false
             } else {
                 if (!adapter.refreshExpandedIfNoKinds()) {
                     upExploreData(classicSearchQuery)
                 }
             }
         }
-        binding.topBar.setMode(io.legado.app.ui.widget.MainTopBarView.Mode.DISCOVERY)
-        binding.topBar.setSearchEntryVisible(true)
-        binding.topBar.applyStatusBarPadding(withInitialPadding = true)
+        topBar.setMode(io.legado.app.ui.widget.MainTopBarView.Mode.DISCOVERY)
+        topBar.setSearchEntryVisible(true)
+        topBar.applyStatusBarPadding(withInitialPadding = true)
         // 新版发现的搜索条换成统一的 Compose AppSearchField（跟书架/我的同一套搜索栏样式）
-        binding.topBar.setSearchBarContent {
+        topBar.setSearchBarContent {
             DiscoverySearchField(onClick = { openDiscoverSearch() })
         }
-        binding.topBar.doOnLayout {
+        topBar.doOnLayout {
             updateModernTopBarOverlay()
         }
-        binding.rvFind.clipToPadding = false
-        binding.rvFind.applyMainBottomBarPadding()
-        binding.rvDiscoverBooks.clipToPadding = false
-        binding.rvDiscoverBooks.applyMainBottomBarPadding(withInitialPadding = true)
-        binding.composeDiscoverBooks.setViewCompositionStrategy(
+        rvFind.clipToPadding = false
+        rvFind.applyMainBottomBarPadding()
+        rvDiscoverBooks.clipToPadding = false
+        rvDiscoverBooks.applyMainBottomBarPadding(withInitialPadding = true)
+        composeDiscoverBooksView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeDiscoverBooks.setContent {
+        composeDiscoverBooksView.setContent {
             LegadoComposeTheme {
                 ExploreModernListScreen(
                     books = composeDiscoverBooks,
@@ -336,10 +501,10 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 )
             }
         }
-        binding.composeClassicHeader.setViewCompositionStrategy(
+        composeClassicHeader.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeClassicHeader.setContent {
+        composeClassicHeader.setContent {
             LegadoComposeTheme {
                 val tick = topBarRefreshTick
                 val context = LocalContext.current
@@ -358,10 +523,10 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 )
             }
         }
-        binding.composeDiscoverySuite.setViewCompositionStrategy(
+        composeDiscoverySuite.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeDiscoverySuite.setContent {
+        composeDiscoverySuite.setContent {
             LegadoComposeTheme {
                 val tick = topBarRefreshTick
                 val context = LocalContext.current
@@ -425,16 +590,14 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         discoveryPageMode = mode
         usingModernDiscovery = modern
         usingSuiteDiscovery = suite
-        binding.titleBar.isGone = true
-        binding.composeClassicHeader.isGone = modern || suite
-        binding.topBar.setSourceSearchLayout(modern)
-        binding.llModernDiscovery.isVisible = modern
-        binding.composeDiscoverySuite.isVisible = suite
-        binding.rvFind.isGone = modern || suite
-        binding.tvEmptyMsg.isGone = modern || suite
-        searchView?.isGone = modern || suite
+        composeClassicHeader.isGone = modern || suite
+        topBar.setSourceSearchLayout(modern)
+        llModernDiscovery.isVisible = modern
+        composeDiscoverySuite.isVisible = suite
+        rvFind.isGone = modern || suite
+        tvEmptyMsg.isGone = modern || suite
         if (modern) {
-            binding.topBar.post {
+            topBar.post {
                 updateModernTopBarOverlay()
             }
         }
@@ -459,15 +622,15 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     }
 
     private fun currentDiscoverScrollTarget(): View? {
-        if (usingModernDiscovery && binding.composeDiscoverBooks.isVisible) {
-            return if (composeDiscoverCanScrollBackward) binding.composeDiscoverBooks else null
+        if (usingModernDiscovery && composeDiscoverBooksView.isVisible) {
+            return if (composeDiscoverCanScrollBackward) composeDiscoverBooksView else null
         }
-        if (usingSuiteDiscovery && binding.composeDiscoverySuite.isVisible) {
-            return if (composeSuiteCanScrollBackward) binding.composeDiscoverySuite else null
+        if (usingSuiteDiscovery && composeDiscoverySuite.isVisible) {
+            return if (composeSuiteCanScrollBackward) composeDiscoverySuite else null
         }
         return when {
-            usingModernDiscovery -> binding.rvDiscoverBooks
-            else -> binding.rvFind
+            usingModernDiscovery -> rvDiscoverBooks
+            else -> rvFind
         }
     }
 
@@ -489,12 +652,11 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private fun initClassicMode() {
         if (!oldModeInitialized) {
             oldModeInitialized = true
-            initSearchView()
             initRecyclerView()
             initGroupData()
         }
         if (exploreFlowJob?.isActive != true) {
-            upExploreData(searchView?.query?.toString())
+            upExploreData(classicSearchQuery)
         }
     }
 
@@ -528,7 +690,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         discoverRequestVersion += 1
         discoverLoading = false
         syncDiscoverComposeState()
-        binding.pbDiscoverLoading.gone()
+        pbDiscoverLoading.gone()
         discoverAllTagItems.clear()
         discoverMajorGroups.clear()
         discoverTagItems.clear()
@@ -539,7 +701,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
 
     private fun initSuiteMode() {
         refreshSuiteConfig()
-        binding.swipeRefreshLayout.isRefreshing = false
+        swipeRefreshLayout.isRefreshing = false
     }
 
     private fun stopSuiteMode() {
@@ -1725,25 +1887,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         }
     }
 
-    private fun initSearchView() {
-        val view = searchView ?: return
-        view.applyTint(primaryTextColor)
-        view.isSubmitButtonEnabled = true
-        view.queryHint = getString(R.string.screen_find)
-        view.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                return false
-            }
-
-            override fun onQueryTextChange(newText: String?): Boolean {
-                upExploreData(newText)
-                return false
-            }
-        })
-    }
-
     private fun initDiscoverRecycler() {
-        binding.topBar.tagsBar.setOnTagClickListener { index ->
+        topBar.tagsBar.setOnTagClickListener { index ->
             val item = discoverTagItems.getOrNull(index) ?: return@setOnTagClickListener
             if (item.role == DiscoverTagItem.Role.Toggle) {
                 handleDiscoverToggleTag(index, item)
@@ -1755,16 +1900,16 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             }
             selectDiscoverTag(index, item, selectTab = true)
         }
-        binding.topBar.selectsBar.setOnTagClickListener { index ->
+        topBar.selectsBar.setOnTagClickListener { index ->
             val item = discoverSelectItems.getOrNull(index) ?: return@setOnTagClickListener
             showDiscoverSelectDialog(item)
         }
-        binding.topBar.setOnHeightChangedListener {
+        topBar.setOnHeightChangedListener {
             updateModernTopBarOverlay()
         }
         applyDiscoverBookLayout(force = true)
-        binding.rvDiscoverBooks.setEdgeEffectColor(primaryColor)
-        binding.rvDiscoverBooks.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+        rvDiscoverBooks.setEdgeEffectColor(primaryColor)
+        rvDiscoverBooks.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 super.onScrolled(recyclerView, dx, dy)
                 if (dy > 0 && !recyclerView.canScrollVertically(1)) {
@@ -1777,33 +1922,33 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
 
     private fun updateModernTopBarOverlay() {
         if (!usingModernDiscovery || view == null) return
-        val topSpace = binding.topBar.height
+        val topSpace = topBar.height
         // API>=33:顶栏背景毛玻璃,列表滚到栏下被磨砂;低版本:compose 列表内边距下移并裁剪,不滚到栏下。
-        val canBlur = binding.topBar.supportsBackdropBlur()
+        val canBlur = topBar.supportsBackdropBlur()
         if (modernTopOverlaySpace != topSpace) {
             modernTopOverlaySpace = topSpace
             composeDiscoverTopPadding.intValue = if (canBlur) topSpace else 0
-            binding.composeDiscoverBooks.setPadding(
-                binding.composeDiscoverBooks.paddingLeft,
+            composeDiscoverBooksView.setPadding(
+                composeDiscoverBooksView.paddingLeft,
                 if (canBlur) 0 else topSpace,
-                binding.composeDiscoverBooks.paddingRight,
-                binding.composeDiscoverBooks.paddingBottom
+                composeDiscoverBooksView.paddingRight,
+                composeDiscoverBooksView.paddingBottom
             )
-            binding.rvDiscoverBooks.clipToPadding = true
-            binding.rvDiscoverBooks.setPadding(
-                binding.rvDiscoverBooks.paddingLeft,
+            rvDiscoverBooks.clipToPadding = true
+            rvDiscoverBooks.setPadding(
+                rvDiscoverBooks.paddingLeft,
                 topSpace,
-                binding.rvDiscoverBooks.paddingRight,
-                binding.rvDiscoverBooks.paddingBottom
+                rvDiscoverBooks.paddingRight,
+                rvDiscoverBooks.paddingBottom
             )
-            binding.swipeRefreshLayout.setProgressViewOffset(
+            swipeRefreshLayout.setProgressViewOffset(
                 true,
                 (topSpace - 28.dpToPx()).coerceAtLeast(0),
                 topSpace + 56.dpToPx()
             )
         }
-        binding.topBar.setBackdropBlur(null)
-        binding.topBar.bringToFront()
+        topBar.setBackdropBlur(null)
+        topBar.bringToFront()
     }
 
     private fun applyDiscoverBookLayout(force: Boolean = false) {
@@ -1811,22 +1956,22 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         composeDiscoverLayoutMode.intValue = layoutMode
         composeDiscoverListStyle.intValue = AppConfig.bookshelfListItemStyle
         val useComposeList = layoutMode != 2
-        binding.composeDiscoverBooks.isVisible = useComposeList
-        binding.rvDiscoverBooks.isGone = useComposeList
+        composeDiscoverBooksView.isVisible = useComposeList
+        rvDiscoverBooks.isGone = useComposeList
         applyDiscoverBookContainerMargins(useComposeList)
         if (useComposeList) {
             discoverBookLayoutMode = layoutMode
             discoverBookAdapter = null
-            binding.rvDiscoverBooks.adapter = null
+            rvDiscoverBooks.adapter = null
             syncDiscoverComposeState()
             return
         }
         if (!force && discoverBookLayoutMode == layoutMode && discoverBookAdapter != null) return
         discoverBookLayoutMode = layoutMode
-        binding.rvDiscoverBooks.layoutManager =
+        rvDiscoverBooks.layoutManager =
             StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
         discoverBookAdapter = ExploreShowWaterfallAdapter(requireContext(), this, 2).also { adapter ->
-            binding.rvDiscoverBooks.adapter = adapter
+            rvDiscoverBooks.adapter = adapter
             if (discoverBooks.isNotEmpty()) {
                 adapter.setItems(discoverBooks.toList())
             }
@@ -1835,11 +1980,11 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
 
     private fun applyDiscoverBookContainerMargins(useComposeList: Boolean) {
         val margin = if (useComposeList) 0 else resources.getDimensionPixelSize(R.dimen.bookshelf_tag_bar_margin_horizontal)
-        val params = binding.flDiscoverBooks.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        val params = flDiscoverBooks.layoutParams as? ViewGroup.MarginLayoutParams ?: return
         if (params.marginStart == margin && params.marginEnd == margin) return
         params.marginStart = margin
         params.marginEnd = margin
-        binding.flDiscoverBooks.layoutParams = params
+        flDiscoverBooks.layoutParams = params
     }
 
     private fun syncDiscoverComposeState(forceBooks: Boolean = false) {
@@ -1908,7 +2053,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         discoverHasMore = cache.hasMore
         syncDiscoverComposeState(forceBooks = true)
         discoverBookAdapter?.setItems(discoverBooks.toList())
-        binding.tvDiscoverEmpty.gone()
+        tvDiscoverEmpty.gone()
     }
 
     private fun readModernDiscoverCache(
@@ -2025,41 +2170,41 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     }
 
     private fun bindDiscoverSourceSelector() {
-        binding.topBar.titleText.applyUiTitleTypeface(requireContext())
+        topBar.titleText.applyUiTitleTypeface(requireContext())
         val updateSourceNameWidth = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             updateDiscoverSourceNameWidth()
         }
-        binding.topBar.addOnLayoutChangeListener(updateSourceNameWidth)
-        binding.topBar.post(::updateDiscoverSourceNameWidth)
-        binding.topBar.titleSelect.setOnClickListener {
+        topBar.addOnLayoutChangeListener(updateSourceNameWidth)
+        topBar.post(::updateDiscoverSourceNameWidth)
+        topBar.titleSelect.setOnClickListener {
             showDiscoverSourceMenu()
         }
-        binding.topBar.titleSelect.setOnLongClickListener {
+        topBar.titleSelect.setOnLongClickListener {
             showDiscoverKindsDialog()
             true
         }
-        binding.topBar.primaryBar.setOnTagClickListener { index ->
+        topBar.primaryBar.setOnTagClickListener { index ->
             discoverSources.getOrNull(index)?.let(::selectDiscoverSource)
         }
-        binding.topBar.primaryBar.setOnTagLongClickListener { index ->
+        topBar.primaryBar.setOnTagLongClickListener { index ->
             discoverSources.getOrNull(index)?.let { source ->
                 if (source.bookSourceUrl != selectedDiscoverSourcePart?.bookSourceUrl) {
                     selectDiscoverSource(source)
                 }
-                binding.topBar.post { showDiscoverKindsDialog() }
+                topBar.post { showDiscoverKindsDialog() }
             }
             true
         }
-        binding.topBar.searchEntry.setOnClickListener {
+        topBar.searchEntry.setOnClickListener {
             openDiscoverSearch()
         }
-        binding.topBar.loginButton.setOnClickListener {
+        topBar.loginButton.setOnClickListener {
             openSelectedSourceLogin()
         }
-        binding.topBar.searchButton.setOnClickListener {
+        topBar.searchButton.setOnClickListener {
             openDiscoverSearch()
         }
-        binding.topBar.filterButton.setOnClickListener {
+        topBar.filterButton.setOnClickListener {
             showDiscoverTagFilterMenu()
         }
         updateDiscoverTagFilterButtonState()
@@ -2067,16 +2212,16 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     }
 
     private fun updateDiscoverSourceNameWidth() {
-        val rowWidth = binding.topBar.width
+        val rowWidth = topBar.width
         if (rowWidth <= 0) return
         val actionsWidth = listOf(
-            binding.topBar.searchButton,
-            binding.topBar.filterButton,
-            binding.topBar.loginButton
+            topBar.searchButton,
+            topBar.filterButton,
+            topBar.loginButton
         ).filter { it.isVisible }.sumOf { it.measuredWidth.takeIf { width -> width > 0 } ?: it.layoutParams.width }
         val spacing = 36.dpToPx()
         val maxWidth = (rowWidth - actionsWidth - spacing).coerceIn(96.dpToPx(), 190.dpToPx())
-        binding.topBar.titleText.maxWidth = maxWidth
+        topBar.titleText.maxWidth = maxWidth
     }
 
     private fun openSelectedSourceLogin() {
@@ -2093,18 +2238,18 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
 
     private fun updateDiscoverLoginButtonState() {
         val canLogin = selectedDiscoverSourcePart?.hasLoginUrl == true
-        binding.topBar.loginButton.isEnabled = canLogin
-        binding.topBar.loginButton.alpha = if (canLogin) 1f else 0.45f
+        topBar.loginButton.isEnabled = canLogin
+        topBar.loginButton.alpha = if (canLogin) 1f else 0.45f
     }
 
     private fun updateDiscoverSearchButtonState() {
         val canSearch = !selectedDiscoverSource?.searchUrl.isNullOrBlank()
-        binding.topBar.searchButton.isVisible = false
-        binding.topBar.searchButton.isEnabled = canSearch
-        binding.topBar.searchButton.alpha = if (canSearch) 1f else 0.45f
-        binding.topBar.searchEntry.isEnabled = canSearch
-        binding.topBar.searchEntry.alpha = if (canSearch) 1f else 0.58f
-        binding.topBar.post(::updateDiscoverSourceNameWidth)
+        topBar.searchButton.isVisible = false
+        topBar.searchButton.isEnabled = canSearch
+        topBar.searchButton.alpha = if (canSearch) 1f else 0.45f
+        topBar.searchEntry.isEnabled = canSearch
+        topBar.searchEntry.alpha = if (canSearch) 1f else 0.58f
+        topBar.post(::updateDiscoverSourceNameWidth)
     }
 
     private fun openDiscoverSearch() {
@@ -2142,13 +2287,13 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                         selectedDiscoverMajorGroup = null
                         clearDiscoverBooksToEmpty(getString(R.string.explore_empty))
                         renderDiscoverTags(emptyList(), -1)
-                        binding.topBar.setTitle(getString(R.string.explore_empty))
-                        binding.topBar.setSearchHint(getString(R.string.search_book_key))
+                        topBar.setTitle(getString(R.string.explore_empty))
+                        topBar.setSearchHint(getString(R.string.search_book_key))
                         renderDiscoverSourceSelector()
                         updateDiscoverLoginButtonState()
                         updateDiscoverSearchButtonState()
                         updateDiscoverTagFilterButtonState()
-                        binding.pbDiscoverLoading.gone()
+                        pbDiscoverLoading.gone()
                         return@collect
                     }
                     val keepSource = selectedDiscoverSourcePart?.bookSourceUrl
@@ -2417,7 +2562,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         } else {
             discoverCurrentUrl = url
             AppConfig.rememberModernDiscoveryTagUrl(source.bookSourceUrl, url)
-            binding.topBar.tagsBar.setSelectedIndex(-1, smooth = false)
+            topBar.tagsBar.setSelectedIndex(-1, smooth = false)
             loadDiscoverBooks(reset = true)
         }
     }
@@ -2829,7 +2974,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         discoverLoadJob?.cancel()
         discoverLoadJob = null
         discoverLoading = false
-        binding.pbDiscoverLoading.gone()
+        pbDiscoverLoading.gone()
         discoverCurrentUrl = AppConfig.modernDiscoveryTagUrl(source.bookSourceUrl)
         discoverBooks.clear()
         syncDiscoverComposeState()
@@ -2840,7 +2985,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             sourceVersion = currentSourceVersion,
             clearOnMiss = false
         )
-        binding.tvDiscoverEmpty.gone()
+        tvDiscoverEmpty.gone()
         discoverAllTagItems.clear()
         discoverMajorGroups.clear()
         discoverSelectItems.clear()
@@ -2866,20 +3011,20 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private fun updateDiscoverSourceTitle() {
         val name = selectedDiscoverSourcePart?.bookSourceName
             ?: getString(R.string.discovery)
-        binding.topBar.setTitle(name)
-        binding.topBar.setSearchHint(getString(R.string.search))
+        topBar.setTitle(name)
+        topBar.setSearchHint(getString(R.string.search))
         renderDiscoverSourceSelector()
-        binding.topBar.post(::updateDiscoverSourceNameWidth)
+        topBar.post(::updateDiscoverSourceNameWidth)
     }
 
     private fun renderDiscoverSourceSelector() {
         // 书源选择收到标题行里（点标题 → 弹窗切换），不再用横向 chips 左右滑
-        binding.topBar.setPrimaryItems(emptyList(), -1)
+        topBar.setPrimaryItems(emptyList(), -1)
     }
 
     private fun refreshModernDiscoverKinds() {
         val source = selectedDiscoverSource ?: run {
-            binding.swipeRefreshLayout.isRefreshing = false
+            swipeRefreshLayout.isRefreshing = false
             return
         }
         discoverActionJob?.cancel()
@@ -2893,7 +3038,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 AppLog.put("刷新发现分类失败", it)
                 context?.toastOnUi(it.localizedMessage ?: getString(R.string.unknown_error))
             }
-            binding.swipeRefreshLayout.isRefreshing = false
+            swipeRefreshLayout.isRefreshing = false
         }
     }
 
@@ -3222,9 +3367,9 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
 
     private fun updateDiscoverTagFilterButtonState() {
         val enabled = discoverMajorGroups.size > 1
-        binding.topBar.filterButton.isVisible = enabled
-        binding.topBar.filterButton.isEnabled = enabled
-        binding.topBar.filterButton.alpha = if (enabled) 1f else 0.45f
+        topBar.filterButton.isVisible = enabled
+        topBar.filterButton.isEnabled = enabled
+        topBar.filterButton.alpha = if (enabled) 1f else 0.45f
     }
 
     private fun showDiscoverTagFilterMenu() {
@@ -3245,7 +3390,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             }
         }
         tagFilterPopup = ModernActionPopup.show(
-            binding.topBar.filterButton,
+            topBar.filterButton,
             actions,
             tagFilterPopup
         )
@@ -3255,22 +3400,22 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         discoverTagItems.clear()
         discoverTagItems.addAll(items)
         if (items.isEmpty()) {
-            binding.topBar.showTags(false)
+            topBar.showTags(false)
             selectedDiscoverTagIndex = -1
             selectedDiscoverUrlIndex = -1
-            binding.topBar.tagsBar.submitItems(emptyList(), -1)
+            topBar.tagsBar.submitItems(emptyList(), -1)
             syncComposeDiscoverTags()
             return
         }
         // 分类标签不再放进顶栏（顶栏高度要跟其它页一致）；改由内容区顶部渲染，上滑跟着列表滚走
-        binding.topBar.showTags(false)
+        topBar.showTags(false)
         selectedDiscoverTagIndex = selectedIndex.coerceIn(-1, items.lastIndex)
         selectedDiscoverUrlIndex = if (selectedDiscoverTagIndex in items.indices && !items[selectedDiscoverTagIndex].isButton) {
             selectedDiscoverTagIndex
         } else {
             items.indexOfFirst { !it.isButton && !it.kind.url.isNullOrBlank() }
         }
-        binding.topBar.tagsBar.submitItems(
+        topBar.tagsBar.submitItems(
             items.map { RoundedTagBarView.Item(it.text, if (it.isButton) 0.9f else 1f) },
             selectedDiscoverTagIndex
         )
@@ -3304,27 +3449,27 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         composeDiscoverSelectLabels.clear()
         composeDiscoverSelectLabels.addAll(items.map { "${it.text}: ${currentDiscoverSelectValue(it)}" })
         if (items.isEmpty()) {
-            binding.topBar.showSelects(false)
-            binding.topBar.selectsBar.submitItems(emptyList(), -1)
+            topBar.showSelects(false)
+            topBar.selectsBar.submitItems(emptyList(), -1)
             return
         }
         // 频道选择（GlobalSelect）同样挪去内容区，顶栏里不再画这两行
-        binding.topBar.showSelects(false)
-        binding.topBar.selectsBar.submitItems(
+        topBar.showSelects(false)
+        topBar.selectsBar.submitItems(
             composeDiscoverSelectLabels.map { RoundedTagBarView.Item(it, 1f) },
             -1
         )
     }
 
     private fun applyDiscoverDefaultFilterExpansionOnce() {
-        if (!usingModernDiscovery || !binding.topBar.isRegularStyle()) return
+        if (!usingModernDiscovery || !topBar.isRegularStyle()) return
         val config = TopBarConfig.currentConfig(requireContext(), AppConfig.isNightTheme)
         if (!config.expandFiltersByDefault) return
         if (discoverSelectItems.isEmpty() && discoverTagItems.isEmpty()) return
         val key = "${TopBarConfig.currentSignature(AppConfig.isNightTheme)}|${selectedDiscoverSourcePart?.bookSourceUrl.orEmpty()}"
         if (discoverDefaultFiltersAppliedKey == key) return
         discoverDefaultFiltersAppliedKey = key
-        binding.topBar.setFiltersExpanded(true)
+        topBar.setFiltersExpanded(true)
     }
 
     private fun currentDiscoverSelectValue(item: DiscoverTagItem): String {
@@ -3370,7 +3515,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
 
     private fun selectDiscoverTabByCode(index: Int, smooth: Boolean) {
         if (index !in discoverTagItems.indices) return
-        binding.topBar.tagsBar.setSelectedIndex(index, smooth)
+        topBar.tagsBar.setSelectedIndex(index, smooth)
         composeDiscoverTagSelected.intValue = index
     }
 
@@ -3402,7 +3547,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             || actionLower.contains("startbrowser(")
         discoverActionJob?.cancel()
         discoverActionJob = viewLifecycleOwner.lifecycleScope.launch {
-            binding.pbDiscoverLoading.visible()
+            pbDiscoverLoading.visible()
             val result = withContext(IO) {
                 kotlin.runCatching {
                     var handledByAction = false
@@ -3436,7 +3581,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                                     ?: selectedDiscoverSource?.bookSourceUrl
                                     ?: source.bookSourceUrl
                                 val targetTitle = title ?: item.text
-                                binding.root.post {
+                                rootView.post {
                                     openExplore(targetSourceUrl, targetTitle, targetUrl)
                                 }
                                 return true
@@ -3458,7 +3603,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                     }
                 }
             }
-            binding.pbDiscoverLoading.gone()
+            pbDiscoverLoading.gone()
             if (!isAdded) return@launch
             result.onSuccess { kinds ->
                 if (kinds == null) {
@@ -3506,16 +3651,16 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         discoverLoadJob?.cancel()
         discoverLoadJob = null
         discoverLoading = false
-        binding.swipeRefreshLayout.isRefreshing = false
-        binding.pbDiscoverLoading.gone()
+        swipeRefreshLayout.isRefreshing = false
+        pbDiscoverLoading.gone()
         discoverCurrentUrl = null
         discoverHasMore = false
         discoverPage = 1
         discoverBooks.clear()
         syncDiscoverComposeState()
         discoverBookAdapter?.clearItems()
-        binding.tvDiscoverEmpty.text = message
-        binding.tvDiscoverEmpty.visible()
+        tvDiscoverEmpty.text = message
+        tvDiscoverEmpty.visible()
     }
 
     private fun loadDiscoverBooks(reset: Boolean) {
@@ -3552,12 +3697,12 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                     syncDiscoverComposeState(forceBooks = true)
                     discoverBookAdapter?.clearItems()
                 }
-                binding.tvDiscoverEmpty.gone()
+                tvDiscoverEmpty.gone()
             }
             val pageToLoad = if (reset) 1 else discoverPage
             discoverLoading = true
             syncDiscoverComposeState()
-            binding.pbDiscoverLoading.visible()
+            pbDiscoverLoading.visible()
             try {
                 val newBooks = withContext(IO) {
                     WebBook.exploreBookAwait(
@@ -3573,8 +3718,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 if (newBooks.isEmpty()) {
                     discoverHasMore = false
                     if (discoverBooks.isEmpty()) {
-                        binding.tvDiscoverEmpty.text = getString(R.string.explore_empty)
-                        binding.tvDiscoverEmpty.visible()
+                        tvDiscoverEmpty.text = getString(R.string.explore_empty)
+                        tvDiscoverEmpty.visible()
                     }
                 } else {
                     val oldSize = discoverBooks.size
@@ -3593,7 +3738,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                     }
                     syncDiscoverComposeState()
                     discoverBookAdapter?.setItems(discoverBooks.toList())
-                    binding.tvDiscoverEmpty.gone()
+                    tvDiscoverEmpty.gone()
                     saveModernDiscoverCacheAsync(
                         sourceUrl = sourceUrl,
                         tagUrl = url,
@@ -3618,13 +3763,13 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 }
                 AppLog.put("发现页面加载失败", e)
                 if (discoverBooks.isEmpty()) {
-                    binding.tvDiscoverEmpty.text = e.localizedMessage ?: getString(R.string.unknown_error)
-                    binding.tvDiscoverEmpty.visible()
+                    tvDiscoverEmpty.text = e.localizedMessage ?: getString(R.string.unknown_error)
+                    tvDiscoverEmpty.visible()
                 }
             } finally {
                 if (isAdded && requestVersion == discoverRequestVersion && url == discoverCurrentUrl) {
-                    binding.pbDiscoverLoading.gone()
-                    binding.swipeRefreshLayout.isRefreshing = false
+                    pbDiscoverLoading.gone()
+                    swipeRefreshLayout.isRefreshing = false
                     discoverLoading = false
                     syncDiscoverComposeState()
                 }
@@ -3633,15 +3778,15 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     }
 
     private fun initRecyclerView() {
-        binding.rvFind.setEdgeEffectColor(primaryColor)
-        binding.rvFind.layoutManager = linearLayoutManager
-        binding.rvFind.adapter = adapter
+        rvFind.setEdgeEffectColor(primaryColor)
+        rvFind.layoutManager = linearLayoutManager
+        rvFind.adapter = adapter
         adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
 
             override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
                 super.onItemRangeInserted(positionStart, itemCount)
                 if (positionStart == 0) {
-                    binding.rvFind.scrollToPosition(0)
+                    rvFind.scrollToPosition(0)
                 }
             }
         })
@@ -3690,8 +3835,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             ).catch {
                 AppLog.put("发现页面更新数据出错", it)
             }.conflate().flowOn(IO).collect {
-                binding.swipeRefreshLayout.isRefreshing = false
-                binding.tvEmptyMsg.isGone = it.isNotEmpty() || classicSearchQuery.isNotEmpty()
+                swipeRefreshLayout.isRefreshing = false
+                tvEmptyMsg.isGone = it.isNotEmpty() || classicSearchQuery.isNotEmpty()
                 adapter.setItems(it, diffItemCallBack)
                 delay(DISCOVERY_CLASSIC_FLOW_COALESCE_DELAY_MS)
             }
@@ -3717,15 +3862,14 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     override fun onPause() {
         if (!usingModernDiscovery && !usingSuiteDiscovery) {
             adapter.upResumed(false)
-            searchView?.clearFocus()
             adapter.onPause()
         }
         if (usingModernDiscovery) {
             discoverLoadJob?.cancel()
             discoverLoadJob = null
             discoverLoading = false
-            binding.pbDiscoverLoading.gone()
-            binding.swipeRefreshLayout.isRefreshing = false
+            pbDiscoverLoading.gone()
+            swipeRefreshLayout.isRefreshing = false
             discoverRequestVersion += 1
             syncDiscoverComposeState()
         }
@@ -3733,7 +3877,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             saveCurrentSuiteSnapshot()
             suiteLoadJob?.cancel()
             suiteLoadJob = null
-            binding.swipeRefreshLayout.isRefreshing = false
+            swipeRefreshLayout.isRefreshing = false
         }
         WebViewPool.scheduleDestroyScope(WebViewPool.Scope.DISCOVERY)
         super.onPause()
@@ -3782,7 +3926,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     }
 
     override fun scrollTo(pos: Int) {
-        (binding.rvFind.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, 0)
+        (rvFind.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, 0)
     }
 
     override fun openExplore(sourceUrl: String, title: String, exploreUrl: String?) {
@@ -3859,7 +4003,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         val updated = item.copy(text = resolveDiscoverToggleText(item.kind, next).limitDiscoverText(8))
         if (index in discoverTagItems.indices) {
             discoverTagItems[index] = updated
-            binding.topBar.tagsBar.submitItems(
+            topBar.tagsBar.submitItems(
                 discoverTagItems.map { RoundedTagBarView.Item(it.text, if (it.isButton) 0.9f else 1f) },
                 selectedDiscoverTagIndex
             )
@@ -3903,15 +4047,15 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
 
     fun compressExplore() {
         if (usingModernDiscovery) {
-            if (binding.composeDiscoverBooks.isVisible) {
+            if (composeDiscoverBooksView.isVisible) {
                 composeDiscoverScrollToTopSignal.intValue++
                 return
             }
-            if (binding.rvDiscoverBooks.canScrollVertically(-1)) {
+            if (rvDiscoverBooks.canScrollVertically(-1)) {
                 if (AppConfig.isEInkMode) {
-                    binding.rvDiscoverBooks.scrollToPosition(0)
+                    rvDiscoverBooks.scrollToPosition(0)
                 } else {
-                    binding.rvDiscoverBooks.smoothScrollToPosition(0)
+                    rvDiscoverBooks.smoothScrollToPosition(0)
                 }
             }
             return
@@ -3922,9 +4066,9 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         }
         if (!adapter.compressExplore()) {
             if (AppConfig.isEInkMode) {
-                binding.rvFind.scrollToPosition(0)
+                rvFind.scrollToPosition(0)
             } else {
-                binding.rvFind.smoothScrollToPosition(0)
+                rvFind.smoothScrollToPosition(0)
             }
         }
     }

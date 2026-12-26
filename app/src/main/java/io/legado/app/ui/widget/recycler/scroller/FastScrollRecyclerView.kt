@@ -32,7 +32,13 @@ class FastScrollRecyclerView : RecyclerView {
     }
 
     private fun layout(context: Context, attrs: AttributeSet?) {
-        mFastScroller = FastScroller(context, attrs)
+        // 代码里 new 出来的（attrs 为 null）走 FastScroller(context)；
+        // 否则 FastScroller 的 attrs 构造会 generateLayoutParams(null) 爆 layout_width 缺失
+        mFastScroller = if (attrs == null) {
+            FastScroller(context)
+        } else {
+            FastScroller(context, attrs)
+        }
         mFastScroller.id = R.id.fast_scroller
     }
 

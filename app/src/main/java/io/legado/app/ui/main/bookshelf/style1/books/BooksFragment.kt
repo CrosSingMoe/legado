@@ -3,7 +3,13 @@ package io.legado.app.ui.main.bookshelf.style1.books
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.compose.ui.platform.ComposeView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -36,7 +42,6 @@ import io.legado.app.data.appDb
 import io.legado.app.data.dao.BookShelfDisplay
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
-import io.legado.app.databinding.FragmentBooksBinding
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.book.isLocal
@@ -93,7 +98,7 @@ import kotlinx.coroutines.withContext
 /**
  * 书架界面
  */
-class BooksFragment() : BaseFragment(R.layout.fragment_books) {
+class BooksFragment() : BaseFragment(0) {
 
     constructor(position: Int, group: BookGroup) : this() {
         val bundle = Bundle()
@@ -105,7 +110,49 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
         arguments = bundle
     }
 
-    private val binding by viewBinding(FragmentBooksBinding::bind)
+    // 外壳改成代码里建 View（不再用 fragment_books.xml）：FrameLayout + SwipeRefresh + ComposeView + 空提示
+    private lateinit var rootView: FrameLayout
+    private lateinit var refreshLayout: SwipeRefreshLayout
+    private lateinit var composeBookshelf: ComposeView
+    private lateinit var tvEmptyMsg: TextView
+
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        rootView = FrameLayout(ctx)
+        refreshLayout = SwipeRefreshLayout(ctx).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        composeBookshelf = ComposeView(ctx).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        refreshLayout.addView(composeBookshelf)
+        rootView.addView(refreshLayout)
+        tvEmptyMsg = TextView(ctx).apply {
+            text = ctx.getString(R.string.bookshelf_empty)
+            gravity = Gravity.CENTER
+            val margin = (16 * resources.displayMetrics.density).toInt()
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            ).apply {
+                setMargins(margin, margin, margin, margin)
+            }
+            visibility = View.GONE
+        }
+        rootView.addView(tvEmptyMsg)
+        return rootView
+    }
     private val activityViewModel by activityViewModels<MainViewModel>()
     /** 视图（0 列表 / 1 紧凑列表 / 2 网格）；列数按横竖屏另取，见 [BookshelfGridSettings]。 */
     private val bookshelfView get() = BookshelfGridSettings.view()
@@ -147,7 +194,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
             bookSort = it.getInt("bookSort", 0)
             enableRefresh = it.getBoolean("enableRefresh", true)
             onlyUpdateRead = it.getBoolean("onlyUpdateRead", false)
-            binding.refreshLayout.isEnabled = enableRefresh
+            refreshLayout.isEnabled = enableRefresh
         }
         initViews()
         upRecyclerData()
@@ -157,19 +204,19 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
         super.onResume()
         if (scrollToTopWhenReturnFromRead) {
             scrollToTopWhenReturnFromRead = false
-            binding.root.post {
+            rootView.post {
                 scrollBookshelfToTop(immediate = true)
             }
         }
     }
 
     private fun initViews() {
-        binding.composeBookshelf.isGone = false
+        composeBookshelf.isGone = false
         bindRefreshScrollCallback()
         applyTopOverlaySpace()
-        binding.refreshLayout.setColorSchemeColors(accentColor)
-        binding.refreshLayout.setOnRefreshListener {
-            binding.refreshLayout.isRefreshing = false
+        refreshLayout.setColorSchemeColors(accentColor)
+        refreshLayout.setOnRefreshListener {
+            refreshLayout.isRefreshing = false
             activityViewModel.upToc(getBooks(), onlyUpdateRead)
         }
         initComposeBookshelf()
@@ -177,14 +224,14 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
     }
 
     private fun bindRefreshScrollCallback() {
-        binding.refreshLayout.setOnChildScrollUpCallback { _, _ -> composeCanScrollBackward }
+        refreshLayout.setOnChildScrollUpCallback { _, _ -> composeCanScrollBackward }
     }
 
     private fun initComposeBookshelf() {
-        binding.composeBookshelf.setViewCompositionStrategy(
+        composeBookshelf.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeBookshelf.setContent {
+        composeBookshelf.setContent {
             if (useComposeGrid) {
                 BookshelfGridContent()
             } else {
@@ -369,18 +416,18 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
     private fun applyTopOverlaySpace() {
         if (view == null) return
         if (topOverlayEnabled) {
-            binding.refreshLayout.setProgressViewOffset(
+            refreshLayout.setProgressViewOffset(
                 true,
                 (topOverlaySpace - 28.dpToPx()).coerceAtLeast(0),
                 topOverlaySpace + 56.dpToPx()
             )
         } else {
-            binding.refreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
+            refreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
         }
     }
 
     fun upBookSort(sort: Int) {
-        binding.root.post {
+        rootView.post {
             arguments?.putInt("bookSort", sort)
             bookSort = sort
             upRecyclerData()
@@ -389,7 +436,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
 
     fun setEnableRefresh(enable: Boolean) {
         enableRefresh = enable
-        binding.refreshLayout.isEnabled = enable
+        refreshLayout.isEnabled = enable
     }
 
     /** 新的组合筛选（标签/阅读状态/来源/分类/作者 + QuickFilter） */
@@ -446,8 +493,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
                 (parentFragment as? io.legado.app.ui.main.bookshelf.style1.BookshelfFragment1)
                     ?.onShelfDisplaysChanged(groupId, allBooks)
                 itemCount = list.size
-                binding.tvEmptyMsg.isGone = itemCount > 0
-                binding.refreshLayout.isEnabled = enableRefresh && itemCount > 0
+                tvEmptyMsg.isGone = itemCount > 0
+                refreshLayout.isEnabled = enableRefresh && itemCount > 0
                 composeItems = items
                 saveComposeSnapshot(snapshotKey, items)
                 delay(100)
@@ -570,8 +617,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
                 itemCount / spanCount + 1
             }
         }
-        binding.tvEmptyMsg.isGone = itemCount > 0
-        binding.refreshLayout.isEnabled = enableRefresh && itemCount > 0
+        tvEmptyMsg.isGone = itemCount > 0
+        refreshLayout.isEnabled = enableRefresh && itemCount > 0
     }
 
     private fun saveComposeSnapshot(

@@ -29,7 +29,7 @@ class RssSourceEditRootBinding(val context: Context) : ViewBinding {
     val cbIsEnablePreload: AppCompatCheckBox
     val spType: AppCompatSpinner
     val lyType: AppCompatSpinner
-    val tabLayout: TabLayout
+    val tabLayout: androidx.compose.ui.platform.ComposeView
     val recyclerView: RecyclerView
 
     init {
@@ -97,14 +97,11 @@ class RssSourceEditRootBinding(val context: Context) : ViewBinding {
             addView(row2)
         })
 
-        tabLayout = TabLayout(ctx).apply {
+        // ---------- Tab（Compose 胶囊页签，跟书源编辑页的 AppRuleTabRow 同款） ----------
+        tabLayout = androidx.compose.ui.platform.ComposeView(ctx).apply {
             id = R.id.tab_layout
-            setBackgroundColor(
-                androidx.core.content.ContextCompat.getColor(ctx, R.color.background)
-            )
-            elevation = dp(ctx, 3).toFloat()
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 36)
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
         root.addView(tabLayout)
