@@ -154,6 +154,38 @@ private fun TipConfigContent(
     onShowTipDividerColorPicker: () -> Unit,
     onColorChanged: () -> Unit
 ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 560.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(ReaderSheetDefaults.SectionGap)
+    ) {
+        TipConfigSections(
+            style = style,
+            colorRefreshTick = colorRefreshTick,
+            section = section,
+            onShowAdvancedTitleConfig = onShowAdvancedTitleConfig,
+            onShowSelector = onShowSelector,
+            onShowTipColorPicker = onShowTipColorPicker,
+            onShowTipDividerColorPicker = onShowTipDividerColorPicker,
+            onColorChanged = onColorChanged
+        )
+    }
+}
+
+/** 标题 / 页眉页脚设置本体：既给弹窗用，也给阅读界面设置的折叠区内嵌用（不带滚动容器）。 */
+@Composable
+internal fun TipConfigSections(
+    style: AppDialogStyle,
+    colorRefreshTick: Int,
+    section: Int,
+    onShowAdvancedTitleConfig: () -> Unit,
+    onShowSelector: (String, List<String>, (Int) -> Unit) -> Unit,
+    onShowTipColorPicker: () -> Unit,
+    onShowTipDividerColorPicker: () -> Unit,
+    onColorChanged: () -> Unit
+) {
     val context = LocalContext.current
     val miuixPalette = style.toMiuixPalette()
     val directEpub = ReadBook.book?.usesDirectReader == true
@@ -240,11 +272,8 @@ private fun TipConfigContent(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 560.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(ReaderSheetDefaults.SectionGap)
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // Publisher/generated document headings belong to the Direct document.
         if (!directEpub && section != TipConfigDialog.SECTION_HEADER_FOOTER) TipSection(style = style) {

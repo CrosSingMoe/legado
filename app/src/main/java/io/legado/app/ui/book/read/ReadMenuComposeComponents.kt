@@ -3,6 +3,12 @@ package io.legado.app.ui.book.read
 import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.compose.foundation.background
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +66,7 @@ import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.dpToPx
+import kotlin.math.roundToInt
 
 private const val MENU_BUTTONS_PER_PAGE = 4
 private val READ_MENU_BUTTON_MIN_HEIGHT = 52.dp
@@ -138,7 +145,7 @@ fun ReadMenuTitleBar(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = style.surface,
+        color = Color.Transparent,
         contentColor = style.primaryText,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
@@ -316,7 +323,7 @@ fun ReadMenuActionBar(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = style.surface,
+        color = Color.Transparent,
         contentColor = style.primaryText,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
@@ -452,14 +459,72 @@ fun ReadMenuSeekBarRow(
     onNextClick: () -> Unit,
     onSeekStart: () -> Unit,
     onSeekStop: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showBrightnessButton: Boolean = false,
+    brightness: Int = 0,
+    isAutoBrightness: Boolean = false,
+    onAutoClick: () -> Unit = {},
+    onBrightnessChange: (Int) -> Unit = {},
+    onBrightnessStop: (Int) -> Unit = {}
 ) {
+    var showBrightnessPopup by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (showBrightnessButton) {
+            Box {
+                val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
+                val popupProvider = remember(gapPx) {
+                    object : androidx.compose.ui.window.PopupPositionProvider {
+                        override fun calculatePosition(
+                            anchorBounds: androidx.compose.ui.unit.IntRect,
+                            windowSize: androidx.compose.ui.unit.IntSize,
+                            layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                            popupContentSize: androidx.compose.ui.unit.IntSize
+                        ): androidx.compose.ui.unit.IntOffset {
+                            val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
+                                .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                            val y = (anchorBounds.top - popupContentSize.height - gapPx)
+                                .coerceAtLeast(0)
+                            return androidx.compose.ui.unit.IntOffset(x, y)
+                        }
+                    }
+                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_brightness_auto),
+                    contentDescription = "亮度",
+                    tint = if (showBrightnessPopup || isAutoBrightness) style.accent else style.primaryText,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClick = { showBrightnessPopup = !showBrightnessPopup }
+                        )
+                )
+                if (showBrightnessPopup) {
+                    androidx.compose.ui.window.Popup(
+                        popupPositionProvider = popupProvider,
+                        onDismissRequest = { showBrightnessPopup = false },
+                        properties = androidx.compose.ui.window.PopupProperties(focusable = true)
+                    ) {
+                        BrightnessVerticalSlider(
+                            brightness = brightness,
+                            isAuto = isAutoBrightness,
+                            style = style,
+                            onChange = onBrightnessChange,
+                            onStop = onBrightnessStop,
+                            onAutoClick = onAutoClick
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+        }
         // 上一章图标
         Icon(
             painter = painterResource(R.drawable.ic_skip_previous),
@@ -489,7 +554,8 @@ fun ReadMenuSeekBarRow(
             modifier = Modifier.weight(1f),
             trackHeight = 28.dp,
             thumbSize = 22.dp,
-            endpointWidth = 24.dp
+            endpointWidth = 24.dp,
+            borderColor = style.stroke
         )
 
         Spacer(modifier = Modifier.width(10.dp))
@@ -512,60 +578,106 @@ fun ReadMenuSeekBarRow(
 }
 
 @Composable
-fun ReadMenuBrightnessRow(
+private fun BrightnessVerticalSlider(
     brightness: Int,
     isAuto: Boolean,
-    showBrightnessView: Boolean,
     style: AppDialogStyle,
-    onAutoClick: () -> Unit,
-    onBrightnessChange: (Int) -> Unit,
-    onBrightnessStop: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    onChange: (Int) -> Unit,
+    onStop: (Int) -> Unit,
+    onAutoClick: () -> Unit
 ) {
-    if (!showBrightnessView) return
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically
+    var localBrightness by remember { mutableIntStateOf(brightness) }
+    LaunchedEffect(brightness) { localBrightness = brightness }
+    val shape = RoundedCornerShape(style.panelRadius)
+    Column(
+        modifier = Modifier
+            .clip(shape)
+            .background(style.surface)
+            .border(
+                androidx.compose.foundation.BorderStroke(
+                    io.legado.app.lib.theme.AppSurfaceTokens.BorderWidthDp.dp,
+                    style.stroke
+                ),
+                shape
+            )
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 自动按钮（左侧图标）
+        BoxWithConstraints(
+            modifier = Modifier
+                .width(30.dp)
+                .height(150.dp)
+                .clip(CircleShape)
+                .background(style.fieldSurface)
+                .border(
+                    androidx.compose.foundation.BorderStroke(
+                        io.legado.app.lib.theme.AppSurfaceTokens.BorderWidthDp.dp,
+                        style.stroke
+                    ),
+                    CircleShape
+                )
+                .pointerInput(isAuto) {
+                    if (isAuto) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        fun applyAt(y: Float) {
+                            val fraction = 1f - (y / size.height).coerceIn(0f, 1f)
+                            val value = (fraction * 255f).roundToInt().coerceIn(0, 255)
+                            localBrightness = value
+                            onChange(value)
+                        }
+                        applyAt(down.position.y)
+                        drag(down.id) { change ->
+                            applyAt(change.position.y)
+                            change.consume()
+                        }
+                        onStop(localBrightness)
+                    }
+                }
+        ) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val padPx = with(density) { 8.dp.toPx() }
+            val thumbPx = with(density) { 22.dp.toPx() }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(style.stroke.copy(alpha = 0.35f))
+                )
+            }
+            val maxOffset = (constraints.maxHeight - padPx * 2 - thumbPx).coerceAtLeast(0f)
+            val fraction = localBrightness.coerceIn(0, 255) / 255f
+            val offsetY = with(density) { (padPx + (1f - fraction) * maxOffset).toDp() }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = offsetY)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(style.accent)
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
         Icon(
             painter = painterResource(R.drawable.ic_brightness_auto),
             contentDescription = "自动亮度",
             tint = if (isAuto) style.accent else style.secondaryText,
             modifier = Modifier
-                .size(26.dp)
+                .size(24.dp)
+                .clip(CircleShape)
                 .clickable(
                     interactionSource = null,
                     indication = null,
                     onClick = onAutoClick
                 )
         )
-
-        Spacer(modifier = Modifier.width(10.dp))
-
-        // 亮度滑块
-        var localBrightness by remember { mutableIntStateOf(brightness) }
-        LaunchedEffect(brightness) { localBrightness = brightness }
-        AppThemedStepperSlider(
-            value = localBrightness,
-            range = 0..255,
-            onValueChange = {
-                localBrightness = it
-                onBrightnessChange(it)
-            },
-            onValueChangeFinished = { onBrightnessStop(localBrightness) },
-            palette = style.toMiuixPalette(),
-            enabled = !isAuto,
-            modifier = Modifier.weight(1f),
-            trackHeight = 28.dp,
-            thumbSize = 22.dp,
-            endpointWidth = 24.dp
-        )
-
-        // 右侧占位（和进度条的下一章图标等宽）
-        Spacer(modifier = Modifier.width(36.dp))
     }
 }
 

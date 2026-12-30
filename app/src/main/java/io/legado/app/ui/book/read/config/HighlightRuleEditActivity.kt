@@ -810,8 +810,16 @@ class HighlightRuleEditActivity : BaseActivity<ComposeRootBinding>(), ColorPicke
                 withContext(Dispatchers.IO) {
                     val updated = value.copy(importWarning = warnings.joinToString("；"))
                     val id = editingId
-                    if (id == null) HighlightRules.store.put(updated)
-                    else HighlightRules.store.update(id) { updated }
+                    if (id == null) {
+                        HighlightRules.store.put(updated)
+                        io.legado.app.help.config.LayoutProfileStore.setHighlightBaseline(updated.id, updated.enabled)
+                    } else {
+                        val old = HighlightRules.store.all().firstOrNull { it.id == id }
+                        HighlightRules.store.update(id) { updated }
+                        if (old == null || old.enabled != updated.enabled) {
+                            io.legado.app.help.config.LayoutProfileStore.setHighlightBaseline(updated.id, updated.enabled)
+                        }
+                    }
                 }
                 setResult(RESULT_OK)
                 finish()

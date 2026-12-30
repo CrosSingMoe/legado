@@ -1315,14 +1315,12 @@ object ThemePackageManager {
     ): ThemeConfig.Config {
         val background = copyAsset(config.backgroundImgPath, dir, mainBackgroundPrefix)
         val bookInfo = copyAsset(
-            config.bookInfoBackgroundImgPath
-                ?: appCtx.getPrefString(if (isNightTheme) PreferKey.bookInfoBgImageN else PreferKey.bookInfoBgImage),
+            config.bookInfoBackgroundImgPath,
             dir,
             bookInfoBackgroundPrefix
         )
         val panelBackground = copyAsset(
-            config.panelBackgroundImgPath
-                ?: appCtx.getPrefString(if (isNightTheme) PreferKey.panelBgImageN else PreferKey.panelBgImage),
+            config.panelBackgroundImgPath,
             dir,
             panelBackgroundPrefix
         )

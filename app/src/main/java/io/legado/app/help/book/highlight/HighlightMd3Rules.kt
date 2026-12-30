@@ -34,8 +34,12 @@ internal object HighlightMd3Rules {
     fun isMd3Array(array: JsonArray): Boolean =
         array.size() > 0 && array.all(::isMd3Rule)
 
-    fun parse(array: JsonArray): HighlightPackage {
+    fun parse(
+        array: JsonArray,
+        assetResolver: ((String) -> ByteArray?)? = null
+    ): HighlightPackage {
         val warnings = arrayListOf<String>()
+        val assets = LinkedHashMap<String, ByteArray>()
         var imageDropped = 0
         var fontDropped = 0
         var glowDowngraded = 0
@@ -55,7 +59,19 @@ internal object HighlightMd3Rules {
                     // 荧光笔（7）没有对应实现：保留底色/字色，画线降级为无。
                     else -> { if (underlineMode == 7) glowDowngraded++; 0 }
                 }
-                if (obj.string("bgImage").isNotBlank()) imageDropped++
+                val bgImageName = obj.string("bgImage")
+                var assetId: String? = null
+                if (bgImageName.isNotBlank()) {
+                    val bytes = assetResolver?.invoke(bgImageName)
+                    if (bytes != null && bytes.size <= HighlightPackageParser.MAX_IMAGE_BYTES &&
+                        HighlightPackageParser.imageMime(bytes) != null
+                    ) {
+                        assetId = HighlightPackageParser.sha256(bytes)
+                        assets.putIfAbsent(assetId, bytes)
+                    } else {
+                        imageDropped++
+                    }
+                }
                 if (obj.string("fontPath").isNotBlank()) fontDropped++
                 require(css.length <= MAX_CSS) { "样式过长" }
                 HighlightRule(
@@ -71,6 +87,7 @@ internal object HighlightMd3Rules {
                     titleOnly = scope == 1,
                     styleType = "textColor",
                     styleCssText = css,
+                    asset = assetId,
                     textColor = obj.argb("textColor"),
                     bgColor = obj.argb("bgColor"),
                     borderColor = obj.argb("borderColor"),
@@ -118,7 +135,7 @@ internal object HighlightMd3Rules {
         if (glowDowngraded > 0) {
             warnings.add("$glowDowngraded 条「荧光」规则没有对应实现，已降级为只保留字色/底色")
         }
-        return HighlightPackage(rules = rules, assets = emptyMap(), warnings = warnings)
+        return HighlightPackage(rules = rules, assets = assets, warnings = warnings)
     }
 
     private fun JsonObject.string(key: String, fallback: String = ""): String =

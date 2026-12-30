@@ -46,6 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -78,6 +80,7 @@ import io.legado.app.model.SourceCallBack
 import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.ui.widget.ModernActionPopup
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.utils.activity
 import io.legado.app.utils.buildMainHandler
 import io.legado.app.utils.getPrefBoolean
@@ -391,6 +394,40 @@ class ReadMenu @JvmOverloads constructor(
                             .height(statusBarHeight)
                             .background(style.surface)
                     )
+                    androidx.compose.material3.Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clipToBounds()
+                            .drawWithCache {
+                                val stroke = io.legado.app.lib.theme.AppSurfaceTokens.BorderWidthDp.dp.toPx()
+                                val half = stroke / 2f
+                                val rr = style.panelRadius.toPx().coerceAtLeast(0f)
+                                onDrawWithContent {
+                                    drawContent()
+                                    drawRoundRect(
+                                        color = style.stroke,
+                                        topLeft = androidx.compose.ui.geometry.Offset(half, -rr - half),
+                                        size = androidx.compose.ui.geometry.Size(
+                                            size.width - stroke,
+                                            size.height + rr
+                                        ),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(rr, rr),
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
+                                    )
+                                }
+                            },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                            bottomStart = style.panelRadius,
+                            bottomEnd = style.panelRadius
+                        ),
+                        color = style.surface,
+                        contentColor = style.primaryText,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp
+                    ) {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                     // Toolbar（书名 + 换源/刷新/缓存 + 三点菜单）
                     ReadMenuTitleBar(
                         state = ReadMenuTitleBarState(
@@ -466,6 +503,8 @@ class ReadMenu @JvmOverloads constructor(
                             style = style,
                             modifier = Modifier.fillMaxWidth()
                         )
+                    }
+                    }
                     }
                 }
             }
@@ -545,6 +584,15 @@ class ReadMenu @JvmOverloads constructor(
                     canGoPrev = canGoPrev,
                     canGoNext = canGoNext,
                     style = style,
+                    showBrightnessButton = showBrightness,
+                    brightness = AppConfig.readBrightness,
+                    isAutoBrightness = brightnessAuto,
+                    onAutoClick = {
+                        context.putPrefBoolean("brightnessAuto", !brightnessAuto)
+                        upBrightnessState()
+                    },
+                    onBrightnessChange = { setScreenBrightness(it.toFloat()) },
+                    onBrightnessStop = { AppConfig.readBrightness = it },
                     onPrevClick = {
                         if (callBack.isEpubCoreBook()) {
                             callBack.openPreviousEpubCoreChapter()
@@ -586,23 +634,6 @@ class ReadMenu @JvmOverloads constructor(
                         }
                     }
                 )
-
-                // 亮度区
-                if (showBrightness) {
-                    ReadMenuBrightnessRow(
-                        brightness = AppConfig.readBrightness,
-                        isAuto = brightnessAuto,
-                        showBrightnessView = true,
-                        style = style,
-                        onAutoClick = {
-                            context.putPrefBoolean("brightnessAuto", !brightnessAuto)
-                            upBrightnessState()
-                        },
-                        onBrightnessChange = { setScreenBrightness(it.toFloat()) },
-                        onBrightnessStop = { AppConfig.readBrightness = it }
-                    )
-                }
-
                 // 按钮区
                 if (hasButtons) {
                     ReadMenuButtonGrid(
@@ -621,16 +652,7 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     @Composable
-    private fun rememberReadMenuStyle(): AppDialogStyle {
-        val bgColor = if (immersiveMenu && !ReadBook.usesPageTemplate()) {
-            runCatching {
-                ReadBookConfig.durConfig.curBgStr().toColorInt()
-            }.getOrDefault(context.bottomBackground)
-        } else {
-            context.bottomBackground
-        }
-        return rememberReaderMenuDialogStyle(bgColor)
-    }
+    private fun rememberReadMenuStyle(): AppDialogStyle = rememberAppDialogStyle()
     // endregion
 
     // region Button handling

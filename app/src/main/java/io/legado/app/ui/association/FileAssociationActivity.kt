@@ -13,6 +13,8 @@ import io.legado.app.constant.AppLog
 import io.legado.app.ui.widget.compose.TranslucenceRootBinding
 import io.legado.app.exception.InvalidBooksDirException
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.ReadBookConfig
+import io.legado.app.help.AppFont
 import io.legado.app.help.config.BubblePackageManager
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.permission.Permissions
@@ -32,6 +34,7 @@ import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
+import io.legado.app.utils.FileDoc
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,6 +79,9 @@ class FileAssociationActivity :
         viewModel.importHighlightLiveData.observe(this) { uri ->
             startActivity<HighlightRuleManageActivity> { data = uri }
             finish()
+        }
+        viewModel.importFontLiveData.observe(this) { uri ->
+            importFont(uri)
         }
         viewModel.importBubbleLiveData.observe(this) { uri ->
             importBubble(uri)
@@ -155,6 +161,44 @@ class FileAssociationActivity :
         return intent.data
             ?: intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
             ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+    }
+
+    private fun importFont(uri: Uri) {
+        lifecycleScope.launch {
+            runCatching {
+                withContext(IO) {
+                    val doc = FileDoc.fromUri(uri, false)
+                    val name = doc.name
+                    require(name.endsWith(".ttf", true) || name.endsWith(".otf", true)) {
+                        "不是字体文件"
+                    }
+                    val fontDir = File(FileUtils.getPath(externalFiles, "font"))
+                    fontDir.mkdirs()
+                    val target = File(fontDir, name)
+                    uri.inputStream(this@FileAssociationActivity).getOrThrow().use { src ->
+                        FileOutputStream(target).use { out -> src.copyTo(out) }
+                    }
+                    AppFont.invalidateFontList()
+                    name
+                }
+            }.onSuccess { name ->
+                binding.rotateLoading.gone()
+                alert(title = "字体已导入", message = "已加入字体库：$name\n要设为当前阅读字体吗？") {
+                    okButton {
+                        ReadBookConfig.textFont = "@font:$name"
+                        ReadBookConfig.save()
+                        toastOnUi("已设为阅读字体")
+                        finish()
+                    }
+                    noButton { finish() }
+                    onCancelled { finish() }
+                }
+            }.onFailure {
+                binding.rotateLoading.gone()
+                toastOnUi(it.localizedMessage ?: "字体导入失败")
+                finish()
+            }
+        }
     }
 
     private fun importBubble(uri: Uri) {

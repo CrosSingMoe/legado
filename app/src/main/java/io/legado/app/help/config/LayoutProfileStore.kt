@@ -13,6 +13,9 @@ import io.legado.app.utils.externalFiles
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.getFile
+import io.legado.app.utils.getPrefString
+import io.legado.app.utils.removePref
+import io.legado.app.utils.putPrefString
 import io.legado.app.utils.normalizeFileName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -71,8 +74,12 @@ object LayoutProfileStore {
 
     fun delete(id: String): Boolean {
         val target = find(id) ?: return false
+        val wasApplied = appCtx.getPrefString(io.legado.app.constant.PreferKey.currentLayoutProfileId) == id
         saveIndex(list().filterNot { it.id == id })
         runCatching { FileUtils.delete(File(rootDir, target.id), deleteRootDir = true) }
+        if (wasApplied) {
+            appCtx.removePref(io.legado.app.constant.PreferKey.currentLayoutProfileId)
+        }
         // 同步移除阅读页 configList 里对应的具名条目（保留至少 1 个预设）
         runCatching {
             val list = ReadBookConfig.configList
@@ -124,13 +131,28 @@ object LayoutProfileStore {
                     if (src.name.equals(File(config.bgStr).name, ignoreCase = true)) bgFile = src.name
                 }
 
+                val highlightRuleIds = try {
+                    importConfigHighlightRules(configJson, unzipDir)
+                } catch (_: Exception) {
+                    null
+                }
+
+                val baseName = name.ifBlank { config.name.ifBlank { file.nameWithoutExtension } }
+                val existingNames = list().map { it.name }.toHashSet()
+                var effectiveName = baseName
+                var suffix = 2
+                while (effectiveName in existingNames) {
+                    effectiveName = "$baseName ($suffix)"
+                    suffix++
+                }
                 val profile = LayoutProfile(
                     id = profileId,
-                    name = name.ifBlank { config.name.ifBlank { file.nameWithoutExtension } },
+                    name = effectiveName,
                     renderMode = renderMode,
                     readConfigJson = configJson,
                     fontFile = fontFile,
-                    bgFile = bgFile
+                    bgFile = bgFile,
+                    highlightRuleIds = highlightRuleIds
                 )
                 val saved = save(profile)
                 try { syncToConfigList(saved) } catch (_: Exception) {}
@@ -143,6 +165,48 @@ object LayoutProfileStore {
     // ---------------------------------------------------------------- 导出
 
     /** 导出为 arc 排版包 zip（readConfig.json + 字体 + 背景图）。 */
+    /**
+     * Import highlightRules embedded in readConfig.json (md3 pattern style or ARC keyword style).
+     * bgImage is resolved from files inside the same package, then rules are imported into the
+     * global rule store; returns the rule ids to bind to the layout profile.
+     */
+    private fun importConfigHighlightRules(configJson: String, resourceDir: File): List<String>? {
+        val root = runCatching {
+            com.google.gson.JsonParser.parseString(configJson).asJsonObject
+        }.getOrNull() ?: return null
+        val array = runCatching { root.getAsJsonArray("highlightRules") }.getOrNull() ?: return null
+        if (array.size() == 0) return null
+        val resolver: (String) -> ByteArray? = { imageName ->
+            val file = File(resourceDir, imageName).takeIf { it.isFile }
+                ?: resourceDir.walkTopDown().firstOrNull { it.isFile && it.name == imageName }
+            file?.let { runCatching { it.readBytes() }.getOrNull() }
+        }
+        val pack = if (io.legado.app.help.book.highlight.HighlightMd3Rules.isMd3Array(array)) {
+            io.legado.app.help.book.highlight.HighlightMd3Rules.parse(array, resolver)
+        } else {
+            io.legado.app.help.book.highlight.HighlightPackageParser.parse(
+                GSON.toJson(array).toByteArray(Charsets.UTF_8)
+            )
+        }
+        if (pack.rules.isEmpty()) return null
+        io.legado.app.help.book.highlight.HighlightRules.store.importPackage(pack)
+        val all = io.legado.app.help.book.highlight.HighlightRules.store.all()
+        val ids = pack.rules.mapNotNull { imported ->
+            all.firstOrNull { existing ->
+                existing.keyword == imported.keyword &&
+                    existing.styleCssText == imported.styleCssText &&
+                    existing.asset == imported.asset &&
+                    existing.textColor == imported.textColor &&
+                    existing.bgColor == imported.bgColor &&
+                    existing.targetScope == imported.targetScope
+            }?.id
+        }.distinct()
+        if (ids.isNotEmpty()) {
+            registerHighlightBaselineIfAbsent(ids.associateWith { false })
+        }
+        return ids.takeIf { it.isNotEmpty() }
+    }
+
     suspend fun exportPackage(profile: LayoutProfile): File = withContext(Dispatchers.IO) {
         val workDir = tempDir.getFile("export_${System.currentTimeMillis()}").apply {
             if (exists()) FileUtils.delete(this, deleteRootDir = true)
@@ -266,6 +330,7 @@ object LayoutProfileStore {
         applyAdvancedBindings(profile)
 
         ReadBookConfig.save()
+        appCtx.putPrefString(io.legado.app.constant.PreferKey.currentLayoutProfileId, profile.id)
         // 通知阅读页刷新（高级标题 5/8、页眉页脚 2/6、正文排版 1/2/5 一并触发）
         runCatching {
             io.legado.app.utils.postEvent(io.legado.app.constant.EventBus.UP_CONFIG, arrayListOf(1, 2, 5, 6, 8))
@@ -324,40 +389,99 @@ object LayoutProfileStore {
             } catch (_: Exception) {
             }
         }
-        // 高亮规则：非破坏性——先恢复到基线（用户原始启用状态），再只启用绑定的规则。
-        // 这样切换排版包不会累积污染，切回不绑定时规则回到用户原本状态。
-        profile.highlightRuleIds?.let { ids ->
-            try {
-                val wanted = ids.toSet()
-                val store = io.legado.app.help.book.highlight.HighlightRules.store
-                val baseline = loadHighlightBaseline(store)
-                store.all().forEach { rule ->
-                    val baseEnabled = baseline[rule.id] ?: rule.enabled
-                    // 绑定的启用；未绑定的恢复基线状态
-                    val target = if (rule.id in wanted) true else baseEnabled
-                    if (rule.enabled != target) {
-                        store.update(rule.id) { it.copy(enabled = target) }
-                    }
+        applyHighlightBinding(profile.highlightRuleIds)
+    }
+
+    /**
+     * 高亮绑定：绑定里的规则启用，其余规则恢复到用户基线状态（不受任何排版影响）。
+     * 没有绑定的排版包（highlightRuleIds 为 null/空）也会把之前被绑定打开的规则关回基线。
+     */
+    fun applyHighlightBinding(ids: List<String>?) {
+        try {
+            val wanted = ids.orEmpty().toSet()
+            val store = io.legado.app.help.book.highlight.HighlightRules.store
+            val baseline = loadHighlightBaseline(store).toMutableMap()
+            var baselineChanged = false
+            store.all().forEach { rule ->
+                var baseEnabled = baseline[rule.id]
+                if (baseEnabled == null) {
+                    // 基线里还没有的新规则：默认不全局开启，避免切走排版还留着高亮
+                    baseEnabled = false
+                    baseline[rule.id] = false
+                    baselineChanged = true
                 }
-                store.invalidate()
-            } catch (_: Exception) {
+                val target = if (rule.id in wanted) true else baseEnabled
+                if (rule.enabled != target) {
+                    store.update(rule.id) { it.copy(enabled = target) }
+                }
+            }
+            if (baselineChanged) saveHighlightBaseline(baseline)
+            store.invalidate()
+        } catch (_: Exception) {
+        }
+    }
+
+    /** 阅读页切换阅读样式（预设）时，按样式名找同名排版包的高亮绑定并同步。 */
+    fun applyHighlightBindingsForConfigName(configName: String) {
+        val ids = runCatching {
+            val profiles = list()
+            val currentId = appCtx.getPrefString(
+                io.legado.app.constant.PreferKey.currentLayoutProfileId
+            ).orEmpty()
+            val profile = profiles.firstOrNull { it.id == currentId && it.name == configName }
+                ?: profiles.firstOrNull { it.name == configName }
+            profile?.highlightRuleIds
+        }.getOrNull()
+        applyHighlightBinding(ids)
+    }
+
+    /** 用户手动开关高亮规则时更新基线（未绑定排版时的状态）。 */
+    fun setHighlightBaseline(ruleId: String, enabled: Boolean) {
+        val baseline = loadHighlightBaselineMap().toMutableMap()
+        if (baseline[ruleId] != enabled) {
+            baseline[ruleId] = enabled
+            saveHighlightBaseline(baseline)
+        }
+    }
+
+    /** 新导入的规则登记基线（只登记还没有基线的 id）。 */
+    fun registerHighlightBaselineIfAbsent(entries: Map<String, Boolean>) {
+        if (entries.isEmpty()) return
+        val baseline = loadHighlightBaselineMap().toMutableMap()
+        var changed = false
+        entries.forEach { (id, enabled) ->
+            if (!baseline.containsKey(id)) {
+                baseline[id] = enabled
+                changed = true
             }
         }
+        if (changed) saveHighlightBaseline(baseline)
     }
 
     /** 高亮规则基线快照：记录用户原始 enabled 状态，首次访问时生成。 */
     private fun loadHighlightBaseline(store: io.legado.app.help.book.highlight.HighlightRuleStore): Map<String, Boolean> {
-        val file = File(appCtx.filesDir, "highlightBaseline.json")
-        if (file.isFile) {
-            runCatching {
-                @Suppress("UNCHECKED_CAST")
-                val map = GSON.fromJsonObject<Map<String, Boolean>>(file.readText(Charsets.UTF_8)).getOrThrow()
-                return map
-            }
-        }
+        val file = highlightBaselineFile()
+        if (file.isFile) return loadHighlightBaselineMap()
         // 首次：用当前状态作为基线
         val baseline = store.all().associate { it.id to it.enabled }
-        runCatching { file.writeText(GSON.toJson(baseline), Charsets.UTF_8) }
+        saveHighlightBaseline(baseline)
         return baseline
+    }
+
+    private fun highlightBaselineFile(): File = File(appCtx.filesDir, "highlightBaseline.json")
+
+    private fun loadHighlightBaselineMap(): Map<String, Boolean> {
+        val file = highlightBaselineFile()
+        if (!file.isFile) return emptyMap()
+        return runCatching {
+            @Suppress("UNCHECKED_CAST")
+            GSON.fromJsonObject<Map<String, Boolean>>(file.readText(Charsets.UTF_8)).getOrThrow()
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun saveHighlightBaseline(map: Map<String, Boolean>) {
+        runCatching {
+            highlightBaselineFile().writeText(GSON.toJson(map), Charsets.UTF_8)
+        }
     }
 }

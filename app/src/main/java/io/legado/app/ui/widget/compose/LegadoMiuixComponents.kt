@@ -395,7 +395,8 @@ fun AppThemedStepperSlider(
     trackHeight: Dp = 34.dp,
     thumbSize: Dp = 26.dp,
     endpointWidth: Dp = 30.dp,
-    onValueChangeFinished: (() -> Unit)? = null
+    onValueChangeFinished: (() -> Unit)? = null,
+    borderColor: Color? = null
 ) {
     val density = LocalDensity.current
     val safeStep = step.coerceAtLeast(1)
@@ -516,7 +517,8 @@ fun AppThemedStepperSlider(
             },
             contentColor = palette.primaryText,
             tonalElevation = 0.dp,
-            shadowElevation = if (enabled) 1.dp else 0.dp
+            shadowElevation = if (enabled) 1.dp else 0.dp,
+            border = borderColor?.let { androidx.compose.foundation.BorderStroke(1.dp, it) }
         ) {
             Box(
                 modifier = Modifier.fillMaxSize(),

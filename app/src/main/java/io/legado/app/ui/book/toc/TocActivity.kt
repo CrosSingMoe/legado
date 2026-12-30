@@ -70,6 +70,18 @@ class TocActivity : VMBaseActivity<ComposeRootBinding, TocViewModel>(),
                 },
                 onShowLog = {
                     showDialogFragment<AppLogDialog>()
+                },
+                onSelection = { selection ->
+                    setResult(
+                        RESULT_OK,
+                        Intent()
+                            .putExtra("index", selection.chapterIndex)
+                            .putExtra("chapterPos", selection.chapterPos)
+                            .putExtra("chapterUrl", selection.chapterUrl)
+                            .putExtra("chapterStartFragmentId", selection.chapterStartFragmentId.orEmpty())
+                            .putExtra("highlightId", selection.highlightId)
+                    )
+                    finish()
                 }
             )
         }

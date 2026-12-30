@@ -655,7 +655,7 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                 }
             }.onSuccess {
                 TopBarConfig.apply(it)
-                AppearanceKitManager.syncCurrentTopBarRef(it.config.isNightMode, it)
+                AppearanceKitManager.markCustomAppearance()
                 postEvent(EventBus.TOP_BAR_CHANGED, it.config.isNightMode)
                 loadPackages()
             }.onFailure {
@@ -847,7 +847,7 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                     it.dirName == TopBarConfig.activeDirName(it.config.isNightMode)
                 ) {
                     TopBarConfig.apply(it)
-                    AppearanceKitManager.syncCurrentTopBarRef(it.config.isNightMode, it)
+                    AppearanceKitManager.markCustomAppearance()
                     postEvent(EventBus.TOP_BAR_CHANGED, it.config.isNightMode)
                 }
                 toastOnUi(R.string.theme_saved_local)

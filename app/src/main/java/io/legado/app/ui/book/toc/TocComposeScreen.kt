@@ -110,7 +110,9 @@ fun TocComposeScreen(
     onUpdateToc: (Book) -> Unit,
     onExportBookmark: () -> Unit,
     onExportBookmarkMd: () -> Unit,
-    onShowLog: () -> Unit
+    onShowLog: () -> Unit,
+    onSelection: (TocSelection) -> Unit = {},
+    sheetMode: Boolean = false
 ) {
     LegadoComposeTheme {
         val context = LocalContext.current
@@ -324,6 +326,7 @@ fun TocComposeScreen(
                 onSearchQueryChange = { searchQuery = it },
                 onBack = onBack,
                 onSelectPage = { selectedPage = it },
+                applyStatusBarInset = !sheetMode,
                 chapterActions = {
                     buildChapterActions(
                         book = book,
@@ -332,12 +335,7 @@ fun TocComposeScreen(
                         onReverseToc = {
                             viewModel.reverseToc {
                                 refreshTick++
-                                (context as? android.app.Activity)?.setResult(
-                                    android.app.Activity.RESULT_OK,
-                                    android.content.Intent()
-                                        .putExtra("index", it.durChapterIndex)
-                                        .putExtra("chapterPos", 0)
-                                )
+                                onSelection(TocSelection(it.durChapterIndex))
                                 scope.launch {
                                     chapterListState.scrollToItem(
                                         visiblePositionOf(visibleChapters, it.durChapterIndex),
@@ -415,15 +413,12 @@ fun TocComposeScreen(
                                     bookmarks = bookmarks,
                                     listState = bookmarkListState,
                                     onClick = { bookmark ->
-                                        (context as? android.app.Activity)?.run {
-                                            setResult(
-                                                android.app.Activity.RESULT_OK,
-                                                android.content.Intent()
-                                                    .putExtra("index", bookmark.chapterIndex)
-                                                    .putExtra("chapterPos", bookmark.chapterPos)
+                                        onSelection(
+                                            TocSelection(
+                                                chapterIndex = bookmark.chapterIndex,
+                                                chapterPos = bookmark.chapterPos
                                             )
-                                            finish()
-                                        }
+                                        )
                                     },
                                     onLongClick = onEditBookmark
                                 )
@@ -454,16 +449,13 @@ fun TocComposeScreen(
                                     highlights = shown,
                                     listState = bookmarkListState,
                                     onClick = { item ->
-                                        (context as? android.app.Activity)?.run {
-                                            setResult(
-                                                android.app.Activity.RESULT_OK,
-                                                android.content.Intent()
-                                                    .putExtra("index", item.chapterIndex)
-                                                    .putExtra("chapterPos", item.startPos)
-                                                    .putExtra("highlightId", item.id)
+                                        onSelection(
+                                            TocSelection(
+                                                chapterIndex = item.chapterIndex,
+                                                chapterPos = item.startPos,
+                                                highlightId = item.id
                                             )
-                                            finish()
-                                        }
+                                        )
                                     }
                                 )
 
@@ -542,6 +534,7 @@ private fun TocTopBar(
     onSearchQueryChange: (String) -> Unit,
     onBack: () -> Unit,
     onSelectPage: (TocPage) -> Unit,
+    applyStatusBarInset: Boolean = true,
     chapterActions: @Composable () -> List<AppManagementMenuAction>,
     bookmarkActions: @Composable () -> List<AppManagementMenuAction>
 ) {
@@ -554,7 +547,13 @@ private fun TocTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .then(
+                if (applyStatusBarInset) {
+                    Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                } else {
+                    Modifier
+                }
+            )
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Row(
@@ -675,15 +674,15 @@ private fun TocTabs(
             modifier = Modifier.weight(1f)
         )
         TocTabButton(
-            text = stringResource(R.string.bookmark),
-            selected = selectedPage == TocPage.Bookmarks,
-            onClick = { onSelectPage(TocPage.Bookmarks) },
-            modifier = Modifier.weight(1f)
-        )
-        TocTabButton(
             text = stringResource(R.string.highlight_note_card_title),
             selected = selectedPage == TocPage.Highlights,
             onClick = { onSelectPage(TocPage.Highlights) },
+            modifier = Modifier.weight(1f)
+        )
+        TocTabButton(
+            text = stringResource(R.string.bookmark),
+            selected = selectedPage == TocPage.Bookmarks,
+            onClick = { onSelectPage(TocPage.Bookmarks) },
             modifier = Modifier.weight(1f)
         )
     }

@@ -34,9 +34,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
@@ -62,38 +64,11 @@ object ReaderSheetDefaults {
 }
 
 @Composable
-fun rememberReaderMenuDialogStyle(): AppDialogStyle {
-    val context = LocalContext.current
-    val bgColor = if (AppConfig.readBarStyleFollowPage && ReadBookConfig.durConfig.curBgType() == 0) {
-        runCatching {
-            ReadBookConfig.durConfig.curBgStr().toColorInt()
-        }.getOrDefault(context.bottomBackground)
-    } else {
-        context.bottomBackground
-    }
-    return rememberReaderMenuDialogStyle(bgColor)
-}
+fun rememberReaderMenuDialogStyle(): AppDialogStyle = rememberAppDialogStyle()
 
 @Composable
-fun rememberReaderMenuDialogStyle(bgColor: Int): AppDialogStyle {
-    val context = LocalContext.current
-    val base = rememberAppDialogStyle()
-    val palette = ReaderSheetStyle.resolve(context, bgColor)
-    // 「菜单不透明度」：阅读菜单/面板统一按这个系数做半透明（EInk 保持不透明）
-    val menuAlpha = if (AppConfig.isEInkMode) {
-        1f
-    } else {
-        AppConfig.readMenuAlpha.coerceIn(35, 100) / 100f
-    }
-    return base.copy(
-        surface = Color(ColorUtils.adjustAlpha(palette.surface, menuAlpha)),
-        fieldSurface = Color(ColorUtils.adjustAlpha(palette.panel, menuAlpha)),
-        primaryText = Color(palette.textColor),
-        secondaryText = Color(palette.secondaryTextColor),
-        accent = Color(palette.accentColor),
-        stroke = Color(palette.stroke)
-    )
-}
+fun rememberReaderMenuDialogStyle(@Suppress("UNUSED_PARAMETER") bgColor: Int): AppDialogStyle =
+    rememberAppDialogStyle()
 
 abstract class ReaderBottomSheetComposeDialogFragment : ComposeDialogFragment() {
 
@@ -157,8 +132,10 @@ fun ReaderBottomSheetFrame(
         .coerceAtLeast(280)
         .dp
     val shape = RoundedCornerShape(topStart = style.panelRadius, topEnd = style.panelRadius)
+    val baseDensity = LocalDensity.current
     CompositionLocalProvider(
-        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = style.bodyFontFamily)
+        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = style.bodyFontFamily),
+        LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * style.fontScale)
     ) {
         Surface(
             modifier = modifier
@@ -169,7 +146,11 @@ fun ReaderBottomSheetFrame(
             color = style.surface,
             contentColor = style.primaryText,
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp
+            shadowElevation = io.legado.app.lib.theme.AppSurfaceTokens.DialogShadowDp.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                io.legado.app.lib.theme.AppSurfaceTokens.BorderWidthDp.dp,
+                style.stroke
+            )
         ) {
             Column(
                 modifier = Modifier

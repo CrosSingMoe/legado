@@ -44,6 +44,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,6 +115,14 @@ data class AppManagementPalette(
     val miuix: LegadoMiuixPalette
 )
 
+/** 让管理/列表类 Compose 内容改用统一弹窗色板（弹窗不透明度、弹窗字号、卡片色、圆角、字体）。 */
+val LocalAppDialogPalette = compositionLocalOf { false }
+
+@Composable
+fun ProvideAppDialogPalette(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalAppDialogPalette provides true, content = content)
+}
+
 @Immutable
 data class AppManagementMenuAction(
     val text: CharSequence,
@@ -123,7 +133,38 @@ data class AppManagementMenuAction(
 )
 
 @Composable
+private fun rememberAppDialogPalette(): AppSettingPalette {
+    val style = rememberAppDialogStyle()
+    val density = LocalDensity.current
+    val panelRadiusPx = with(density) { style.panelRadius.toPx() }
+    return remember(style, panelRadiusPx) {
+        AppSettingPalette(
+            page = style.surface,
+            row = style.fieldSurface.toArgb(),
+            rowPressed = style.fieldSurface.toArgb(),
+            divider = style.stroke,
+            bottomBar = style.surface.toArgb(),
+            bottomBarText = style.primaryText,
+            border = style.stroke.toArgb(),
+            primaryText = style.primaryText,
+            secondaryText = style.secondaryText,
+            accent = style.accent,
+            danger = style.danger,
+            disabledText = style.secondaryText.copy(alpha = 0.48f),
+            onAccent = style.onAccent,
+            panelRadiusPx = panelRadiusPx,
+            bodyFontFamily = style.bodyFontFamily,
+            titleFontFamily = style.titleFontFamily,
+            themeSignature = "dialog|${style.surface}|${style.fieldSurface}|${style.accent}|${style.primaryText}|${style.fontScale}|${style.panelRadius}"
+        )
+    }
+}
+
+@Composable
 fun rememberAppSettingPalette(): AppSettingPalette {
+    if (LocalAppDialogPalette.current) {
+        return rememberAppDialogPalette()
+    }
     val context = LocalContext.current
     val dialogStyle = rememberAppDialogStyle()
     val themeUiPalette = rememberThemeUiPalette()
@@ -289,7 +330,7 @@ fun AppManagementCard(
     } else {
         insidePadding
     }
-    val panelImage = if (drawPanelImage) {
+    val panelImage = if (drawPanelImage && !LocalAppDialogPalette.current) {
         remember(context, panelRadiusPx, palette.settings.themeSignature) {
             UiCorner.panelImageDrawable(context, panelRadiusPx)
         }

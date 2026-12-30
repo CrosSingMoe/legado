@@ -38,6 +38,8 @@ object AppearanceKitManager {
     const val KIT_FLOATING_NO_SEARCH = "builtin_floating_no_search"
     const val KIT_REGULAR = "builtin_regular"
     const val KIT_SIDEBAR = "builtin_sidebar"
+    /** 当前生效外观是用户单独改过的「自定义」状态，不对应任何套件 */
+    const val KIT_CUSTOM = "__custom__"
     private const val kitManifestName = "appearance_kit.json"
     private const val kitVersion = 1
     private const val maxKitManifestBytes = 1024L * 1024L
@@ -257,56 +259,9 @@ object AppearanceKitManager {
         true
     }
 
-    suspend fun syncCurrentThemeRef(isNight: Boolean, entry: ThemePackageManager.Entry?): Boolean {
-        val ref = entry
-            ?.takeIf { it.source != ThemePackageManager.Source.BUILTIN }
-            ?.let { ComponentRef(it.dirName, it.packageInfo.name) }
-        return updateCurrentBinding { binding ->
-            binding.setTheme(isNight, ref)
-        }
-    }
-
-    suspend fun syncCurrentTopBarRef(isNight: Boolean, entry: TopBarConfig.Entry?): Boolean {
-        val ref = entry
-            ?.takeIf { it.dirName != TopBarConfig.DEFAULT_DIR_NAME }
-            ?.let { ComponentRef(it.dirName, it.config.name) }
-        return updateCurrentBinding { binding ->
-            binding.setTopBar(isNight, ref)
-        }
-    }
-
-    suspend fun syncCurrentNavigationBarRef(isNight: Boolean, entry: NavigationBarIconConfig.Entry?): Boolean {
-        val ref = entry
-            ?.takeIf { it.dirName != NavigationBarIconConfig.DEFAULT_DIR_NAME }
-            ?.let { ComponentRef(it.dirName, it.config.name) }
-        return updateCurrentBinding { binding ->
-            binding.setNavigationBar(isNight, ref)
-        }
-    }
-
-    suspend fun syncCurrentCoverCollectionRef(isNight: Boolean, collection: CoverCollectionManager.Collection?): Boolean {
-        val ref = collection?.let { ComponentRef(it.id, it.name) }
-        return updateCurrentBinding { binding ->
-            binding.setCoverCollection(isNight, ref)
-        }
-    }
-
-    private suspend fun updateCurrentBinding(update: (KitBinding) -> Unit): Boolean = withContext(IO) {
-        val currentId = appCtx.getPrefString(PreferKey.currentAppearanceKitId, "")
-            ?.takeIf { it.isNotBlank() }
-            ?: return@withContext false
-        val kits = loadIndex()
-        val index = kits.indexOfFirst { it.id == currentId }
-        if (index < 0) return@withContext false
-        val nextBinding = kits[index].binding.copy()
-        update(nextBinding)
-        val nextKits = kits.toMutableList()
-        nextKits[index] = kits[index].copy(
-            binding = nextBinding,
-            updatedAt = System.currentTimeMillis()
-        )
-        saveIndex(nextKits)
-        true
+    /** 单独改了界面主题/顶栏/底栏/封面图集后：当前生效状态变成「自定义」，但不动任何套件的绑定。 */
+    fun markCustomAppearance() {
+        appCtx.putPrefString(PreferKey.currentAppearanceKitId, KIT_CUSTOM)
     }
 
     suspend fun editableOptions(isNight: Boolean): AppearanceKitEditOptions = withContext(IO) {
@@ -467,12 +422,28 @@ object AppearanceKitManager {
 
     private suspend fun createRedTopBarIfAbsent(name: String): TopBarConfig.Entry? {
         val effectiveName = name.ifBlank { return null }
-        // 已存在同名顶栏包则直接复用（日/夜各取一个）
+        // 已存在同名顶栏包则复用（日/夜各取一个）；但导入的 red/MD3 主题本身没有顶栏壁纸，
+        // 若旧同名顶栏包里还带着壁纸，必须先清掉，否则换套件后会沿用上一个主题的顶栏壁纸。
         var dayEntry: TopBarConfig.Entry? = null
         var nightEntry: TopBarConfig.Entry? = null
         listOf(false, true).forEach { isNight ->
             TopBarConfig.loadLocalOnlyForKit(isNight).firstOrNull { it.config.name == effectiveName }
-                ?.let { if (isNight) nightEntry = it else dayEntry = it }
+                ?.let { old ->
+                    val entry = if (!old.config.wallpaperPath.isNullOrBlank()) {
+                        runCatching {
+                            TopBarConfig.addOrUpdate(
+                                old.config.copy(
+                                    name = effectiveName,
+                                    wallpaperPath = null,
+                                    wallpaperAlpha = 0,
+                                    tagBarAlpha = 0
+                                ),
+                                oldEntry = old
+                            )
+                        }.getOrNull() ?: old
+                    } else old
+                    if (isNight) nightEntry = entry else dayEntry = entry
+                }
         }
         if (dayEntry == null) {
             val base = TopBarConfig.defaultConfig(appCtx, false)
@@ -574,6 +545,8 @@ object AppearanceKitManager {
             exportTopBars(context, packageDir, components)
             exportNavigationBars(packageDir, components)
             exportCoverCollections(packageDir, components)
+            exportSplashProfile(context, packageDir, components)
+            exportLayoutProfile(context, packageDir, components)
             val manifest = AppearanceKitPackage(
                 id = UUID.randomUUID().toString(),
                 name = currentKitName(),
@@ -638,6 +611,16 @@ object AppearanceKitManager {
                         val collection = CoverCollectionManager.importZip(appCtx, componentFile, component.isNight)
                         importedBinding.setCoverCollection(component.isNight, ComponentRef(collection.id, collection.name))
                         result = result.copy(coverCollectionCount = result.coverCollectionCount + 1)
+                    }
+                    KitComponentType.SPLASH_PROFILE.name -> {
+                        if (importSplashProfile(componentFile, importedBinding)) {
+                            result = result.copy(splashProfileCount = result.splashProfileCount + 1)
+                        }
+                    }
+                    KitComponentType.LAYOUT_PROFILE.name -> {
+                        if (importLayoutProfile(componentFile, importedBinding)) {
+                            result = result.copy(layoutProfileCount = result.layoutProfileCount + 1)
+                        }
                     }
                 }
             }
@@ -728,11 +711,13 @@ object AppearanceKitManager {
                 runCatching { LayoutProfileStore.apply(profile) }
             }
         }
-        // 绑定的启动页包：一并应用。
-        binding.splashProfileId?.takeIf { it.isNotBlank() }?.let { id ->
-            SplashProfileStore.find(id)?.let { profile ->
-                runCatching { SplashProfileStore.apply(profile) }
-            }
+        // 绑定的启动页包：一并应用；套件没绑启动页就清回默认，避免沿用上一个套件的启动页。
+        val splashProfile = binding.splashProfileId?.takeIf { it.isNotBlank() }
+            ?.let { id -> SplashProfileStore.find(id) }
+        if (splashProfile != null) {
+            runCatching { SplashProfileStore.apply(splashProfile) }
+        } else {
+            SplashProfileStore.clearApplied()
         }
         ThemeConfig.applyTheme(context)
         BookCover.upDefaultCover()
@@ -859,8 +844,22 @@ object AppearanceKitManager {
             nightNavigationBar = currentNavigationRef(true),
             dayCoverCollection = currentCoverRef(false),
             nightCoverCollection = currentCoverRef(true),
+            layoutProfileId = currentLayoutProfileRef(),
+            splashProfileId = currentSplashProfileRef(),
             floatingBottomBarHideSearch = AppConfig.floatingBottomBarHideSearch
         )
+    }
+
+    private fun currentLayoutProfileRef(): String? {
+        val id = appCtx.getPrefString(PreferKey.currentLayoutProfileId).orEmpty()
+        if (id.isBlank()) return null
+        return id.takeIf { LayoutProfileStore.find(it) != null }
+    }
+
+    private fun currentSplashProfileRef(): String? {
+        val id = appCtx.getPrefString(PreferKey.currentSplashProfileId).orEmpty()
+        if (id.isBlank()) return null
+        return id.takeIf { SplashProfileStore.find(it) != null }
     }
 
     private fun currentThemeRef(context: Context, isNight: Boolean): ComponentRef? {
@@ -966,6 +965,102 @@ object AppearanceKitManager {
         return kit
     }
 
+    /** 启动页包：导出当前绑定的启动页包（splash.json + 日/夜启动图）。 */
+    private suspend fun exportSplashProfile(
+        context: Context,
+        packageDir: File,
+        components: MutableList<KitComponent>
+    ) {
+        val binding = currentBinding(context)
+        val id = binding.splashProfileId ?: return
+        val profile = SplashProfileStore.find(id) ?: return
+        val sourceDir = SplashProfileStore.profileDir(id)
+        val stage = tempDir.getFile("splash_export_${System.currentTimeMillis()}").apply {
+            if (exists()) FileUtils.delete(this, deleteRootDir = true)
+            mkdirs()
+        }
+        try {
+            val files = mutableListOf<File>()
+            val json = File(stage, "splash.json")
+            json.writeText(GSON.toJson(profile), Charsets.UTF_8)
+            files += json
+            listOf(profile.dayImage, profile.nightImage).distinct()
+                .filter { it.isNotBlank() }
+                .forEach { name ->
+                    val img = File(sourceDir, name)
+                    if (img.isFile) {
+                        img.copyTo(File(stage, name), overwrite = true)
+                        files += File(stage, name)
+                    }
+                }
+            val targetName = "splash_profile.zip"
+            val zipFile = File(packageDir, targetName)
+            if (ZipUtils.zipFiles(files, zipFile) && zipFile.isFile) {
+                components += KitComponent(KitComponentType.SPLASH_PROFILE.name, false, targetName)
+            }
+        } finally {
+            FileUtils.delete(stage, deleteRootDir = true)
+        }
+    }
+
+    private suspend fun importSplashProfile(componentFile: File, importedBinding: KitBinding): Boolean {
+        val unzipDir = tempDir.getFile("splash_import_${System.currentTimeMillis()}").apply {
+            if (exists()) FileUtils.delete(this, deleteRootDir = true)
+            mkdirs()
+        }
+        return try {
+            unzipSecure(componentFile, unzipDir)
+            val jsonFile = unzipDir.walkTopDown()
+                .firstOrNull { it.isFile && it.name == "splash.json" } ?: return false
+            val root = jsonFile.parentFile ?: unzipDir
+            val profile = GSON.fromJsonObject<SplashProfile>(
+                jsonFile.readTextLimited(maxKitManifestBytes)
+            ).getOrNull() ?: return false
+            val newId = SplashProfileStore.newId()
+            val destDir = SplashProfileStore.profileDir(newId)
+            if (destDir.exists()) FileUtils.delete(destDir, deleteRootDir = true)
+            destDir.mkdirs()
+            listOf(profile.dayImage, profile.nightImage).distinct()
+                .filter { it.isNotBlank() }
+                .forEach { name ->
+                    val img = File(root, name)
+                    if (img.isFile) img.copyTo(File(destDir, name), overwrite = true)
+                }
+            val saved = SplashProfileStore.save(profile.copy(id = newId))
+            importedBinding.splashProfileId = saved.id
+            true
+        } catch (_: Throwable) {
+            false
+        } finally {
+            FileUtils.delete(unzipDir, deleteRootDir = true)
+        }
+    }
+
+    /** 排版包：导出当前绑定的排版方案（LayoutProfileStore.exportPackage）。 */
+    private suspend fun exportLayoutProfile(
+        context: Context,
+        packageDir: File,
+        components: MutableList<KitComponent>
+    ) {
+        val binding = currentBinding(context)
+        val id = binding.layoutProfileId ?: return
+        val profile = LayoutProfileStore.find(id) ?: return
+        runCatching {
+            val zip = LayoutProfileStore.exportPackage(profile)
+            val targetName = "layout_profile.zip"
+            zip.copyTo(File(packageDir, targetName), overwrite = true)
+            components += KitComponent(KitComponentType.LAYOUT_PROFILE.name, false, targetName)
+        }
+    }
+
+    private suspend fun importLayoutProfile(componentFile: File, importedBinding: KitBinding): Boolean {
+        return runCatching {
+            val profile = LayoutProfileStore.importPackage(componentFile)
+            importedBinding.layoutProfileId = profile.id
+            true
+        }.getOrDefault(false)
+    }
+
     private fun unzipSecure(zipFile: File, targetDir: File) {
         SafeZipExtractor.extract(zipFile, targetDir, kitZipLimits)
     }
@@ -1030,10 +1125,13 @@ data class ImportResult(
     val topBarCount: Int = 0,
     val navigationBarCount: Int = 0,
     val coverCollectionCount: Int = 0,
+    val splashProfileCount: Int = 0,
+    val layoutProfileCount: Int = 0,
     val kitCount: Int = 0
 ) {
     val total: Int
-        get() = themeCount + topBarCount + navigationBarCount + coverCollectionCount + kitCount
+        get() = themeCount + topBarCount + navigationBarCount + coverCollectionCount +
+                splashProfileCount + layoutProfileCount + kitCount
 }
 
 @Keep
@@ -1058,7 +1156,9 @@ private enum class KitComponentType {
     THEME,
     TOP_BAR,
     NAVIGATION_BAR,
-    COVER_COLLECTION
+    COVER_COLLECTION,
+    SPLASH_PROFILE,
+    LAYOUT_PROFILE
 }
 
 data class AppearanceKit(

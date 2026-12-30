@@ -226,7 +226,7 @@ class CoverConfigFragment : ComposeSettingFragment() {
                 val selected = if (index <= 0) null else collections.getOrNull(index - 1)
                 CoverCollectionManager.setSelected(isNight, selected?.id)
                 lifecycleScope.launch {
-                    AppearanceKitManager.syncCurrentCoverCollectionRef(isNight, selected)
+                    AppearanceKitManager.markCustomAppearance()
                 }
                 refreshSettings()
                 refreshCoverCollection()

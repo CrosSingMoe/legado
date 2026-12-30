@@ -10,6 +10,10 @@ object HtmlFormatter {
     private val espRegex = "(&ensp;|&emsp;)".toRegex()
     private val noPrintRegex = "(&thinsp;|&zwnj;|&zwj;|\u2009|\u200C|\u200D)".toRegex()
     private val wrapHtmlRegex = "</?(?:div|p|br|hr|h\\d|article|dd|dl)[^>]*>".toRegex()
+    private val xmlDeclRegex = "<\\?[^>]*\\?>".toRegex() // XML 声明 <?xml ...?>
+    private val headRegex = "<head[^>]*>[\\s\\S]*?</head>".toRegex(RegexOption.IGNORE_CASE)
+    private val styleRegex = "<style[^>]*>[\\s\\S]*?</style>".toRegex(RegexOption.IGNORE_CASE)
+    private val scriptRegex = "<script[^>]*>[\\s\\S]*?</script>".toRegex(RegexOption.IGNORE_CASE)
     private val commentRegex = "<!--[^>]*-->".toRegex() //注释
     private val notImgHtmlRegex = "</?(?!img)[a-zA-Z]+(?=[ >])[^<>]*>".toRegex()
     private val otherHtmlRegex = "</?[a-zA-Z]+(?=[ >])[^<>]*>".toRegex()
@@ -27,7 +31,11 @@ object HtmlFormatter {
             .replace(espRegex, " ")
             .replace(noPrintRegex, "")
             .replace(wrapHtmlRegex, "\n")
+            .replace(xmlDeclRegex, "")
             .replace(commentRegex, "")
+            .replace(headRegex, "")
+            .replace(styleRegex, "")
+            .replace(scriptRegex, "")
             .replace(otherRegex, "")
             .replace(indent1Regex, "\n　　")
             .replace(indent2Regex, "　　")

@@ -29,6 +29,42 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import com.shuyu.gsyvideoplayer.listener.GSYSampleCallBack
 import io.legado.app.R
+import android.widget.FrameLayout
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.widget.NestedScrollView
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.BookType
 import io.legado.app.constant.EventBus
@@ -97,7 +133,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerViewModel>(),
+class VideoPlayerActivity : VMBaseActivity<ComposeRootBinding, VideoPlayerViewModel>(),
     SettingsDialog.CallBack,
     RssFavoritesDialog.Callback,
     ChangeBookSourceDialog.CallBack {
@@ -106,17 +142,44 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
         const val EXTRA_PREPARE_BOOK_INFO = "prepareBookInfo"
     }
 
-    override val binding by lazy { VideoPlayerRootBinding(this) }
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<VideoPlayerViewModel>()
     private val bookInfoViewModel by viewModels<BookInfoViewModel>()
-    private val playerView: VideoPlayer by lazy { binding.playerView }
-    private var starMenuItem: MenuItem? = null
+    private val playerView: VideoPlayer by lazy {
+        VideoPlayer(this).apply {
+            id = R.id.playerView
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+    }
+    private val introContainer: FrameLayout by lazy { FrameLayout(this) }
+    private val introScrollView: NestedScrollView by lazy {
+        NestedScrollView(this).apply { addView(introContainer) }
+    }
+    private val chaptersRv: RecyclerView by lazy { RecyclerView(this) }
+    private val volumesRv: RecyclerView by lazy { RecyclerView(this) }
+    private var titleState by mutableStateOf("")
+    private var bottomPanelVisible by mutableStateOf(false)
+    private var detailTabIndex by mutableIntStateOf(0)
+    private var bookNameState by mutableStateOf("")
+    private var authorState by mutableStateOf("")
+    private var sourceTextState by mutableStateOf("")
+    private var originTextState by mutableStateOf("")
+    private var loginVisibleState by mutableStateOf(false)
+    private var chaptersVisible by mutableStateOf(false)
+    private var volumesVisible by mutableStateOf(false)
+    private var starVisible by mutableStateOf(false)
+    private var starFilled by mutableStateOf(false)
+    private var customBtnVisible by mutableStateOf(false)
+    private var playerHeightPx by mutableIntStateOf(-1)
     private val shelfExitRequestGate = ShelfExitRequestGate()
     private var initIntroView = false
     private val introTextView by lazy {
         initIntroView = true
         val inflater = LayoutInflater.from(this)
-        val view = inflater.inflate(R.layout.view_book_intro, binding.tvIntroContainer, false) as ScrollTextView
+        val view = inflater.inflate(R.layout.view_book_intro, introContainer, false) as ScrollTextView
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
             view.revealOnFocusHint = false
         }
@@ -149,14 +212,12 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
     private var isNew = true
     private var isFullScreen = false
     private var preparedVideoStarted = false
-    private var detailTabIndex = 0
     private var orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    private var menuCustomBtn: MenuItem? = null
     private val bookSourceEditResult =
         registerForActivityResult(StartActivityContract(BookSourceEditActivity::class.java)) {
             if (it.resultCode == RESULT_OK) {
                 viewModel.upSource {
-                    menuCustomBtn?.isVisible = (VideoPlay.source as? BookSource)?.customButton == true
+                    customBtnVisible = (VideoPlay.source as? BookSource)?.customButton == true
                 }
             }
         }
@@ -176,10 +237,10 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
                 VideoPlay.upEpisodes()
                 VideoPlay.saveRead(durChapterPos)
                 if (VideoPlay.episodes.isNullOrEmpty()) {
-                    binding.chapters.visibility = View.GONE
+                    chaptersVisible = false
                 } else {
-                    binding.chapters.visibility = View.VISIBLE
-                    val adapter = binding.chapters.adapter as? ChapterAdapter
+                    chaptersVisible = true
+                    val adapter = chaptersRv.adapter as? ChapterAdapter
                     adapter?.updateData(VideoPlay.episodes)
                 }
                 upView()
@@ -190,6 +251,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
 
     @OptIn(UnstableApi::class)
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        initCompose()
         playerView.enlargeImageRes = R.drawable.ic_fullscreen
         isNew = intent.getBooleanExtra("isNew", true)
         setupPlayerView()
@@ -200,7 +262,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
                 VideoPlay.singleUrl = true
             }
             intent.getStringExtra("videoTitle")?.let {
-                binding.titleBar.title = it
+                titleState = it
                 VideoPlay.videoTitle = it
             }
             val sourceKey = intent.getStringExtra("sourceKey")
@@ -225,7 +287,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
             VideoPlay.clonePlayState(playerView)
             playerView.setSurfaceToPlay()
             playerView.startAfterPrepared()
-            binding.titleBar.title = VideoPlay.videoTitle
+            titleState = VideoPlay.videoTitle.orEmpty()
             initView()
         }
         upView()
@@ -247,10 +309,10 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
         if (!VideoPlay.initSource(sourceKey, sourceType, bookUrl, null)) return false
         if (VideoPlay.book == null || VideoPlay.toc.isNullOrEmpty()) return false
         intent.getStringExtra("videoTitle")?.takeIf { it.isNotBlank() }?.let {
-            binding.titleBar.title = it
+            titleState = it
             VideoPlay.videoTitle = it
         } ?: run {
-            binding.titleBar.title = VideoPlay.book?.name
+            titleState = VideoPlay.book?.name.orEmpty()
         }
         VideoPlay.startPlay(playerView)
         VideoPlay.saveRead()
@@ -260,47 +322,34 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
 
     private fun initView() {
         viewModel.upStarMenuData.observe(this) { upStarMenu() }
-        binding.root.setBackgroundColor(backgroundColor)
         val book = VideoPlay.book
         if (book == null) {
-            binding.bottomPanel.invisible()
+            bottomPanelVisible = false
             return
         }
-        binding.bottomPanel.visible()
+        bottomPanelVisible = true
         showBook(book)
         if (VideoPlay.episodes.isNullOrEmpty()) {
-            binding.chapters.gone()
+            chaptersVisible = false
         } else {
-            binding.chapters.visible()
+            chaptersVisible = true
             showToc(VideoPlay.episodes!!)
         }
         if (VideoPlay.volumes.isEmpty()) {
-            binding.volumes.gone()
+            volumesVisible = false
         } else {
-            binding.volumes.visible()
+            volumesVisible = true
             showVolumes(VideoPlay.volumes)
         }
         selectVideoDetailTab(detailTabIndex)
     }
 
     private fun setupDetailTabs() {
-        binding.tabIntro.setOnClickListener { selectVideoDetailTab(0) }
-        binding.tabToc.setOnClickListener { selectVideoDetailTab(1) }
-        binding.tabInfo.setOnClickListener { selectVideoDetailTab(2) }
         selectVideoDetailTab(0)
     }
 
     private fun selectVideoDetailTab(index: Int) {
         detailTabIndex = index.coerceIn(0, 2)
-        binding.panelIntro.visibility = if (detailTabIndex == 0) View.VISIBLE else View.GONE
-        binding.chaptersContainer.visibility = if (detailTabIndex == 1) View.VISIBLE else View.GONE
-        binding.panelInfo.visibility = if (detailTabIndex == 2) View.VISIBLE else View.GONE
-        val tabs = listOf(binding.tabIntro, binding.tabToc, binding.tabInfo)
-        tabs.forEachIndexed { tabIndex, tab ->
-            val selected = tabIndex == detailTabIndex
-            tab.isSelected = selected
-            tab.setTextColor(if (selected) accentColor else secondaryTextColor)
-        }
     }
 
     private fun prepareVideoBook() {
@@ -308,7 +357,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
             if (preparedVideoStarted) {
                 return@observe
             }
-            binding.titleBar.title = book.name
+            titleState = book.name
             VideoPlay.book = book
             VideoPlay.source = bookInfoViewModel.bookSource
             VideoPlay.inBookshelf = bookInfoViewModel.inBookshelf
@@ -357,15 +406,11 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
     }
 
     private fun showBook(book: Book) {
-        binding.run {
-            tvName.text = book.name
-            book.getRealAuthor().takeIf { it.isNotEmpty() }?.let {
-                tvAuthor.text = it
-            } ?: tvAuthor.gone()
-            showBookIntro(book)
-            showSourceInfo(book)
-            setupSourceActions(book)
-        }
+        bookNameState = book.name
+        authorState = book.getRealAuthor()
+        showBookIntro(book)
+        showSourceInfo(book)
+        setupSourceActions(book)
     }
 
     private fun showSourceInfo(book: Book) {
@@ -374,42 +419,43 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
             is RssSource -> source.sourceName.ifBlank { source.sourceUrl }
             else -> book.origin
         }.ifBlank { getString(R.string.error_no_source) }
-        binding.tvVideoSource.text = getString(R.string.origin_format, sourceName)
-        binding.tvVideoOrigin.text = book.originName.ifBlank { book.origin }
+        sourceTextState = getString(R.string.origin_format, sourceName)
+        originTextState = book.originName.ifBlank { book.origin }
+    }
+
+    private fun onChangeSourceClick() {
+        val book = VideoPlay.book ?: return
+        showDialogFragment(ChangeBookSourceDialog(book.name, book.author))
+    }
+
+    private fun onEditSourceClick() {
+        val source = VideoPlay.source ?: return
+        when (source) {
+            is BookSource -> bookSourceEditResult.launch {
+                putExtra("sourceUrl", source.getKey())
+            }
+            is RssSource -> rssSourceEditResult.launch {
+                putExtra("sourceUrl", source.getKey())
+            }
+        }
+    }
+
+    private fun onLoginSourceClick() {
+        val source = VideoPlay.source ?: return
+        when (source) {
+            is BookSource -> startActivity<SourceLoginActivity> {
+                putExtra("bookType", BookType.video)
+            }
+            is RssSource -> startActivity<SourceLoginActivity> {
+                putExtra("type", "rssSource")
+                putExtra("key", source.getKey())
+            }
+        }
     }
 
     private fun setupSourceActions(book: Book) {
         val source = VideoPlay.source
-        binding.btnChangeSource.setOnClickListener {
-            showDialogFragment(ChangeBookSourceDialog(book.name, book.author))
-        }
-        binding.btnEditSource.setOnClickListener {
-            source?.let { s ->
-                when (s) {
-                    is BookSource -> bookSourceEditResult.launch {
-                        putExtra("sourceUrl", s.getKey())
-                    }
-                    is RssSource -> rssSourceEditResult.launch {
-                        putExtra("sourceUrl", s.getKey())
-                    }
-                }
-            }
-        }
-        binding.llLoginSource.visibility =
-            if (source?.loginUrl.isNullOrBlank()) View.GONE else View.VISIBLE
-        binding.btnLoginSource.setOnClickListener {
-            source?.let { s ->
-                when (s) {
-                    is BookSource -> startActivity<SourceLoginActivity> {
-                        putExtra("bookType", BookType.video)
-                    }
-                    is RssSource -> startActivity<SourceLoginActivity> {
-                        putExtra("type", "rssSource")
-                        putExtra("key", s.getKey())
-                    }
-                }
-            }
-        }
+        loginVisibleState = !source?.loginUrl.isNullOrBlank()
     }
 
     inner class CustomWebViewClient : WebViewClient() {
@@ -430,7 +476,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
                     }
 
                     else -> {
-                        binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) {
+                        binding.composeView.longSnackbar(R.string.jump_to_another_app, R.string.confirm) {
                             openUrl(uri)
                         }
                         true
@@ -446,7 +492,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
             view?.post {
-                binding.tvIntroContainer.requestLayout()
+                introContainer.requestLayout()
             }
         }
     }
@@ -477,8 +523,8 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
             if (initIntroView || this.pooledWebView == null) {
                 initIntroView = false
                 this.pooledWebView = pooledWebView
-                binding.tvIntroContainer.removeAllViews()
-                binding.tvIntroContainer.addView(webView)
+                introContainer.removeAllViews()
+                introContainer.addView(webView)
             }
             val bookUrl = VideoPlay.book?.bookUrl
                 ?.takeIf { it.startsWith("http", true) }
@@ -488,8 +534,8 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
         }
         if (!initIntroView || pooledWebView != null) {
             destroyWeb()
-            binding.tvIntroContainer.removeAllViews()
-            binding.tvIntroContainer.addView(introTextView)
+            introContainer.removeAllViews()
+            introContainer.addView(introTextView)
         }
         if (intro.isNullOrBlank()) {
             return
@@ -557,12 +603,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
     }
 
     private fun showToc(toc: List<BookChapter>) {
-        binding.ivChapter.setOnClickListener {
-            VideoPlay.book?.bookUrl?.let {
-                tocActivityResult.launch(it)
-            }
-        }
-        val recyclerView = binding.chapters
+        val recyclerView = chaptersRv
         val layoutManager = LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false)
         recyclerView.layoutManager = layoutManager
         val adapter = ChapterAdapter(toc,VideoPlay.chapterInVolumeIndex, false) { chapter, index ->
@@ -578,7 +619,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
     }
 
     private fun showVolumes(volumes: List<BookChapter>) {
-        val recyclerView = binding.volumes
+        val recyclerView = volumesRv
         val layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         recyclerView.layoutManager = layoutManager
         val adapter = ChapterAdapter(volumes,VideoPlay.durVolumeIndex, true) { chapter, index ->
@@ -587,10 +628,10 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
                 VideoPlay.chapterInVolumeIndex = 0
                 VideoPlay.upEpisodes()
                 if (VideoPlay.episodes.isNullOrEmpty()) {
-                    binding.chapters.visibility = View.GONE
+                    chaptersVisible = false
                 } else {
-                    binding.chapters.visibility = View.VISIBLE
-                    val adapter = binding.chapters.adapter as? ChapterAdapter
+                    chaptersVisible = true
+                    val adapter = chaptersRv.adapter as? ChapterAdapter
                     adapter?.updateData(VideoPlay.episodes)
                 }
                 VideoPlay.saveRead(0)
@@ -640,13 +681,13 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
 
     private fun upEpisodesView() {
         if (!VideoPlay.episodes.isNullOrEmpty()) {
-            scrollToDurChapter(binding.chapters, VideoPlay.chapterInVolumeIndex)
+            scrollToDurChapter(chaptersRv, VideoPlay.chapterInVolumeIndex)
         }
     }
 
     private fun upVolumesView() {
         if (!VideoPlay.volumes.isEmpty()) {
-            scrollToDurChapter(binding.volumes, VideoPlay.durVolumeIndex)
+            scrollToDurChapter(volumesRv, VideoPlay.durVolumeIndex)
         }
     }
 
@@ -661,13 +702,13 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE //横屏
             }
             supportActionBar?.hide()
-            binding.bottomPanel.gone()
+            bottomPanelVisible = false
             playerView.startWindowFullscreen(this, false, false)
         } else {
             requestedOrientation = orientation
             supportActionBar?.show()
             if (VideoPlay.book != null) {
-                binding.bottomPanel.visible()
+                bottomPanelVisible = true
                 selectVideoDetailTab(detailTabIndex)
             }
             playerView.postDelayed({
@@ -703,6 +744,330 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
         }
     }
 
+    private fun initCompose() {
+        binding.setContent {
+            VideoContent()
+        }
+    }
+
+    @Composable
+    private fun VideoContent() {
+        val bg = Color(backgroundColor)
+        val primary = Color(primaryTextColor)
+        val secondary = Color(secondaryTextColor)
+        val accent = Color(accentColor)
+        val panelShape = RoundedCornerShape(dimensionResource(R.dimen.ui_panel_radius))
+        val panelBg = Color(ContextCompat.getColor(this, R.color.book_info_frost))
+        val dividerColor = Color(ContextCompat.getColor(this, R.color.divider))
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bg)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .height(56.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { finish() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = null,
+                            tint = primary
+                        )
+                    }
+                    Text(
+                        text = titleState,
+                        color = primary,
+                        fontSize = 20.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (starVisible) {
+                        IconButton(onClick = { onStarClick() }) {
+                            Icon(
+                                painter = painterResource(
+                                    if (starFilled) R.drawable.ic_star else R.drawable.ic_star_border
+                                ),
+                                contentDescription = getString(
+                                    if (starFilled) R.string.in_favorites else R.string.out_favorites
+                                ),
+                                tint = primary
+                            )
+                        }
+                    }
+                    if (customBtnVisible) {
+                        IconButton(onClick = { onCustomBtnClick() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_custom),
+                                contentDescription = getString(R.string.custom_button),
+                                tint = primary
+                            )
+                        }
+                    }
+                    IconButton(onClick = { showOverflowMenu() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_more_vert),
+                            contentDescription = getString(R.string.more_menu),
+                            tint = primary
+                        )
+                    }
+                }
+                val density = LocalDensity.current
+                val heightPx = playerHeightPx
+                AndroidView(
+                    factory = { playerView },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (heightPx > 0) {
+                                Modifier.height(with(density) { heightPx.toDp() })
+                            } else {
+                                Modifier.height(220.dp)
+                            }
+                        )
+                )
+                if (bottomPanelVisible) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(panelShape)
+                                .background(panelBg)
+                                .border(1.dp, dividerColor, panelShape)
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(38.dp)
+                                    .padding(3.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                VideoDetailTab(
+                                    modifier = Modifier.weight(1f),
+                                    text = getString(R.string.book_info_tab_intro),
+                                    selected = detailTabIndex == 0,
+                                    secondary = secondary,
+                                    accent = accent
+                                ) { selectVideoDetailTab(0) }
+                                VideoDetailTab(
+                                    modifier = Modifier.weight(1f),
+                                    text = getString(R.string.chapter_list),
+                                    selected = detailTabIndex == 1,
+                                    secondary = secondary,
+                                    accent = accent
+                                ) { selectVideoDetailTab(1) }
+                                VideoDetailTab(
+                                    modifier = Modifier.weight(1f),
+                                    text = getString(R.string.book_info_tab_info),
+                                    selected = detailTabIndex == 2,
+                                    secondary = secondary,
+                                    accent = accent
+                                ) { selectVideoDetailTab(2) }
+                            }
+                            when (detailTabIndex) {
+                                0 -> VideoIntroPanel(primary, secondary)
+                                1 -> VideoTocPanel(primary)
+                                else -> VideoInfoPanel(secondary, accent)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun VideoDetailTab(
+        modifier: Modifier,
+        text: String,
+        selected: Boolean,
+        secondary: Color,
+        accent: Color,
+        onClick: () -> Unit
+    ) {
+        Text(
+            text = text,
+            color = if (selected) accent else secondary,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = modifier
+                .clickable(onClick = onClick)
+                .padding(vertical = 6.dp)
+        )
+    }
+
+    @Composable
+    private fun VideoIntroPanel(primary: Color, secondary: Color) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 10.dp)
+        ) {
+            Text(
+                text = bookNameState,
+                color = primary,
+                fontSize = 18.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (authorState.isNotBlank()) {
+                Text(
+                    text = authorState,
+                    color = secondary,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+            AndroidView(
+                factory = { introScrollView },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(top = 8.dp)
+            )
+        }
+    }
+
+    @Composable
+    private fun VideoTocPanel(primary: Color) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 12.dp)
+        ) {
+            if (volumesVisible) {
+                AndroidView(
+                    factory = { volumesRv },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(40.dp)
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                if (chaptersVisible) {
+                    AndroidView(
+                        factory = { chaptersRv },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        VideoPlay.book?.bookUrl?.let {
+                            tocActivityResult.launch(it)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_chapter_list),
+                        contentDescription = getString(R.string.chapter_list),
+                        tint = primary
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun VideoInfoPanel(secondary: Color, accent: Color) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = sourceTextState,
+                    color = secondary,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                InfoActionButton(getString(R.string.change_book_source_action), accent) {
+                    onChangeSourceClick()
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = originTextState,
+                    color = secondary,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                InfoActionButton(getString(R.string.edit_source), accent) {
+                    onEditSourceClick()
+                }
+            }
+            if (loginVisibleState) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = getString(R.string.login),
+                        color = secondary,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    InfoActionButton(getString(R.string.login), accent) {
+                        onLoginSourceClick()
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun InfoActionButton(text: String, accent: Color, onClick: () -> Unit) {
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = 12.sp,
+            modifier = Modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(accent)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+
     private fun setupPlayerView() {
         val displayMetrics = resources.displayMetrics
         val screenWidth = displayMetrics.widthPixels
@@ -713,7 +1078,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
         val videoHeight = playerView.currentVideoHeight
         val height = if (videoWidth > 0 && videoHeight > 0) (screenWidth * videoHeight / videoWidth) else (screenWidth * 9 / 16) //默认16:9
         //高度不超过一半屏幕
-        layoutParams.height = if (height < screenHeight / 2) height else screenHeight / 2
+        playerHeightPx = if (height < screenHeight / 2) height else screenHeight / 2
         playerView.layoutParams = layoutParams
         playerView.isNeedOrientationUtils = false //关闭自带的屏幕方向控制
         playerView.fullscreenButton.setOnClickListener { toggleFullScreen() }
@@ -748,7 +1113,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
                         val displayMetrics = resources.displayMetrics
                         val screenHeight = displayMetrics.heightPixels
                         //高度不超过一半屏幕
-                        layoutParams.height = if (height < screenHeight / 2) height else screenHeight / 2
+                        playerHeightPx = if (height < screenHeight / 2) height else screenHeight / 2
                         playerView.layoutParams = layoutParams
                     }
                 }
@@ -756,84 +1121,57 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
         })
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.video_play, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        menuCustomBtn = menu.findItem(R.id.menu_custom_btn)?.also {
-            it.isVisible = (VideoPlay.source as? BookSource)?.customButton == true
-        }
-        starMenuItem = menu.findItem(R.id.menu_rss_star)
-        upStarMenu()
-        return super.onPrepareOptionsMenu(menu)
-    }
-
     private fun upStarMenu() {
         if (VideoPlay.rssStar != null) {
-            starMenuItem?.isVisible = true
-            starMenuItem?.setIcon(R.drawable.ic_star)
-            starMenuItem?.setTitle(R.string.in_favorites)
-            starMenuItem?.icon?.setTintMutate(primaryTextColor)
-        } else if(VideoPlay.rssRecord != null) {
-            starMenuItem?.isVisible = true
-            starMenuItem?.setIcon(R.drawable.ic_star_border)
-            starMenuItem?.setTitle(R.string.out_favorites)
-            starMenuItem?.icon?.setTintMutate(primaryTextColor)
+            starVisible = true
+            starFilled = true
+        } else if (VideoPlay.rssRecord != null) {
+            starVisible = true
+            starFilled = false
         } else {
-            starMenuItem?.isVisible = false
+            starVisible = false
+        }
+        customBtnVisible = (VideoPlay.source as? BookSource)?.customButton == true
+    }
+
+    private fun onStarClick() {
+        viewModel.addFavorite {
+            VideoPlay.rssStar?.let { showDialogFragment(RssFavoritesDialog(it)) }
         }
     }
 
-    override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_login)?.isVisible = !VideoPlay.source?.loginUrl.isNullOrBlank()
-        return super.onMenuOpened(featureId, menu)
+    private fun onCustomBtnClick() {
+        (VideoPlay.source as? BookSource)?.let { source ->
+            VideoPlay.book?.let { book ->
+                SourceCallBack.callBackBtn(
+                    this,
+                    SourceCallBack.CLICK_CUSTOM_BUTTON,
+                    source,
+                    book,
+                    VideoPlay.chapter,
+                    BookType.video
+                )
+            }
+        }
     }
 
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_custom_btn -> {
-                (VideoPlay.source as? BookSource)?.let {source ->
-                    VideoPlay.book?.let { book ->
-                        SourceCallBack.callBackBtn(
-                            this,
-                            SourceCallBack.CLICK_CUSTOM_BUTTON,
-                            source,
-                            book,
-                            VideoPlay.chapter,
-                            BookType.video
-                        )
-                    }
-                }
-            }
-            R.id.menu_rss_star -> viewModel.addFavorite {
-                VideoPlay.rssStar?.let { showDialogFragment(RssFavoritesDialog(it)) }
-            }
-            R.id.menu_float_window -> startFloatingWindow()
-            R.id.menu_config_settings -> showDialogFragment(SettingsDialog(this))
-            R.id.menu_login -> VideoPlay.source?.let {s ->
-               when (s) {
-                    is BookSource -> {
-                        startActivity<SourceLoginActivity> {
-                            putExtra("bookType", BookType.video)
-                        }
-                    }
-                    is RssSource -> {
-                        startActivity<SourceLoginActivity> {
-                            putExtra("type", "rssSource")
-                            putExtra("key", s.getKey())
-                        }
-                    }
-                }
-            }
-
-            R.id.menu_copy_video_url -> {
-                val url = VideoPlay.videoUrl
-                if (url.isNullOrBlank()){
-                    this.toastOnUi("暂无播放地址")
-                    return true
-                }
+    private fun showOverflowMenu() {
+        val labels = mutableListOf<CharSequence>()
+        val actions = mutableListOf<() -> Unit>()
+        labels += getString(R.string.float_window)
+        actions += { startFloatingWindow() }
+        labels += getString(R.string.config_settings)
+        actions += { showDialogFragment(SettingsDialog(this)) }
+        if (!VideoPlay.source?.loginUrl.isNullOrBlank()) {
+            labels += getString(R.string.login)
+            actions += { onLoginSourceClick() }
+        }
+        labels += getString(R.string.copy_play_url)
+        actions += {
+            val url = VideoPlay.videoUrl
+            if (url.isNullOrBlank()) {
+                toastOnUi("暂无播放地址")
+            } else {
                 VideoPlay.book?.let {
                     SourceCallBack.callBackBtn(
                         this,
@@ -848,31 +1186,26 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
                     }
                 }
             }
-            R.id.menu_open_other_video_player -> {
-                val url = VideoPlay.videoUrl
-                if (url.isNullOrBlank()){
-                    this.toastOnUi("暂无播放地址")
-                    return true
-                }
+        }
+        labels += getString(R.string.open_other_video_player)
+        actions += {
+            val url = VideoPlay.videoUrl
+            if (url.isNullOrBlank()) {
+                toastOnUi("暂无播放地址")
+            } else {
                 val intent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(url.toUri(), "video/*")
                 }
                 startActivity(intent)
             }
-            R.id.menu_edit_source -> VideoPlay.source?.let {s  ->
-                when (s) {
-                    is BookSource -> bookSourceEditResult.launch {
-                        putExtra("sourceUrl", s.getKey())
-                    }
-                    is RssSource -> rssSourceEditResult.launch {
-                        putExtra("sourceUrl", s.getKey())
-                    }
-                }
-            }
-
-            R.id.menu_log -> showDialogFragment<AppLogDialog>()
         }
-        return super.onCompatOptionsItemSelected(item)
+        labels += getString(R.string.edit_book_source)
+        actions += { onEditSourceClick() }
+        labels += getString(R.string.log)
+        actions += { showDialogFragment<AppLogDialog>() }
+        showComposeActionListDialog(title = titleState, labels = labels) { index ->
+            actions.getOrNull(index)?.invoke()
+        }
     }
 
     private fun startFloatingWindow() {
@@ -889,7 +1222,7 @@ class VideoPlayerActivity : VMBaseActivity<VideoPlayerRootBinding, VideoPlayerVi
     override fun observeLiveBus() {
 
         observeEventSticky<String>(EventBus.VIDEO_SUB_TITLE) {
-            binding.titleBar.title = it
+            titleState = it
         }
 
         observeEvent<ArrayList<Int>>(EventBus.UP_VIDEO_INFO) {

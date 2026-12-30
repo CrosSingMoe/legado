@@ -266,21 +266,25 @@ object ChapterProvider {
 
     private fun getPaints(typeface: Typeface?): Pair<TextPaint, TextPaint> {
         // 字体统一处理
-        val bold = Typeface.create(typeface, Typeface.BOLD)
-        val normal = Typeface.create(typeface, Typeface.NORMAL)
+        val baseTypeface = typeface ?: Typeface.DEFAULT
+        val bold = Typeface.create(baseTypeface, Typeface.BOLD)
+        val normal = Typeface.create(baseTypeface, Typeface.NORMAL)
         val textWeight = ReadBookConfig.textWeight
         val titleWeight = ReaderFontWeight.titleWeight(textWeight)
-        val (titleFont, textFont) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            Pair(
-                Typeface.create(typeface, titleWeight, false),
-                Typeface.create(typeface, textWeight, false)
-            )
-        } else {
-            Pair(
-                if (titleWeight >= 600) bold else normal,
-                if (textWeight >= 600) bold else normal
-            )
+        fun weightTypeface(weight: Int): Typeface {
+            // 自定义字体多为单字重文件：API 28+ 的 Typeface.create(weight) 可能拿不到差异，
+            // >=600 时退回系统合成的粗体，保证「字体粗细」能看出变化。
+            val weighted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                runCatching { Typeface.create(baseTypeface, weight, false) }.getOrNull()
+            } else null
+            return if (weight >= 600) {
+                if (weighted != null && weighted != baseTypeface) weighted else bold
+            } else {
+                weighted ?: normal
+            }
         }
+        val titleFont = weightTypeface(titleWeight)
+        val textFont = weightTypeface(textWeight)
 
         //标题
         val tPaint = TextPaint()

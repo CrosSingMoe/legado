@@ -1,14 +1,52 @@
 package io.legado.app.ui.book.audio
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
-import android.view.Menu
-import android.view.MenuItem
-import android.widget.SeekBar
+import android.view.View
+import android.widget.ImageButton
+import android.widget.ImageView
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.dirror.lyricviewx.LyricViewX
+import com.dirror.lyricviewx.OnPlayClickListener
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.BookType
@@ -23,23 +61,31 @@ import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
+import io.legado.app.lib.theme.ThemeStore.Companion.accentColor
+import io.legado.app.lib.theme.view.ThemeSeekBar
 import io.legado.app.model.AudioPlay
 import io.legado.app.model.BookCover
+import io.legado.app.model.SourceCallBack
 import io.legado.app.model.inheritNotShelfStateFrom
 import io.legado.app.model.resolveStoredBookshelfState
 import io.legado.app.service.AudioPlayService
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.ShelfExitRequestGate
-import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
+import io.legado.app.ui.book.audio.SliderPopup.Companion.SPEED
+import io.legado.app.ui.book.audio.SliderPopup.Companion.TIMER
+import io.legado.app.ui.book.audio.config.AudioSkipCredits
 import io.legado.app.ui.book.cache.CacheManageViewModel
+import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
+import io.legado.app.ui.book.read.config.DownloadChoiceDialog
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.toc.TocActivityResult
 import io.legado.app.ui.login.SourceLoginActivity
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.image.CircleImageView
 import io.legado.app.ui.widget.seekbar.SeekBarChangeListener
 import io.legado.app.utils.StartActivityContract
-import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.dpToPx
-import io.legado.app.utils.invisible
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.observeEventSticky
 import io.legado.app.utils.sendToClip
@@ -48,42 +94,51 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.toDurationTime
-import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import splitties.views.onLongClick
 import java.util.Locale
-import io.legado.app.ui.book.read.config.DownloadChoiceDialog
-import io.legado.app.ui.book.audio.config.AudioSkipCredits
-import com.dirror.lyricviewx.OnPlayClickListener
-import io.legado.app.lib.theme.ThemeStore.Companion.accentColor
-import io.legado.app.ui.book.audio.SliderPopup.Companion.SPEED
-import io.legado.app.ui.book.audio.SliderPopup.Companion.TIMER
-import io.legado.app.model.SourceCallBack
-import io.legado.app.utils.gone
 
 /**
- * 音频播放
+ * 音频播放（Compose 版）：自定义视图（封面 / 歌词 / SeekBar / 计时倍速按钮）用 AndroidView 挂进来
  */
 @SuppressLint("ObsoleteSdkInt")
 class AudioPlayActivity :
-    VMBaseActivity<AudioPlayRootBinding, AudioPlayViewModel>(toolBarTheme = Theme.Dark),
+    VMBaseActivity<ComposeRootBinding, AudioPlayViewModel>(toolBarTheme = Theme.Dark),
     ChangeBookSourceDialog.CallBack,
     AudioPlay.CallBack {
 
-    override val binding by lazy { AudioPlayRootBinding(this) }
+    override val binding by lazy { ComposeRootBinding(this) }
     override val viewModel by viewModels<AudioPlayViewModel>()
     private val cacheViewModel by viewModels<CacheManageViewModel>()
     private val timerSliderPopup by lazy { SliderPopup(this, TIMER) }
     private val speedControlPopup by lazy { SliderPopup(this, SPEED) }
     private var adjustProgress = false
     private var playMode = AudioPlay.PlayMode.LIST_END_STOP
-    private val lyricViewX by lazy { binding.lyricViewX }
     private var lyricOn = false
     private var oldLyric: String? = null
-    private var menuCustomBtn: MenuItem? = null
     private val shelfExitRequestGate = ShelfExitRequestGate()
+
+    // ---- 原生视图（交给 AndroidView 显示） ----
+    private lateinit var ivBg: ImageView
+    private lateinit var ivCover: CircleImageView
+    private lateinit var lyricViewX: LyricViewX
+    private lateinit var playerProgress: ThemeSeekBar
+
+    // ---- Compose 状态 ----
+    private var titleState by mutableStateOf("")
+    private var subTitleState by mutableStateOf("")
+    private var durTimeState by mutableStateOf("00:00")
+    private var allTimeState by mutableStateOf("00:00")
+    private var isPlaying by mutableStateOf(false)
+    private var timerText by mutableStateOf("")
+    private var timerVisible by mutableStateOf(false)
+    private var speedText by mutableStateOf("")
+    private var speedVisible by mutableStateOf(false)
+    private var loadingVisible by mutableStateOf(false)
+    private var customBtnVisible by mutableStateOf(false)
+    private var skipPrevEnabled by mutableStateOf(false)
+    private var skipNextEnabled by mutableStateOf(false)
 
     private val tocActivityResult = registerForActivityResult(TocActivityResult()) {
         it?.let {
@@ -102,153 +157,399 @@ class AudioPlayActivity :
         }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.setBackgroundResource(R.color.transparent)
+        createViews()
         AudioPlay.register(this)
         viewModel.titleData.observe(this) { name ->
-            binding.titleBar.title = name
+            titleState = name
             val lyric = AudioPlay.durChapter?.getVariable("lyric")?.takeIf { it.isNotBlank() }
             upLyric(lyric ?: AudioPlay.durLyric)
         }
         viewModel.coverData.observe(this) {
             upCover(it)
         }
-        viewModel.customBtnListData.observe(this) { menuCustomBtn?.isVisible = it }
+        viewModel.customBtnListData.observe(this) { customBtnVisible = it }
         viewModel.initData(intent) {
-            initListener()
         }
         initView()
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.audio_play, menu)
-        menuCustomBtn = menu.findItem(R.id.menu_custom_btn)?.also {
-            it.isVisible = viewModel.customBtnListData.value == true
+    private fun createViews() {
+        ivBg = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
         }
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_login)?.isVisible = !AudioPlay.bookSource?.loginUrl.isNullOrBlank()
-        menu.findItem(R.id.menu_wake_lock)?.isChecked = AppConfig.audioPlayUseWakeLock
-        menu.findItem(R.id.menu_play_mode)?.title = getPlayModeTitle(playMode)
-        return super.onMenuOpened(featureId, menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_custom_btn -> {
-                AudioPlay.bookSource?.let {source ->
-                    AudioPlay.book?.let { book ->
-                        SourceCallBack.callBackBtn(
-                            this,
-                            SourceCallBack.CLICK_CUSTOM_BUTTON,
-                            source,
-                            book,
-                            AudioPlay.durChapter,
-                            BookType.audio
-                        )
-                    }
-                }
-            }
-            R.id.menu_change_source -> AudioPlay.book?.let {
-                showDialogFragment(ChangeBookSourceDialog(it.name, it.author))
-            }
-
-            R.id.menu_login -> AudioPlay.bookSource?.let {
-                startActivity<SourceLoginActivity> {
-                    putExtra("bookType", BookType.audio)
-                }
-            }
-
-            R.id.menu_wake_lock -> AppConfig.audioPlayUseWakeLock = !AppConfig.audioPlayUseWakeLock
-            R.id.menu_copy_audio_url -> {
-                AudioPlay.book?.let {
-                    val url = AudioPlayService.url
-                    SourceCallBack.callBackBtn(
-                        this,
-                        SourceCallBack.CLICK_COPY_PLAY_URL,
-                        AudioPlay.bookSource,
-                        it,
-                        AudioPlay.durChapter,
-                        BookType.audio,
-                        url
-                    ) {
-                        sendToClip(url)
-                    }
-                }
-            }
-            R.id.menu_play_mode -> AudioPlay.changePlayMode()
-            R.id.menu_edit_source -> AudioPlay.bookSource?.let {
-                sourceEditResult.launch {
-                    putExtra("sourceUrl", it.bookSourceUrl)
-                }
-            }
-
-            /* 跳过片头片尾设定按钮 */
-            R.id.menu_skip_credits -> AudioPlay.book?.let {
-                showDialogFragment(AudioSkipCredits.newInstance(it))
-            }
-
-            R.id.menu_log -> showDialogFragment<AppLogDialog>()
+        ivCover = CircleImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = getString(R.string.img_cover)
+            borderColor = ContextCompat.getColor(this@AudioPlayActivity, R.color.accent)
+            borderWidth = 2.dpToPx()
         }
-        return super.onCompatOptionsItemSelected(item)
+        lyricViewX = LyricViewX(this).apply {
+            visibility = View.GONE
+        }
+        playerProgress = ThemeSeekBar(this).apply {
+            setProgressBackgroundTintList(
+                ColorStateList.valueOf(
+                    ContextCompat.getColor(this@AudioPlayActivity, R.color.md_dark_secondary)
+                )
+            )
+        }
     }
 
     private fun initView() {
         observeEventSticky<AudioPlay.PlayMode>(EventBus.PLAY_MODE_CHANGED) {
             playMode = it
-            updatePlayModeIcon()
         }
-        binding.playerProgress.setOnSeekBarChangeListener(object : SeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                binding.tvDurTime.text = progress.toDurationTime()
+        playerProgress.setOnSeekBarChangeListener(object : SeekBarChangeListener {
+            override fun onProgressChanged(seekBar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
+                durTimeState = progress.toDurationTime()
             }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar) {
                 adjustProgress = true
             }
 
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar) {
                 adjustProgress = false
                 AudioPlay.adjustProgress(seekBar.progress)
             }
         })
-        /* 低于安卓6不显示调速按钮 */
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            binding.ivSpeedControl.invisible()
+        binding.setContent {
+            AudioPlayContent()
         }
-        
-        binding.ivSpeedControl.setOnClickListener {
-            speedControlPopup.showAsDropDown(it, 0, (-100).dpToPx(), Gravity.TOP)
-        }
-
-        binding.ivTimer.setOnClickListener {
-            timerSliderPopup.showAsDropDown(it, 0, (-100).dpToPx(), Gravity.TOP)
-        }
-        binding.llPlayMenu.applyNavigationBarPadding()
     }
 
-    private fun initListener() {
-        binding.ivCache?.setOnClickListener {
-            AudioPlay.book?.let {
-                showAudioCacheRangeDialog(it)
+    private fun menuImageButton(src: Int, desc: Int) = ImageButton(this).apply {
+        layoutParams = android.widget.LinearLayout.LayoutParams(46.dpToPx(), 46.dpToPx())
+        setBackgroundResource(R.drawable.selector_circle_btn_bg)
+        contentDescription = getString(desc)
+        val padding = 5.dpToPx()
+        setPadding(padding, padding, padding, padding)
+        setImageResource(src)
+        setColorFilter(android.graphics.Color.WHITE)
+    }
+
+    private fun onCustomBtnClick() {
+        AudioPlay.bookSource?.let { source ->
+            AudioPlay.book?.let { book ->
+                SourceCallBack.callBackBtn(
+                    this,
+                    SourceCallBack.CLICK_CUSTOM_BUTTON,
+                    source,
+                    book,
+                    AudioPlay.durChapter,
+                    BookType.audio
+                )
             }
         }
-        binding.fabPlayStop.setOnClickListener {
-            playButton()
+    }
+
+    private fun onChangeSourceClick() {
+        AudioPlay.book?.let {
+            showDialogFragment(ChangeBookSourceDialog(it.name, it.author))
         }
-        binding.fabPlayStop.onLongClick {
-            AudioPlay.stop()
+    }
+
+    private fun showOverflowMenu() {
+        val labels = mutableListOf<CharSequence>()
+        val actions = mutableListOf<() -> Unit>()
+        if (!AudioPlay.bookSource?.loginUrl.isNullOrBlank()) {
+            labels += getString(R.string.login)
+            actions += {
+                startActivity<SourceLoginActivity> {
+                    putExtra("bookType", BookType.audio)
+                }
+            }
         }
-        binding.ivSkipNext.setOnClickListener {
-            AudioPlay.next()
-        }
-        binding.ivSkipPrevious.setOnClickListener {
-            AudioPlay.prev()
-        }
-        binding.ivChapter.setOnClickListener {
+        labels += getString(R.string.copy_play_url)
+        actions += {
             AudioPlay.book?.let {
-                tocActivityResult.launch(it.bookUrl)
+                val url = AudioPlayService.url
+                SourceCallBack.callBackBtn(
+                    this,
+                    SourceCallBack.CLICK_COPY_PLAY_URL,
+                    AudioPlay.bookSource,
+                    it,
+                    AudioPlay.durChapter,
+                    BookType.audio,
+                    url
+                ) {
+                    sendToClip(url)
+                }
+            }
+        }
+        labels += getPlayModeTitle(playMode)
+        actions += { AudioPlay.changePlayMode() }
+        labels += getString(R.string.edit_book_source)
+        actions += {
+            AudioPlay.bookSource?.let {
+                sourceEditResult.launch {
+                    putExtra("sourceUrl", it.bookSourceUrl)
+                }
+            }
+        }
+        labels += getString(R.string.audio_play_wake_lock) +
+                if (AppConfig.audioPlayUseWakeLock) " ✓" else ""
+        actions += { AppConfig.audioPlayUseWakeLock = !AppConfig.audioPlayUseWakeLock }
+        labels += getString(R.string.skip_book_credits)
+        actions += {
+            AudioPlay.book?.let {
+                showDialogFragment(AudioSkipCredits.newInstance(it))
+            }
+        }
+        labels += getString(R.string.log)
+        actions += { showDialogFragment<AppLogDialog>() }
+        showComposeActionListDialog(title = titleState, labels = labels) { index ->
+            actions.getOrNull(index)?.invoke()
+        }
+    }
+
+    @Composable
+    private fun AudioPlayContent() {
+        val bgColor = Color(ContextCompat.getColor(this, R.color.background))
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgColor)
+        ) {
+            AndroidView(
+                factory = { ivBg },
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x90000000.toInt()))
+            )
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .height(56.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { finish() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = null,
+                            tint = Color.White
+                        )
+                    }
+                    Text(
+                        text = titleState,
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (customBtnVisible) {
+                        IconButton(onClick = { onCustomBtnClick() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_custom),
+                                contentDescription = getString(R.string.custom_button),
+                                tint = Color.White
+                            )
+                        }
+                    }
+                    IconButton(onClick = { onChangeSourceClick() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_exchange),
+                            contentDescription = getString(R.string.change_origin),
+                            tint = Color.White
+                        )
+                    }
+                    IconButton(onClick = { showOverflowMenu() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_more_vert),
+                            contentDescription = getString(R.string.more_menu),
+                            tint = Color.White
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (timerVisible) {
+                        Text(
+                            text = timerText,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x33FFFFFF))
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (speedVisible) {
+                        Text(
+                            text = speedText,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x33FFFFFF))
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                AndroidView(
+                    factory = { ivCover },
+                    modifier = Modifier
+                        .size(260.dp)
+                        .align(Alignment.CenterHorizontally)
+                )
+                AndroidView(
+                    factory = { lyricViewX },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+                Text(
+                    text = subTitleState,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = durTimeState,
+                        color = Color.White,
+                        fontSize = 12.sp
+                    )
+                    AndroidView(
+                        factory = { playerProgress },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(25.dp)
+                            .padding(horizontal = 6.dp)
+                    )
+                    Text(
+                        text = allTimeState,
+                        color = Color.White,
+                        fontSize = 12.sp
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AndroidView(
+                        factory = {
+                            menuImageButton(R.drawable.ic_timer_black_24dp, R.string.set_timer).also { btn ->
+                                btn.setOnClickListener {
+                                    timerSliderPopup.showAsDropDown(btn, 0, (-100).dpToPx(), Gravity.TOP)
+                                }
+                            }
+                        },
+                        modifier = Modifier.size(46.dp)
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        AndroidView(
+                            factory = {
+                                menuImageButton(R.drawable.ic_speed_control, R.string.speed_control).also { btn ->
+                                    btn.setOnClickListener {
+                                        speedControlPopup.showAsDropDown(btn, 0, (-100).dpToPx(), Gravity.TOP)
+                                    }
+                                }
+                            },
+                            modifier = Modifier.size(46.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    IconButton(
+                        onClick = { AudioPlay.prev() },
+                        enabled = skipPrevEnabled,
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_skip_previous),
+                            contentDescription = getString(R.string.skip_previous),
+                            tint = if (skipPrevEnabled) Color.White else Color.White.copy(alpha = 0.3f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onTap = { playButton() },
+                                    onLongPress = { AudioPlay.stop() }
+                                )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (loadingVisible) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(56.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(
+                                    if (isPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_24dp
+                                ),
+                                contentDescription = getString(R.string.audio_play),
+                                tint = Color.Black
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    IconButton(
+                        onClick = { AudioPlay.next() },
+                        enabled = skipNextEnabled,
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_skip_next),
+                            contentDescription = getString(R.string.skip_next),
+                            tint = if (skipNextEnabled) Color.White else Color.White.copy(alpha = 0.3f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    IconButton(
+                        onClick = { AudioPlay.book?.let { showAudioCacheRangeDialog(it) } },
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_download_line),
+                            contentDescription = getString(R.string.offline_cache),
+                            tint = Color.White
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    IconButton(
+                        onClick = { AudioPlay.book?.let { tocActivityResult.launch(it.bookUrl) } },
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_chapter_list),
+                            contentDescription = getString(R.string.chapter_list),
+                            tint = Color.White
+                        )
+                    }
+                }
             }
         }
     }
@@ -285,10 +586,6 @@ class AudioPlayActivity :
         }
     }
 
-    private fun updatePlayModeIcon() {
-        invalidateOptionsMenu()
-    }
-
     private fun getPlayModeTitle(mode: AudioPlay.PlayMode): String {
         return when (mode) {
             AudioPlay.PlayMode.LIST_END_STOP -> getString(R.string.play_mode)
@@ -301,19 +598,19 @@ class AudioPlayActivity :
     private fun upCover(path: String?) {
         BookCover.load(this, path, sourceOrigin = AudioPlay.bookSource?.bookSourceUrl) {
             BookCover.loadBlur(this, path, sourceOrigin = AudioPlay.bookSource?.bookSourceUrl)
-                .into(binding.ivBg)
-        }.into(binding.ivCover)
+                .into(ivBg)
+        }.into(ivCover)
     }
 
     override fun upLyric(lyric: String?) {
         if (oldLyric == lyric) return
         oldLyric = lyric
-        if(lyric.isNullOrBlank()) {
-            binding.lyricViewX.gone()
+        if (lyric.isNullOrBlank()) {
+            lyricViewX.visibility = View.GONE
             return
         }
         lyricViewX.loadLyric(lyric)
-        binding.lyricViewX.visible()
+        lyricViewX.visibility = View.VISIBLE
         if (lyricOn) {
             upLyricP(AudioPlay.durChapterPos)
         } else {
@@ -335,8 +632,9 @@ class AudioPlayActivity :
             }, 100)
         }
     }
+
     override fun upLyricP(position: Int) {
-        lyricViewX.updateTime(position.toLong(),false)
+        lyricViewX.updateTime(position.toLong(), false)
     }
 
     private fun playButton(noLyr: Boolean = true) {
@@ -432,46 +730,42 @@ class AudioPlayActivity :
         }
         observeEventSticky<Int>(EventBus.AUDIO_STATE) {
             AudioPlay.status = it
-            if (it == Status.PLAY) {
-                binding.fabPlayStop.setImageResource(R.drawable.ic_pause_24dp)
-            } else {
-                binding.fabPlayStop.setImageResource(R.drawable.ic_play_24dp)
-            }
+            isPlaying = it == Status.PLAY
         }
         observeEventSticky<String>(EventBus.AUDIO_SUB_TITLE) {
-            binding.tvSubTitle.text = it
-            binding.ivSkipPrevious.isEnabled = AudioPlay.durChapterIndex > 0
-            binding.ivSkipNext.isEnabled =
+            subTitleState = it
+            skipPrevEnabled = AudioPlay.durChapterIndex > 0
+            skipNextEnabled =
                 AudioPlay.durChapterIndex < AudioPlay.simulatedChapterSize - 1
         }
         observeEventSticky<Int>(EventBus.AUDIO_SIZE) {
-            binding.playerProgress.max = it
-            binding.tvAllTime.text = it.toDurationTime()
+            playerProgress.max = it
+            allTimeState = it.toDurationTime()
         }
         observeEventSticky<Int>(EventBus.AUDIO_PROGRESS) {
-            if (!adjustProgress) binding.playerProgress.progress = it
-            binding.tvDurTime.text = it.toDurationTime()
+            if (!adjustProgress) playerProgress.progress = it
+            durTimeState = it.toDurationTime()
         }
         observeEventSticky<Int>(EventBus.AUDIO_BUFFER_PROGRESS) {
-            binding.playerProgress.secondaryProgress = it
+            playerProgress.secondaryProgress = it
         }
         observeEventSticky<Float>(EventBus.AUDIO_SPEED) {
             if (it == 1f) {
-                binding.tvSpeed.invisible()
+                speedVisible = false
             } else {
-                binding.tvSpeed.text = String.format(Locale.ROOT, "%.1fX", it)
-                binding.tvSpeed.visible()
+                speedText = String.format(Locale.ROOT, "%.1fX", it)
+                speedVisible = true
             }
         }
         observeEventSticky<Int>(EventBus.AUDIO_DS) {
-            binding.tvTimer.text = "${it}m"
-            binding.tvTimer.visible(it > 0)
+            timerText = "${it}m"
+            timerVisible = it > 0
         }
     }
 
     override fun upLoading(loading: Boolean) {
         runOnUiThread {
-            binding.progressLoading.visible(loading)
+            loadingVisible = loading
         }
     }
 }

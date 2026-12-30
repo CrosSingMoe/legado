@@ -20,6 +20,7 @@
     <string name="highlight_rule_other_book">已绑定其他书籍</string>
     <string name="highlight_rule_unbound">待绑定书籍</string>
     <string name="highlight_rule_bind_hint">请先打开一本书，再绑定此规则</string>
+    <string name="highlight_rule_sorting_hint">点每条右侧的箭头调整顺序，调完点完成</string>
     <string name="highlight_rule_title">仅标题</string>
     <string name="highlight_rule_body">仅正文</string>
     <string name="highlight_rule_regex">正则表达式</string>

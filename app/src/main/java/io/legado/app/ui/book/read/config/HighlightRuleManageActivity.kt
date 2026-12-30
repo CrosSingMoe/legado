@@ -359,6 +359,7 @@ class HighlightRuleManageActivity : BaseActivity<ComposeRootBinding>() {
                 }
                 current.copy(enabled = !current.enabled)
             }
+            io.legado.app.help.config.LayoutProfileStore.setHighlightBaseline(rule.id, !rule.enabled)
         } }
     }
 

@@ -6,6 +6,7 @@ import io.legado.app.utils.GSON
 import io.legado.app.utils.externalFiles
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.getFile
+import io.legado.app.utils.getPrefString
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.putPrefInt
 import io.legado.app.utils.putPrefString
@@ -54,8 +55,10 @@ object SplashProfileStore {
 
     fun delete(id: String): Boolean {
         val target = find(id) ?: return false
+        val wasApplied = appCtx.getPrefString(PreferKey.currentSplashProfileId) == id
         saveIndex(list().filterNot { it.id == id })
         runCatching { FileUtils.delete(File(rootDir, target.id), deleteRootDir = true) }
+        if (wasApplied) clearApplied()
         return true
     }
 
@@ -91,5 +94,20 @@ object SplashProfileStore {
         appCtx.putPrefBoolean(PreferKey.welcomeShowTextDark, profile.showText)
         appCtx.putPrefBoolean(PreferKey.welcomeShowIconDark, profile.showIcon)
         appCtx.putPrefString(PreferKey.welcomeImageScaleType, profile.scaleType)
+        appCtx.putPrefString(PreferKey.currentSplashProfileId, profile.id)
+    }
+
+    /** 回到「没有启动页」的默认状态，清掉上一个套件留下的启动页偏好。 */
+    fun clearApplied() {
+        appCtx.putPrefString(PreferKey.welcomeImage, "")
+        appCtx.putPrefString(PreferKey.welcomeImageDark, "")
+        appCtx.putPrefInt(PreferKey.welcomeShowTime, 0)
+        appCtx.putPrefBoolean(PreferKey.customWelcome, false)
+        appCtx.putPrefBoolean(PreferKey.welcomeShowText, true)
+        appCtx.putPrefBoolean(PreferKey.welcomeShowIcon, true)
+        appCtx.putPrefBoolean(PreferKey.welcomeShowTextDark, true)
+        appCtx.putPrefBoolean(PreferKey.welcomeShowIconDark, true)
+        appCtx.putPrefString(PreferKey.welcomeImageScaleType, "crop")
+        appCtx.putPrefString(PreferKey.currentSplashProfileId, "")
     }
 }

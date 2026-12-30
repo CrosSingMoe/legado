@@ -275,7 +275,11 @@ object NativeHighlightRender {
     fun loadBitmap(assetId: String): Bitmap? {
         if (assetId.isBlank()) return null
         bitmapCache.get(assetId)?.let { return it }
-        val file = ReaderAssets.store.file(assetId) ?: return null
+        // 高亮规则的背景图存在 HighlightRules.store 的 assets 目录里，
+        // 也兼容早期/共享的 ReaderAssets 存储
+        val file = HighlightRules.store.assetFile(assetId)
+            ?: ReaderAssets.store.file(assetId)
+            ?: return null
         val bitmap = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull() ?: return null
         bitmapCache.put(assetId, bitmap)
         return bitmap

@@ -48,10 +48,12 @@ fun AppCompatActivity.showPackageSyncTaskDialog(types: Set<WebDavTaskType>) {
             content.renderPackageSyncTasks(tasks)
         }
     }
+    val dialogTitleText = getString(R.string.package_sync_task_title)
+    val dialogOkText = getString(android.R.string.ok)
     val dialog = AppViewHostDialog().apply {
         hostedView = scrollView
-        dialogTitle = getString(R.string.package_sync_task_title)
-        positiveText = getString(android.R.string.ok)
+        dialogTitle = dialogTitleText
+        positiveText = dialogOkText
         onDismissAction = {
             job?.cancel()
             job = null

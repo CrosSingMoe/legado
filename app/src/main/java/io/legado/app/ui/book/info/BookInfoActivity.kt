@@ -1737,8 +1737,8 @@ class BookInfoActivity :
         }
         hostDialog = AppViewHostDialog().apply {
             hostedView = content
-            dialogTitle = getString(R.string.book_cloud_entry_mode)
-            negativeText = getString(R.string.cancel)
+            dialogTitle = this@BookInfoActivity.getString(R.string.book_cloud_entry_mode)
+            negativeText = this@BookInfoActivity.getString(R.string.cancel)
         }
         showDialogFragment(hostDialog)
     }
@@ -1834,8 +1834,8 @@ class BookInfoActivity :
         showDialogFragment(
             AppViewHostDialog().apply {
                 hostedView = content
-                dialogTitle = getString(R.string.book_cloud_cache_package_mode)
-                negativeText = getString(R.string.cancel)
+                dialogTitle = this@BookInfoActivity.getString(R.string.book_cloud_cache_package_mode)
+                negativeText = this@BookInfoActivity.getString(R.string.cancel)
             }
         )
 

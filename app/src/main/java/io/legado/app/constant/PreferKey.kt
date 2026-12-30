@@ -237,6 +237,7 @@ object PreferKey {
     const val mainLayoutPreset = "mainLayoutPreset"
     const val currentAppearanceKitId = "currentAppearanceKitId"
     const val currentLayoutProfileId = "currentLayoutProfileId"
+    const val currentSplashProfileId = "currentSplashProfileId"
     const val defaultTopBarStyle = "defaultTopBarStyle"
     const val defaultTopBarShowSearch = "defaultTopBarShowSearch"
     const val floatingBottomBarHideSearch = "floatingBottomBarHideSearch"

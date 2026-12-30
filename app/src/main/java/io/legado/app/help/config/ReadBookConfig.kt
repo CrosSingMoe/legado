@@ -30,6 +30,7 @@ import io.legado.app.utils.getFile
 import io.legado.app.utils.getMeanColor
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefInt
+import io.legado.app.utils.getPrefString
 import io.legado.app.utils.hexString
 import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.putPrefBoolean
@@ -227,7 +228,51 @@ object ReadBookConfig {
     }
 
     fun save() {
+        syncActiveConfigToLayoutProfile()
         Coroutine.async { saveLayoutFiles() }
+    }
+
+    /**
+     * 当前阅读排版是从某个排版包（LayoutProfile）应用来的话，用户改边距/行距/段距等后
+     * 把当前配置写回该排版包的 readConfigJson，否则切到别的排版再切回来会被旧快照覆盖。
+     */
+    private fun syncActiveConfigToLayoutProfile() {
+        runCatching {
+            val config = configList.getOrNull(styleSelect) ?: return
+            val name = config.name.trim()
+            if (name.isEmpty()) return
+            val currentId = appCtx.getPrefString(PreferKey.currentLayoutProfileId).orEmpty()
+            if (currentId.isEmpty()) return
+            val profile = LayoutProfileStore.list().firstOrNull { it.id == currentId } ?: return
+            if (profile.name != name) return
+            val target = config.copy(name = profile.name)
+            val existing = runCatching {
+                GSON.fromJsonObject<Config>(profile.readConfigJson).getOrNull()
+            }.getOrNull()
+            if (existing == target) return
+            val dir = LayoutProfileStore.profileDir(profile.id)
+            val newBgFile = if (config.bgType == 2 && config.bgStr.isNotBlank()) {
+                val fileName = File(config.bgStr).name
+                if (File(dir, fileName).isFile) fileName else ""
+            } else {
+                ""
+            }
+            val newFontFile = profile.fontFile.takeIf { it.isNotBlank() }?.let { old ->
+                val fontName = if (config.textFont.startsWith("@font:")) {
+                    config.textFont.removePrefix("@font:")
+                } else {
+                    File(config.textFont).name
+                }
+                if (fontName.isNotBlank() && File(dir, fontName).isFile) fontName else ""
+            }.orEmpty()
+            LayoutProfileStore.save(
+                profile.copy(
+                    readConfigJson = GSON.toJson(target),
+                    bgFile = newBgFile,
+                    fontFile = newFontFile
+                )
+            )
+        }
     }
 
     @Synchronized

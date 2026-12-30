@@ -14,9 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -258,8 +262,69 @@ private fun LayoutProfileEditScreen(
                         null -> "不绑定"
                         else -> if (ids.isEmpty()) "已绑定（0 条）" else "已绑定（${ids.size} 条）"
                     }
+                    var highlightDialogOpen by remember(profile.id) { mutableStateOf(false) }
                     ValRow("高亮规则", highlightSummary, palette) {
-                        showHighlightPicker(profile, highlightOptions, onChange, onPick)
+                        highlightDialogOpen = true
+                    }
+                    if (highlightDialogOpen) {
+                        val draft = remember(profile.id, highlightDialogOpen) {
+                            mutableStateOf(profile.highlightRuleIds?.toSet() ?: emptySet())
+                        }
+                        AlertDialog(
+                            onDismissRequest = { highlightDialogOpen = false },
+                            title = { Text("高亮规则") },
+                            text = {
+                                LazyColumn {
+                                    items(highlightOptions) { (id, label) ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    draft.value = if (id in draft.value) {
+                                                        draft.value - id
+                                                    } else {
+                                                        draft.value + id
+                                                    }
+                                                }
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                        ) {
+                                            Checkbox(
+                                                checked = id in draft.value,
+                                                onCheckedChange = {
+                                                    draft.value = if (id in draft.value) {
+                                                        draft.value - id
+                                                    } else {
+                                                        draft.value + id
+                                                    }
+                                                }
+                                            )
+                                            Text(label, modifier = Modifier.padding(start = 8.dp))
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    val ids = draft.value.toList()
+                                    onChange(
+                                        profile.copy(
+                                            highlightRuleIds = ids.takeIf { it.isNotEmpty() }
+                                        )
+                                    )
+                                    highlightDialogOpen = false
+                                }) { Text("确定") }
+                            },
+                            dismissButton = {
+                                Row {
+                                    TextButton(onClick = {
+                                        onChange(profile.copy(highlightRuleIds = null))
+                                        highlightDialogOpen = false
+                                    }) { Text("不绑定") }
+                                    TextButton(onClick = { highlightDialogOpen = false }) { Text("取消") }
+                                }
+                            }
+                        )
                     }
                 }
             }

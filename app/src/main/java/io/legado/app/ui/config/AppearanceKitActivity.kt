@@ -2,6 +2,7 @@ package io.legado.app.ui.config
 
 import android.os.Bundle
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -109,16 +110,6 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
     private var kitPreviewsState by mutableStateOf<Map<String, KitPreviewData>>(emptyMap())
     private var currentKitIdState by mutableStateOf("")
 
-    private val importPackage = registerForActivityResult(HandleFileContract()) {
-        it.uri?.let(::importAppearanceKit)
-    }
-
-    private val exportPackage = registerForActivityResult(HandleFileContract()) {
-        if (it.uri != null) {
-            toastOnUi(R.string.export_success)
-        }
-    }
-
     private val importSuite = registerForActivityResult(HandleFileContract()) {
         it.uri?.let(::importThemeSuite)
     }
@@ -147,15 +138,11 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
         menu.add(0, MENU_CREATE, 0, R.string.appearance_kit_create)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_IMPORT, 1, R.string.appearance_kit_import)
+        menu.add(0, MENU_SYNC_TASKS, 1, R.string.package_sync_task_title)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_EXPORT, 2, R.string.appearance_kit_export)
+        menu.add(0, MENU_SUITE_EXPORT, 2, R.string.theme_suite_export)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_SYNC_TASKS, 3, R.string.package_sync_task_title)
-            .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_SUITE_EXPORT, 4, R.string.theme_suite_export)
-            .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_SUITE_IMPORT, 5, R.string.theme_suite_import)
+        menu.add(0, MENU_SUITE_IMPORT, 3, R.string.theme_suite_import)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         return true
     }
@@ -163,8 +150,6 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             MENU_CREATE -> { showCreateKitDialog(); true }
-            MENU_IMPORT -> { selectImportPackage(); true }
-            MENU_EXPORT -> { exportCurrentKit(); true }
             MENU_SYNC_TASKS -> { showSyncTasks(); true }
             MENU_SUITE_EXPORT -> { exportSuite(); true }
             MENU_SUITE_IMPORT -> { selectImportSuite(); true }
@@ -330,52 +315,6 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
         }
     }
 
-    private fun selectImportPackage() {
-        importPackage.launch {
-            mode = HandleFileContract.FILE
-            title = getString(R.string.appearance_kit_import)
-            allowExtensions = arrayOf("red", "zip")
-        }
-    }
-
-    private fun importAppearanceKit(uri: Uri) {
-        lifecycleScope.launch {
-            runCatching {
-                val file = externalFiles.getFile("appearanceKitImports", "import_${System.currentTimeMillis()}.zip")
-                file.parentFile?.mkdirs()
-                contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(file).use { output -> input.copyTo(output) }
-                } ?: throw IllegalArgumentException(getString(R.string.theme_zip_read_failed))
-                AppearanceKitManager.importPackage(file)
-            }.onSuccess { result ->
-                toastOnUi(getString(R.string.appearance_kit_imported, result.total))
-                refreshKits()
-            }.onFailure {
-                toastOnUi(it.localizedMessage ?: getString(R.string.error))
-            }
-        }
-    }
-
-    private fun exportCurrentKit() {
-        lifecycleScope.launch {
-            runCatching {
-                AppearanceKitManager.exportCurrent(this@AppearanceKitActivity)
-            }.onSuccess { file ->
-                exportPackage.launch {
-                    mode = HandleFileContract.EXPORT
-                    showUploadUrl = false
-                    fileData = HandleFileContract.FileData(
-                        file.name.ifBlank { "appearance_kit.zip" },
-                        file,
-                        "application/zip"
-                    )
-                }
-            }.onFailure {
-                toastOnUi(it.localizedMessage ?: getString(R.string.error))
-            }
-        }
-    }
-
     private fun exportSuite() {
         lifecycleScope.launch {
             runCatching {
@@ -400,30 +339,47 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
         importSuite.launch {
             mode = HandleFileContract.FILE
             title = getString(R.string.theme_suite_import)
-            allowExtensions = arrayOf("zip")
+            // 一个入口全收：.red（Reeden）、套件 zip、ARC 应用主题 zip、MD3 主题 zip、普通主题 zip
+            allowExtensions = arrayOf("zip", "red")
         }
     }
 
     private fun importThemeSuite(uri: Uri) {
         lifecycleScope.launch {
             runCatching {
-                val file = externalFiles.getFile(
-                    "themeSuiteImports",
-                    "import_${System.currentTimeMillis()}.zip"
-                )
+                val displayName = runCatching {
+                    contentResolver.query(
+                        uri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    }
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: "import_${System.currentTimeMillis()}.zip"
+                val safeName = displayName.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                val file = externalFiles.getFile("themeSuiteImports", safeName)
                 file.parentFile?.mkdirs()
                 contentResolver.openInputStream(uri)?.use { input ->
                     FileOutputStream(file).use { output -> input.copyTo(output) }
                 } ?: throw IllegalArgumentException(getString(R.string.theme_suite_import_failed))
-                ThemeSuitePackage.import(file)
-            }.onSuccess { result ->
-                toastOnUi(
-                    getString(
-                        R.string.theme_suite_import_success,
-                        result.appearanceKitImported,
-                        result.readConfigImported
+                if (ThemeSuitePackage.isSuitePackage(file)) {
+                    val result = ThemeSuitePackage.import(file)
+                    toastOnUi(
+                        getString(
+                            R.string.theme_suite_import_success,
+                            result.appearanceKitImported,
+                            result.readConfigImported
+                        )
                     )
-                )
+                } else {
+                    // 非套件：走通用应用主题导入（MD3 / Reeden .red / ARC 应用主题 zip / 主题 zip）
+                    val result = AppearanceKitManager.importPackage(file)
+                    toastOnUi(getString(R.string.appearance_kit_imported, result.total))
+                }
+            }.onSuccess {
                 refreshKits()
             }.onFailure {
                 toastOnUi(it.localizedMessage ?: getString(R.string.theme_suite_import_failed))

@@ -38,7 +38,11 @@ object HighlightImport {
             runCatching {
                 val bytes = HighlightPackageParser.readLimited(input, HighlightPackageParser.MAX_PACKAGE_BYTES)
                 val pack = HighlightPackageParser.parse(bytes, bookUrl)
-                HighlightRules.store.importPackage(pack)
+                val result = HighlightRules.store.importPackage(pack)
+                io.legado.app.help.config.LayoutProfileStore.registerHighlightBaselineIfAbsent(
+                    pack.rules.associate { it.id to it.enabled }
+                )
+                result
             }.onSuccess { result ->
                 report.added += result.added
                 report.duplicates += result.duplicates

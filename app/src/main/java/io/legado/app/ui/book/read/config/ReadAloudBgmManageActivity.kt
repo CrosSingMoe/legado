@@ -46,24 +46,53 @@ import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import io.legado.app.ui.config.ThemeManageRootBinding
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementListRow
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.AppManagementPalette
+import io.legado.app.ui.widget.compose.AppManagementScaffold
+import io.legado.app.ui.widget.compose.ComposeRootBinding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-class ReadAloudBgmManageActivity : BaseActivity<ThemeManageRootBinding>() {
+class ReadAloudBgmManageActivity : BaseActivity<ComposeRootBinding>() {
 
-    override val binding by lazy { ThemeManageRootBinding(this) }
+    override val binding by lazy { ComposeRootBinding(this) }
 
-    private val adapter = BgmAdapter()
+    private val rowsState = mutableStateListOf<AudioRow>()
+    private var summaryText by mutableStateOf("")
     private var groups: List<ReadAloudBgmGroup> = emptyList()
     private var tracks: List<ReadAloudBgmTrack> = emptyList()
     private val selectedIds = linkedSetOf<Long>()
     private val expandedGroupIds = linkedSetOf<Long>()
     private var expandedGroupsInitialized = false
-    private var currentAssetType: String = ReadAloudBgmTrack.TYPE_BGM
+    private var currentAssetType by mutableStateOf<String>(ReadAloudBgmTrack.TYPE_BGM)
     private var pendingPackageAssetType: String = ReadAloudBgmTrack.TYPE_SFX
     private var pendingExportPackageFile: File? = null
-    private var importing = false
+    private var importing by mutableStateOf(false)
     private var importingText = ""
-    private lateinit var batchActionBar: LinearLayout
 
     private val currentAssetLabel: String
         get() = assetLabel(currentAssetType)
@@ -141,25 +170,130 @@ class ReadAloudBgmManageActivity : BaseActivity<ThemeManageRootBinding>() {
         super.onDestroy()
     }
 
-    private fun initView() = binding.run {
-        titleBar.title = "智能音频"
-        tabBar.visibility = View.VISIBLE
-        tabBar.background = UiCorner.opaqueRounded(
-            themeCardColorOrDefault(),
-            UiCorner.actionRadius(this@ReadAloudBgmManageActivity)
-        )
-        btnDay.text = "配乐"
-        btnNight.text = "音效"
-        btnDay.setOnClickListener { switchAssetType(ReadAloudBgmTrack.TYPE_BGM) }
-        btnNight.setOnClickListener { switchAssetType(ReadAloudBgmTrack.TYPE_SFX) }
-        btnAdd.visibility = View.GONE
-        initBatchActionBar(root)
-        tvSummary.setTextColor(secondaryTextColor)
-        recyclerView.layoutManager = LinearLayoutManager(this@ReadAloudBgmManageActivity)
-        recyclerView.adapter = adapter
-        (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-        root.applyUiBodyTypefaceDeep(uiTypeface())
-        updateAssetTabs()
+    private fun initView() {
+        binding.setContent {
+            AppManagementScaffold(
+                title = "智能音频",
+                selectedCount = selectedIds.size,
+                totalCount = tracks.size,
+                onBack = { finish() },
+                topActions = listOf(
+                    AppManagementAction(
+                        text = "导入",
+                        iconRes = R.drawable.ic_add,
+                        onClick = { showImportActions() }
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.more_menu),
+                        iconRes = R.drawable.ic_more_vert,
+                        menuActions = {
+                            listOf(
+                                AppManagementMenuAction("导入") { showImportActions() },
+                                AppManagementMenuAction("导出 ZIP") { exportCurrentAudioPackage() },
+                                AppManagementMenuAction("新增分组") { showGroupEditor() },
+                                AppManagementMenuAction("管理分组") { showGroupManage() }
+                            )
+                        }
+                    )
+                ),
+                bottomActions = listOf(
+                    AppManagementAction(text = "批量分组", onClick = { moveSelected() }),
+                    AppManagementAction(text = "取消选择", onClick = {
+                        selectedIds.clear()
+                        load()
+                    }),
+                    AppManagementAction(text = "删除", danger = true, onClick = { deleteSelected() })
+                )
+            ) { palette ->
+                BgmManageContent(palette)
+            }
+        }
+    }
+
+    @Composable
+    private fun BgmManageContent(palette: AppManagementPalette) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Text(
+                text = summaryText,
+                color = palette.settings.secondaryText,
+                fontSize = 13.sp,
+                fontFamily = palette.settings.bodyFontFamily,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AssetTab("配乐", currentAssetType == ReadAloudBgmTrack.TYPE_BGM, palette) {
+                    switchAssetType(ReadAloudBgmTrack.TYPE_BGM)
+                }
+                AssetTab("音效", currentAssetType == ReadAloudBgmTrack.TYPE_SFX, palette) {
+                    switchAssetType(ReadAloudBgmTrack.TYPE_SFX)
+                }
+            }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (importing) 0.45f else 1f),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
+            ) {
+                items(
+                    items = rowsState,
+                    key = { row ->
+                        when (row) {
+                            is AudioRow.GroupHeader -> "g:${row.group.id}"
+                            is AudioRow.TrackItem -> "t:${row.track.id}"
+                        }
+                    }
+                ) { row ->
+                    when (row) {
+                        is AudioRow.GroupHeader -> {
+                            val arrow = if (row.expanded) "▾" else "▸"
+                            AppManagementListRow(
+                                title = "$arrow ${row.group.displayName()}",
+                                subtitle = buildList {
+                                    add("${row.count} 个${currentAssetLabel}")
+                                    if (row.selectedCount > 0) add("已选 ${row.selectedCount}")
+                                }.joinToString(" · "),
+                                palette = palette,
+                                onClick = { toggleGroup(row.group.id) },
+                                onLongClick = { toggleGroupSelection(row.group.id) }
+                            )
+                        }
+                        is AudioRow.TrackItem -> {
+                            val track = row.track
+                            val selected = track.id in selectedIds
+                            AppManagementListRow(
+                                title = (if (selected) "✓ " else "") + track.displayName(),
+                                subtitle = buildList {
+                                    add(groupName(track.groupId))
+                                    add(track.assetTypeLabel())
+                                    if (track.tags.isNotBlank()) add(track.tags)
+                                    add("音量 ${(track.defaultVolume * 100).toInt().coerceIn(0, 100)}%")
+                                    if (track.durationMs > 0) add("${track.durationMs / 1000}s")
+                                }.joinToString(" · "),
+                                palette = palette,
+                                selected = selected,
+                                selectionVisible = selectedIds.isNotEmpty(),
+                                onToggleSelection = { toggleTrack(track.id) },
+                                onClick = {
+                                    if (selectedIds.isNotEmpty()) toggleTrack(track.id)
+                                    else showTrackActions(track)
+                                },
+                                onLongClick = { toggleTrack(track.id) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun toggleTrack(id: Long) {
+        if (!selectedIds.add(id)) selectedIds.remove(id)
+        load()
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -178,52 +312,6 @@ class ReadAloudBgmManageActivity : BaseActivity<ThemeManageRootBinding>() {
             MENU_MANAGE_GROUPS -> showGroupManage()
         }
         return true
-    }
-
-    private fun initBatchActionBar(root: View) {
-        val parent = root as? LinearLayout ?: return
-        batchActionBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-            addView(batchActionButton("批量分组") { moveSelected() })
-            addView(batchActionButton("删除") { deleteSelected() })
-            addView(batchActionButton("取消选择") {
-                selectedIds.clear()
-                load()
-            })
-        }
-        parent.addView(
-            batchActionBar,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                56.dpToPx()
-            ).apply {
-                leftMargin = 16.dpToPx()
-                rightMargin = 16.dpToPx()
-                bottomMargin = 16.dpToPx()
-            }
-        )
-    }
-
-    private fun batchActionButton(text: String, action: () -> Unit): TextView {
-        return TextView(this).apply {
-            this.text = text
-            gravity = Gravity.CENTER
-            textSize = 14f
-            typeface = uiTypeface()
-            setTextColor(primaryTextColor)
-            background = UiCorner.actionSelector(
-                themeCardColorOrDefault(),
-                themeMutedColorOrDefault(),
-                UiCorner.actionRadius(this@ReadAloudBgmManageActivity)
-            )
-            setOnClickListener { action() }
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                leftMargin = 4.dpToPx()
-                rightMargin = 4.dpToPx()
-            }
-        }
     }
 
     private fun showImportActions() {
@@ -289,7 +377,6 @@ class ReadAloudBgmManageActivity : BaseActivity<ThemeManageRootBinding>() {
                     selectedIds.clear()
                     expandedGroupIds.clear()
                     expandedGroupsInitialized = false
-                    updateAssetTabs()
                     notifyAudioChanged()
                     finishImportingAndLoad()
                     toastOnUi("已导入 $count 个${label}")
@@ -340,9 +427,9 @@ class ReadAloudBgmManageActivity : BaseActivity<ThemeManageRootBinding>() {
             groups = data.first
             tracks = data.second
             selectedIds.retainAll(tracks.map { it.id }.toSet())
-            adapter.submit(buildRows())
-            updateBatchActionBar()
-            binding.tvSummary.text = if (importing) {
+            rowsState.clear()
+            rowsState.addAll(buildRows())
+            summaryText = if (importing) {
                 importingText.ifBlank { "正在导入…" }
             } else if (tracks.isEmpty()) {
                 if (currentAssetType == ReadAloudBgmTrack.TYPE_SFX) {
@@ -363,30 +450,13 @@ class ReadAloudBgmManageActivity : BaseActivity<ThemeManageRootBinding>() {
         selectedIds.clear()
         expandedGroupIds.clear()
         expandedGroupsInitialized = false
-        updateAssetTabs()
         load()
-    }
-
-    private fun updateAssetTabs() = binding.run {
-        val bgmSelected = currentAssetType == ReadAloudBgmTrack.TYPE_BGM
-        btnDay.isSelected = bgmSelected
-        btnNight.isSelected = !bgmSelected
-        btnDay.setTextColor(if (bgmSelected) accentColor else secondaryTextColor)
-        btnNight.setTextColor(if (!bgmSelected) accentColor else secondaryTextColor)
-    }
-
-    private fun updateBatchActionBar() {
-        if (::batchActionBar.isInitialized) {
-            batchActionBar.visibility = if (selectedIds.isEmpty() || importing) View.GONE else View.VISIBLE
-        }
     }
 
     private fun setImporting(value: Boolean, text: String = "") {
         importing = value
         importingText = if (value) text else ""
-        binding.recyclerView.alpha = if (value) 0.45f else 1f
-        binding.tvSummary.text = if (value) text.ifBlank { "正在导入…" } else binding.tvSummary.text
-        updateBatchActionBar()
+        summaryText = if (value) text.ifBlank { "正在导入…" } else summaryText
     }
 
     private fun finishImportingAndLoad() {
@@ -998,7 +1068,8 @@ class ReadAloudBgmManageActivity : BaseActivity<ThemeManageRootBinding>() {
         if (!expandedGroupIds.add(groupId)) {
             expandedGroupIds.remove(groupId)
         }
-        adapter.submit(buildRows())
+        rowsState.clear()
+        rowsState.addAll(buildRows())
     }
 
     private fun toggleGroupSelection(groupId: Long) {
@@ -1021,154 +1092,6 @@ class ReadAloudBgmManageActivity : BaseActivity<ThemeManageRootBinding>() {
         ) : AudioRow()
 
         data class TrackItem(val track: ReadAloudBgmTrack) : AudioRow()
-    }
-
-    private inner class BgmAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-        private var items: List<AudioRow> = emptyList()
-
-        fun submit(value: List<AudioRow>) {
-            items = value
-            notifyDataSetChanged()
-        }
-
-        override fun getItemViewType(position: Int): Int {
-            return when (items[position]) {
-                is AudioRow.GroupHeader -> VIEW_TYPE_GROUP
-                is AudioRow.TrackItem -> VIEW_TYPE_TRACK
-            }
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-            if (viewType == VIEW_TYPE_GROUP) {
-                val root = LinearLayout(parent.context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(10.dpToPx(), 10.dpToPx(), 10.dpToPx(), 10.dpToPx())
-                    background = UiCorner.actionSelector(
-                        parent.context.themeMutedColorOrDefault(),
-                        parent.context.themeCardColorOrDefault(),
-                        UiCorner.actionRadius(parent.context)
-                    )
-                }
-                val title = TextView(parent.context).apply {
-                    textSize = 14f
-                    setTextColor(primaryTextColor)
-                    typeface = uiTypeface()
-                }
-                val sub = TextView(parent.context).apply {
-                    textSize = 12f
-                    setTextColor(secondaryTextColor)
-                    typeface = uiTypeface()
-                }
-                root.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                root.addView(sub, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = 3.dpToPx()
-                })
-                root.layoutParams = RecyclerView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    bottomMargin = 8.dpToPx()
-                }
-                return GroupHolder(root, title, sub)
-            }
-            val root = LinearLayout(parent.context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(18.dpToPx(), 12.dpToPx(), 14.dpToPx(), 12.dpToPx())
-                background = UiCorner.actionSelector(
-                    parent.context.themeCardColorOrDefault(),
-                    parent.context.themeMutedColorOrDefault(),
-                    UiCorner.panelRadius(parent.context)
-                )
-            }
-            val title = TextView(parent.context).apply {
-                textSize = 15f
-                setTextColor(primaryTextColor)
-                typeface = uiTypeface()
-            }
-            val sub = TextView(parent.context).apply {
-                textSize = 12f
-                setTextColor(secondaryTextColor)
-                typeface = uiTypeface()
-                gravity = Gravity.START
-            }
-            root.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            root.addView(sub, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = 4.dpToPx()
-            })
-            root.layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                leftMargin = 16.dpToPx()
-                bottomMargin = 10.dpToPx()
-            }
-            return TrackHolder(root, title, sub)
-        }
-
-        override fun getItemCount(): Int = items.size
-
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-            when (val row = items[position]) {
-                is AudioRow.GroupHeader -> (holder as GroupHolder).bind(row)
-                is AudioRow.TrackItem -> (holder as TrackHolder).bind(row.track)
-            }
-        }
-    }
-
-    private inner class GroupHolder(
-        itemView: View,
-        private val title: TextView,
-        private val sub: TextView
-    ) : RecyclerView.ViewHolder(itemView) {
-
-        fun bind(row: AudioRow.GroupHeader) {
-            val arrow = if (row.expanded) "▼" else "▶"
-            title.text = "$arrow ${row.group.displayName()}"
-            sub.text = buildList {
-                add("${row.count} 个${currentAssetLabel}")
-                if (row.selectedCount > 0) add("已选 ${row.selectedCount}")
-            }.joinToString(" · ")
-            itemView.setOnClickListener { toggleGroup(row.group.id) }
-            itemView.setOnLongClickListener {
-                toggleGroupSelection(row.group.id)
-                true
-            }
-        }
-    }
-
-    private inner class TrackHolder(
-        itemView: View,
-        private val title: TextView,
-        private val sub: TextView
-    ) : RecyclerView.ViewHolder(itemView) {
-
-        fun bind(track: ReadAloudBgmTrack) {
-            val selected = track.id in selectedIds
-            title.text = if (selected) "✓ ${track.displayName()}" else track.displayName()
-            sub.text = buildList {
-                add(groupName(track.groupId))
-                add(track.assetTypeLabel())
-                if (track.tags.isNotBlank()) add(track.tags)
-                add("音量 ${(track.defaultVolume * 100).toInt().coerceIn(0, 100)}%")
-                if (track.durationMs > 0) add("${track.durationMs / 1000}s")
-            }.joinToString(" · ")
-            itemView.setOnClickListener {
-                if (selectedIds.isNotEmpty()) {
-                    toggle(track.id)
-                } else {
-                    showTrackActions(track)
-                }
-            }
-            itemView.setOnLongClickListener {
-                toggle(track.id)
-                true
-            }
-        }
-
-        private fun toggle(id: Long) {
-            if (!selectedIds.add(id)) selectedIds.remove(id)
-            load()
-        }
     }
 
     companion object {
@@ -1194,5 +1117,26 @@ class ReadAloudBgmManageActivity : BaseActivity<ThemeManageRootBinding>() {
         val groupName: String,
         val entryName: String,
         val file: File
+    )
+}
+
+@Composable
+private fun AssetTab(
+    text: String,
+    selected: Boolean,
+    palette: AppManagementPalette,
+    onClick: () -> Unit
+) {
+    Text(
+        text = text,
+        color = if (selected) palette.settings.accent else palette.settings.primaryText,
+        fontSize = 14.sp,
+        fontFamily = palette.settings.bodyFontFamily,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(palette.settings.accent.copy(alpha = if (selected) 0.14f else 0.06f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
     )
 }

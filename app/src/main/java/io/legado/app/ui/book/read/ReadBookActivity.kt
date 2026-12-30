@@ -213,6 +213,8 @@ import io.legado.app.ui.book.searchContent.SearchResult
 import io.legado.app.model.SourceCallBack
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.toc.TocActivityResult
+import io.legado.app.ui.book.toc.TocSelection
+import io.legado.app.ui.book.toc.TocSheetDialog
 import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.ui.config.BubbleManageActivity
@@ -313,50 +315,71 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     private val tocActivity =
         registerForActivityResult(TocActivityResult()) {
-            it?.let {
-                val keepReadAloudPanel = BaseReadAloudService.isRun &&
-                        binding.readAloudPlayerPanel.isExpanded()
-                val chapterIndex = it[0] as Int
-                val chapterPos = it[1] as Int
-                if (isEpubCoreMode()) {
-                    if (ReadBook.book?.isEpub == true) {
-                        val chapterUrl = (it.getOrNull(5) as? String).orEmpty()
-                        val selection = EpubTocNavigationPolicy.selection(
-                            chapterIndex = chapterIndex,
-                            chapterUrl = chapterUrl,
-                            startFragmentId = it.getOrNull(6) as? String
-                        )
-                        openEpubTocChapter(selection.chapterIndex, selection.fragmentId)
-                    } else {
-                        ReadBook.saveCurrentBookProgress()
-                        openDirectTextChapter(chapterIndex, chapterPos)
-                    }
+            handleTocResult(it)
+        }
+
+    /** 目录/批注/书签的结果处理：Activity 结果与底部抽屉都走这里 */
+    private fun handleTocResult(result: Array<Any>?) {
+        result?.let {
+            val keepReadAloudPanel = BaseReadAloudService.isRun &&
+                    binding.readAloudPlayerPanel.isExpanded()
+            val chapterIndex = it[0] as Int
+            val chapterPos = it[1] as Int
+            if (isEpubCoreMode()) {
+                if (ReadBook.book?.isEpub == true) {
+                    val chapterUrl = (it.getOrNull(5) as? String).orEmpty()
+                    val selection = EpubTocNavigationPolicy.selection(
+                        chapterIndex = chapterIndex,
+                        chapterUrl = chapterUrl,
+                        startFragmentId = it.getOrNull(6) as? String
+                    )
+                    openEpubTocChapter(selection.chapterIndex, selection.fragmentId)
                 } else {
-                    viewModel.openChapter(chapterIndex, chapterPos)
+                    ReadBook.saveCurrentBookProgress()
+                    openDirectTextChapter(chapterIndex, chapterPos)
                 }
-                if (keepReadAloudPanel) {
-                    binding.readAloudPlayerPanel.post {
-                        binding.readAloudPlayerPanel.open(force = false)
-                        binding.readAloudPlayerPanel.refresh()
+            } else {
+                viewModel.openChapter(chapterIndex, chapterPos)
+            }
+            if (keepReadAloudPanel) {
+                binding.readAloudPlayerPanel.post {
+                    binding.readAloudPlayerPanel.open(force = false)
+                    binding.readAloudPlayerPanel.refresh()
+                }
+            }
+            val jumpHighlightId = (it.getOrNull(7) as? Long) ?: 0L
+            if (jumpHighlightId > 0) {
+                lifecycleScope.launch {
+                    val target = withContext(IO) {
+                        io.legado.app.help.book.highlight.BookHighlightStore
+                            .byId(jumpHighlightId)
                     }
-                }
-                val jumpHighlightId = (it.getOrNull(7) as? Long) ?: 0L
-                if (jumpHighlightId > 0) {
-                    lifecycleScope.launch {
-                        val target = withContext(IO) {
-                            io.legado.app.help.book.highlight.BookHighlightStore
-                                .byId(jumpHighlightId)
-                        }
-                        if (target != null && !isFinishing) {
-                            binding.readView.postDelayed(
-                                { showHighlightNoteCard(target) },
-                                500
-                            )
-                        }
+                    if (target != null && !isFinishing) {
+                        binding.readView.postDelayed(
+                            { showHighlightNoteCard(target) },
+                            500
+                        )
                     }
                 }
             }
         }
+    }
+
+    /** 底部抽屉（目录 / 批注 / 书签）选完之后跳转，复用 Activity 结果的同一套逻辑 */
+    internal fun openTocSelection(selection: TocSelection) {
+        handleTocResult(
+            arrayOf<Any>(
+                selection.chapterIndex,
+                selection.chapterPos,
+                false,
+                0,
+                0,
+                selection.chapterUrl,
+                selection.chapterStartFragmentId.orEmpty(),
+                selection.highlightId
+            )
+        )
+    }
     private val sourceEditActivity =
         registerForActivityResult(StartActivityContract(BookSourceEditActivity::class.java)) {
             if (it.resultCode == RESULT_OK) {
@@ -928,9 +951,12 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     private var highlightRulesRevision: String? = null
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
-    override fun onResume() {
-        super.onResume()
+    /** 阅读界面设置里直接改高亮规则后，立刻让正文按新规则重排 */
+    fun refreshHighlightRulesAfterEdit() {
+        refreshHighlightRulesIfChanged()
+    }
+
+    private fun refreshHighlightRulesIfChanged() {
         val highlightBookUrl = ReadBook.book?.bookUrl
         lifecycleScope.launch {
             val revision = withContext(IO) { HighlightRules.store.revision() }
@@ -949,6 +975,12 @@ class ReadBookActivity : BaseReadBookActivity(),
                 }
             }
         }
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    override fun onResume() {
+        super.onResume()
+        refreshHighlightRulesIfChanged()
         readerTemplateActiveClock.resume()
         binding.epubReadView.onDirectHostResume()
         ReadBook.readStartTime = System.currentTimeMillis()
@@ -4516,8 +4548,9 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 打开目录
      */
     override fun openChapterList() {
-        ReadBook.book?.let {
-            tocActivity.launch(it.bookUrl)
+        ReadBook.book?.let { book ->
+            // 阅读页里点目录：弹底部抽屉（目录 / 批注 / 书签三栏），不再跳独立目录页
+            showDialogFragment(TocSheetDialog().apply { bookUrl = book.bookUrl })
         }
     }
 
@@ -4895,7 +4928,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                         toastOnUi("已复制")
                         true
                     }
-                    positiveText = getString(android.R.string.ok)
+                    positiveText = this@ReadBookActivity.getString(android.R.string.ok)
                 }
             )
         }
@@ -5020,7 +5053,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         dialog = AppViewHostDialog().apply {
             hostedView = content
             dialogTitle = "选择书库章节"
-            negativeText = getString(android.R.string.cancel)
+            negativeText = this@ReadBookActivity.getString(android.R.string.cancel)
         }
         showDialogFragment(dialog!!)
     }
@@ -5126,7 +5159,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         val confirmDialog = AppViewHostDialog().apply {
             hostedView = container
             dialogTitle = "删除云端章节"
-            negativeText = getString(android.R.string.cancel)
+            negativeText = this@ReadBookActivity.getString(android.R.string.cancel)
             positiveText = "删除"
             onPositive = {
                 if (input.text?.toString()?.trim() != "删除") {

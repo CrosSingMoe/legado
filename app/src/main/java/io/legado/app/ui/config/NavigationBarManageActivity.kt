@@ -867,7 +867,7 @@ class NavigationBarManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
                 }
             }.onSuccess {
                 if (notifyAppliedIfNeeded(it)) {
-                    AppearanceKitManager.syncCurrentNavigationBarRef(it.config.isNightMode, it)
+                    AppearanceKitManager.markCustomAppearance()
                 }
                 toastOnUi(R.string.theme_saved_local)
                 loadPackages()
@@ -950,7 +950,7 @@ class NavigationBarManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
                 withContext(Dispatchers.IO) { if (entry.source == NavigationBarIconConfig.Source.REMOTE) NavigationBarIconConfig.download(entry, cloudContainerId, CLOUD_SCOPE) else entry }
             }.onSuccess {
                 NavigationBarIconConfig.apply(it)
-                AppearanceKitManager.syncCurrentNavigationBarRef(it.config.isNightMode, it)
+                AppearanceKitManager.markCustomAppearance()
                 postEvent(EventBus.NAVIGATION_BAR_CHANGED, it.config.isNightMode)
                 loadPackages()
             }.onFailure {

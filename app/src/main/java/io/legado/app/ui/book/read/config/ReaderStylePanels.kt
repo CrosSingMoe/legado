@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.items
+import androidx.appcompat.widget.AppCompatImageView
+import io.legado.app.help.glide.ImageLoader
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -50,6 +54,13 @@ import io.legado.app.R
 import io.legado.app.constant.PageAnim
 import io.legado.app.constant.PageAnimationSpeed
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.book.highlight.HighlightRule
+import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
+import androidx.compose.runtime.remember
+import io.legado.app.help.config.EpubLoadingTemplate
+import io.legado.app.help.config.EpubLoadingTemplateStore
+import io.legado.app.help.config.LayoutProfile
+import io.legado.app.help.config.LayoutProfileStore
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.config.ReaderFontWeight
 import io.legado.app.lib.theme.accentColor
@@ -73,7 +84,6 @@ internal enum class ReaderStyleTab(val labelRes: Int) {
     PRESET(R.string.reader_style_tab_preset),
     APPEARANCE(R.string.reader_style_tab_appearance),
     TYPOGRAPHY(R.string.reader_style_tab_typography),
-    HIGHLIGHT(R.string.reader_style_tab_highlight),
 }
 
 @Composable
@@ -119,155 +129,113 @@ internal fun ReaderStyleTabDock(
 }
 
 // ---------------------------------------------------------------------------
-// 预设
+// 方案：先选渲染方式，再列出这种方式下的方案
 // ---------------------------------------------------------------------------
 
 @Composable
-internal fun ReaderPresetPanel(
+internal fun ReaderSchemePanel(
     style: AppDialogStyle,
-    presets: List<ReadBookConfig.Config>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    onEdit: (Int) -> Unit,
-    onCreate: () -> Unit,
-    onRename: () -> Unit,
-    onRestore: () -> Unit,
-    onDelete: () -> Unit,
+    tick: Int,
+    onSelectRenderMode: (Boolean) -> Unit,
+    onApplyNativeProfile: (LayoutProfile) -> Unit,
+    onApplyEpubTemplate: (EpubLoadingTemplate) -> Unit,
+    onOpenLayoutProfile: () -> Unit,
+    onOpenEpubTemplates: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val epubMode = ReadBookConfig.usingEpubLayout
+    val nativeProfiles = remember(tick) {
+        runCatching { LayoutProfileStore.list().filter { it.isNative } }.getOrDefault(emptyList())
+    }
+    val epubTemplates = remember(tick) {
+        runCatching { EpubLoadingTemplateStore.all(context) }.getOrDefault(emptyList())
+    }
+    val selectedTemplateId = remember(tick) {
+        runCatching { EpubLoadingTemplateStore.selected(context).id }.getOrNull().orEmpty()
+    }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ReaderSectionCard(style = style, title = stringResource(R.string.reader_style_preset_section)) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                itemsIndexed(presets) { index, config ->
-                    ReaderPresetThumb(
-                        config = config,
-                        selected = index == selectedIndex,
-                        style = style,
-                        onClick = { onSelect(index) },
-                        onLongClick = { onEdit(index) }
-                    )
-                }
-                item(key = "add") {
-                    ReaderPresetAddTile(style = style, onClick = onCreate)
-                }
+        ReaderSectionCard(style = style, title = stringResource(R.string.reader_render_mode)) {
+            ReaderSegmentedOptions(
+                options = listOf(
+                    ReaderOption("native", stringResource(R.string.reader_render_mode_native)),
+                    ReaderOption("epub", stringResource(R.string.reader_render_mode_epub))
+                ),
+                selectedValue = if (epubMode) "epub" else "native",
+                style = style,
+                pillStyle = true
+            ) { value ->
+                onSelectRenderMode(value == "epub")
             }
             Text(
-                text = stringResource(R.string.reader_style_preset_hint),
+                text = stringResource(R.string.reader_render_mode_hint),
                 color = style.secondaryText,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 2.dp)
             )
         }
-        ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                ReaderTextAction(
-                    text = stringResource(R.string.style_name),
+        if (epubMode) {
+            ReaderSectionCard(
+                style = style,
+                title = stringResource(R.string.reader_scheme_epub_title),
+                contentPadding = PaddingValues(6.dp)
+            ) {
+                epubTemplates.forEach { template ->
+                    val active = template.id == selectedTemplateId
+                    ReaderNavigationRow(
+                        title = if (active) "\u2713 ${template.name}" else template.name,
+                        summary = template.description,
+                        style = style,
+                        onClick = { onApplyEpubTemplate(template) }
+                    )
+                }
+            }
+            ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                ReaderNavigationRow(
+                    title = stringResource(R.string.reader_scheme_manage_epub),
+                    summary = null,
                     style = style,
-                    modifier = Modifier.weight(1f),
-                    onClick = onRename
-                )
-                ReaderTextAction(
-                    text = stringResource(R.string.restore),
-                    style = style,
-                    modifier = Modifier.weight(1f),
-                    onClick = onRestore
-                )
-                ReaderTextAction(
-                    text = stringResource(R.string.delete),
-                    style = style,
-                    modifier = Modifier.weight(1f),
-                    enabled = presets.size > 1,
-                    onClick = onDelete
+                    onClick = onOpenEpubTemplates
                 )
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ReaderPresetThumb(
-    config: ReadBookConfig.Config,
-    selected: Boolean,
-    style: AppDialogStyle,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit
-) {
-    val context = LocalContext.current
-    Column(modifier = Modifier.width(62.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-        ) {
-            AndroidView(
-                factory = { viewContext ->
-                    CircleImageView(viewContext).apply {
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        val padding = 6.dpToPx()
-                        setPadding(padding, padding, padding, padding)
+        } else {
+            ReaderSectionCard(
+                style = style,
+                title = stringResource(R.string.reader_scheme_native_title),
+                contentPadding = PaddingValues(6.dp)
+            ) {
+                if (nativeProfiles.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.reader_scheme_native_empty),
+                        color = style.secondaryText,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
+                    )
+                } else {
+                    val activeName = ReadBookConfig.durConfig.name
+                    nativeProfiles.forEach { profile ->
+                        ReaderNavigationRow(
+                            title = profile.name.ifBlank { stringResource(R.string.text) },
+                            summary = if (profile.name == activeName) {
+                                stringResource(R.string.reader_scheme_active)
+                            } else {
+                                null
+                            },
+                            style = style,
+                            onClick = { onApplyNativeProfile(profile) }
+                        )
                     }
-                },
-                update = { imageView ->
-                    imageView.setText(config.name.ifBlank { context.getString(R.string.text) })
-                    imageView.setTypeface(context.uiTypeface())
-                    imageView.setTextColor(config.curTextColor())
-                    imageView.setImageDrawable(config.curBgDrawable(100, 150))
-                    imageView.borderColor = if (selected) context.accentColor else config.curTextColor()
-                    imageView.setTextBold(selected)
-                },
-                onRelease = { it.releaseComposeImage() },
-                modifier = Modifier.size(48.dp)
-            )
-        }
-        Text(
-            text = config.name.ifBlank { stringResource(R.string.text) },
-            color = if (selected) style.accent else style.secondaryText,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 5.dp)
-        )
-    }
-}
-
-@Composable
-private fun ReaderPresetAddTile(style: AppDialogStyle, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.width(62.dp).heightIn(min = 68.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Surface(
-            modifier = Modifier.size(48.dp).clickable(onClick = onClick),
-            shape = CircleShape,
-            color = style.fieldSurface,
-            contentColor = style.primaryText,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_add),
-                    contentDescription = stringResource(R.string.add),
-                    tint = style.primaryText,
-                    modifier = Modifier.size(22.dp)
+                }
+            }
+            ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                ReaderNavigationRow(
+                    title = stringResource(R.string.reader_scheme_manage_native),
+                    summary = null,
+                    style = style,
+                    onClick = onOpenLayoutProfile
                 )
             }
         }
-        Text(
-            text = stringResource(R.string.add),
-            color = style.secondaryText,
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 5.dp)
-        )
     }
 }
 
@@ -282,7 +250,8 @@ internal fun ReaderAppearancePanel(
     onPickTextColor: () -> Unit,
     onPickBgColor: () -> Unit,
     onPickAccentColor: () -> Unit,
-    onOpenBackgroundLibrary: () -> Unit,
+    bgPresetImages: List<String>,
+    onPickBgImage: () -> Unit,
     onConfigChanged: (IntArray) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -311,14 +280,49 @@ internal fun ReaderAppearancePanel(
                     onClick = onPickAccentColor
                 )
             }
-            ReaderNavigationRow(
+        }
+        var bgImageExpanded by rememberSaveable { mutableStateOf(false) }
+        ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+            ReaderCollapsibleHeader(
                 title = stringResource(R.string.bg_image),
-                summary = ReadBookConfig.durConfig.curBgStr().takeIf {
-                    ReadBookConfig.durConfig.curBgType() != 0
-                },
+                expanded = bgImageExpanded,
                 style = style,
-                onClick = onOpenBackgroundLibrary
+                onClick = { bgImageExpanded = !bgImageExpanded }
             )
+            val currentBgName = ReadBookConfig.durConfig.curBgStr().takeIf {
+                ReadBookConfig.durConfig.curBgType() != 0
+            }
+            if (!currentBgName.isNullOrBlank()) {
+                Text(
+                    text = currentBgName,
+                    color = style.secondaryText,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
+            }
+            if (!bgImageExpanded) return@ReaderSectionCard
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item(key = "select_image") {
+                    ReaderSelectImageTile(style = style, onClick = onPickBgImage)
+                }
+                items(bgPresetImages, key = { it }) { imageName ->
+                    ReaderPresetBackgroundTile(
+                        imageName = imageName,
+                        style = style,
+                        onClick = {
+                            ReadBookConfig.durConfig.setCurBg(1, imageName)
+                            onConfigChanged(intArrayOf(1))
+                        }
+                    )
+                }
+            }
         }
         ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(8.dp)) {
             var bgAlpha by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.bgAlpha) }
@@ -492,22 +496,24 @@ internal fun ReaderTypographyPanel(
     style: AppDialogStyle,
     tick: Int,
     onOpenFont: () -> Unit,
-    onOpenIndent: () -> Unit,
-    onOpenPadding: () -> Unit,
     onOpenChineseConverter: () -> Unit,
     onPageAnimChanged: (Int) -> Unit,
     onOpenAdvancedTitle: () -> Unit,
-    onOpenLayoutProfile: () -> Unit,
     onOpenAdvancedHeader: () -> Unit,
     onOpenAdvancedFooter: () -> Unit,
-    onOpenTipConfig: () -> Unit,
-    onOpenTitleStyle: () -> Unit,
-    onOpenHeaderFooterPadding: () -> Unit,
+    tipActions: ReaderTipActions,
+    highlightRules: List<HighlightRule>,
+    highlightSorting: Boolean,
+    highlightActions: ReaderHighlightActions,
     onConfigChanged: (IntArray) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val chineseLabels = stringArrayResource(R.array.chinese_mode)
     var typographySubTab by rememberSaveable { mutableIntStateOf(0) }
+    // 正文页的两个折叠项：文字与段落、边距，默认都折叠
+    var textSectionExpanded by rememberSaveable { mutableStateOf(false) }
+    var paddingSectionExpanded by rememberSaveable { mutableStateOf(false) }
+    var indentSectionExpanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(8.dp)) {
             ReaderSegmentedOptions(
@@ -520,7 +526,14 @@ internal fun ReaderTypographyPanel(
             }
         }
         if (typographySubTab == 0) {
-            ReaderSectionCard(style = style, title = stringResource(R.string.read_style_section_text)) {
+            ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                ReaderCollapsibleHeader(
+                    title = stringResource(R.string.read_style_section_text),
+                    expanded = textSectionExpanded,
+                    style = style,
+                    onClick = { textSectionExpanded = !textSectionExpanded }
+                )
+                if (!textSectionExpanded) return@ReaderSectionCard
                 var textSize by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.textSize - 5) }
                 var letterSpacing by rememberSaveable(tick) {
                     mutableIntStateOf((ReadBookConfig.letterSpacing * 100).toInt() + 50)
@@ -580,6 +593,97 @@ internal fun ReaderTypographyPanel(
                     }
                 }
             }
+            ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                ReaderCollapsibleHeader(
+                    title = stringResource(R.string.padding),
+                    expanded = paddingSectionExpanded,
+                    style = style,
+                    onClick = { paddingSectionExpanded = !paddingSectionExpanded }
+                )
+                if (!paddingSectionExpanded) return@ReaderSectionCard
+                var padTop by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.paddingTop) }
+                var padBottom by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.paddingBottom) }
+                var padLeft by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.paddingLeft) }
+                var padRight by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.paddingRight) }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    ReaderMetricTile(
+                        label = stringResource(R.string.top),
+                        value = padTop,
+                        valueText = padTop.toString(),
+                        range = 0..200,
+                        style = style,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        padTop = it
+                        ReadBookConfig.paddingTop = it
+                        onConfigChanged(intArrayOf(10, 5))
+                    }
+                    ReaderMetricTile(
+                        label = stringResource(R.string.bottom),
+                        value = padBottom,
+                        valueText = padBottom.toString(),
+                        range = 0..100,
+                        style = style,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        padBottom = it
+                        ReadBookConfig.paddingBottom = it
+                        onConfigChanged(intArrayOf(10, 5))
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    ReaderMetricTile(
+                        label = stringResource(R.string.left),
+                        value = padLeft,
+                        valueText = padLeft.toString(),
+                        range = 0..100,
+                        style = style,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        padLeft = it
+                        ReadBookConfig.paddingLeft = it
+                        onConfigChanged(intArrayOf(10, 5))
+                    }
+                    ReaderMetricTile(
+                        label = stringResource(R.string.right),
+                        value = padRight,
+                        valueText = padRight.toString(),
+                        range = 0..100,
+                        style = style,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        padRight = it
+                        ReadBookConfig.paddingRight = it
+                        onConfigChanged(intArrayOf(10, 5))
+                    }
+                }
+            }
+            ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                ReaderCollapsibleHeader(
+                    title = stringResource(R.string.text_indent),
+                    expanded = indentSectionExpanded,
+                    style = style,
+                    onClick = { indentSectionExpanded = !indentSectionExpanded }
+                )
+                if (!indentSectionExpanded) return@ReaderSectionCard
+                val indentLabels = stringArrayResource(R.array.indent)
+                var indentIndex by rememberSaveable(tick) {
+                    mutableIntStateOf(ReadBookConfig.paragraphIndent.length)
+                }
+                ReaderSegmentedOptions(
+                    options = indentLabels.mapIndexed { index, label ->
+                        ReaderOption(index.toString(), label)
+                    },
+                    selectedValue = indentIndex.toString(),
+                    style = style,
+                    pillStyle = true
+                ) { value ->
+                    val index = value.toIntOrNull() ?: return@ReaderSegmentedOptions
+                    indentIndex = index
+                    ReadBookConfig.paragraphIndent = "\u3000".repeat(index)
+                    onConfigChanged(intArrayOf(8, 5))
+                }
+            }
             ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(8.dp)) {
                 var textWeight by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.textWeight) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -618,18 +722,6 @@ internal fun ReaderTypographyPanel(
                         style = style,
                         modifier = Modifier.weight(1f),
                         onClick = onOpenFont
-                    )
-                    ReaderTextAction(
-                        text = stringResource(R.string.text_indent),
-                        style = style,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenIndent
-                    )
-                    ReaderTextAction(
-                        text = stringResource(R.string.padding),
-                        style = style,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenPadding
                     )
                     if (!ReadBookConfig.usingEpubLayout) {
                         ReaderTextAction(
@@ -690,20 +782,58 @@ internal fun ReaderTypographyPanel(
                     onConfigChanged(intArrayOf(1, 2, 5))
                 }
             }
+        } else if (typographySubTab == 3) {
+            ReaderHighlightRulesPanel(
+                style = style,
+                rules = highlightRules,
+                sorting = highlightSorting,
+                actions = highlightActions
+            )
         } else {
             ReaderTypographySubPage(
                 subTab = typographySubTab,
                 style = style,
+                tick = tick,
+                tipActions = tipActions,
+                onConfigChanged = onConfigChanged,
                 onOpenAdvancedTitle = onOpenAdvancedTitle,
-                onOpenLayoutProfile = onOpenLayoutProfile,
                 onOpenAdvancedHeader = onOpenAdvancedHeader,
-                onOpenAdvancedFooter = onOpenAdvancedFooter,
-                onOpenTipConfig = onOpenTipConfig,
-                onOpenPadding = onOpenPadding,
-                onOpenTitleStyle = onOpenTitleStyle,
-                onOpenHeaderFooterPadding = onOpenHeaderFooterPadding
+                onOpenAdvancedFooter = onOpenAdvancedFooter
             )
         }
+    }
+}
+
+@Composable
+private fun ReaderCollapsibleHeader(
+    title: String,
+    expanded: Boolean,
+    style: AppDialogStyle,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(style.actionRadius))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            color = style.primaryText,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Icon(
+            painter = painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
+            contentDescription = null,
+            tint = style.secondaryText,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 
@@ -815,39 +945,192 @@ internal fun pageAnimationSpeedOptions(): List<ReaderOption> = listOf(
 )
 
 // ---------------------------------------------------------------------------
-// 高亮
+// 高亮：排版 → 高亮。规则列表直接内嵌，启用/禁用立刻生效，不用跳管理页
 // ---------------------------------------------------------------------------
 
+/** 标题样式 / 信息与颜色（原 TipConfigDialog）内嵌到「排版」页后需要的外部动作。 */
+internal data class ReaderTipActions(
+    val showSelector: (String, List<String>, (Int) -> Unit) -> Unit,
+    val onShowTipColorPicker: () -> Unit,
+    val onShowTipDividerColorPicker: () -> Unit,
+    val onOpenAdvancedTitle: () -> Unit
+)
+
+internal data class ReaderHighlightActions(
+    val onToggle: (HighlightRule) -> Unit,
+    val onDelete: (HighlightRule) -> Unit,
+    val onLongPress: (HighlightRule) -> Unit,
+    val onMove: (HighlightRule, Int) -> Unit,
+    val onDoneSorting: () -> Unit
+)
+
 @Composable
-internal fun ReaderHighlightPanel(
+internal fun ReaderHighlightRulesPanel(
     style: AppDialogStyle,
-    onOpenRules: () -> Unit,
-    onOpenChapterHighlights: () -> Unit,
+    rules: List<HighlightRule>,
+    sorting: Boolean,
+    actions: ReaderHighlightActions,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (sorting) {
+            ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.highlight_rule_sorting_hint),
+                        color = style.secondaryText,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ReaderTextAction(
+                        text = stringResource(R.string.complete),
+                        style = style,
+                        onClick = actions.onDoneSorting
+                    )
+                }
+            }
+        }
         ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
-            ReaderNavigationRow(
-                title = stringResource(R.string.highlight_rule_manage_title),
-                summary = stringResource(R.string.highlight_rule_manage_summary),
-                style = style,
-                onClick = onOpenRules
-            )
-            ReaderNavigationRow(
-                title = stringResource(R.string.highlight_manage_title),
-                summary = null,
-                style = style,
-                onClick = onOpenChapterHighlights
-            )
+            if (rules.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.highlight_rule_empty),
+                    color = style.secondaryText,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
+                )
+            } else {
+                rules.forEachIndexed { index, rule ->
+                    ReaderHighlightRuleRow(
+                        style = style,
+                        rule = rule,
+                        sorting = sorting,
+                        canMoveUp = index > 0,
+                        canMoveDown = index < rules.lastIndex,
+                        actions = actions
+                    )
+                    if (index != rules.lastIndex) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp)
+                                .height(1.dp)
+                                .background(style.stroke)
+                        )
+                    }
+                }
+            }
         }
-        ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(10.dp)) {
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ReaderHighlightRuleRow(
+    style: AppDialogStyle,
+    rule: HighlightRule,
+    sorting: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    actions: ReaderHighlightActions
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = { if (!sorting) actions.onToggle(rule) },
+                onLongClick = { actions.onLongPress(rule) }
+            )
+            .padding(horizontal = 6.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.reader_style_highlight_hint),
-                color = style.secondaryText,
-                fontSize = 12.sp,
-                lineHeight = 17.sp
+                text = rule.displayName(),
+                color = style.primaryText,
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            val scope = when {
+                rule.global -> stringResource(R.string.highlight_rule_global)
+                rule.bookUrl != null -> stringResource(R.string.highlight_rule_this_book)
+                else -> stringResource(R.string.highlight_rule_unbound)
+            }
+            val info = listOf(rule.groupName, scope)
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            if (info.isNotBlank()) {
+                Text(
+                    text = info,
+                    color = style.secondaryText,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
+        if (sorting) {
+            ReaderSortArrowButton(
+                up = true,
+                enabled = canMoveUp,
+                style = style,
+                onClick = { actions.onMove(rule, -1) }
+            )
+            ReaderSortArrowButton(
+                up = false,
+                enabled = canMoveDown,
+                style = style,
+                onClick = { actions.onMove(rule, 1) }
+            )
+        } else {
+            LegadoMiuixSwitch(
+                checked = rule.enabled,
+                onCheckedChange = { actions.onToggle(rule) },
+                palette = style.toMiuixPalette()
+            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(style.actionRadius))
+                    .clickable(role = Role.Button) { actions.onDelete(rule) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_outline_delete),
+                    contentDescription = stringResource(R.string.delete),
+                    tint = style.secondaryText,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReaderSortArrowButton(
+    up: Boolean,
+    enabled: Boolean,
+    style: AppDialogStyle,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(style.actionRadius))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(if (up) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
+            contentDescription = null,
+            tint = if (enabled) style.primaryText else style.secondaryText.copy(alpha = 0.35f),
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
 
@@ -896,43 +1179,59 @@ private fun ReaderNavigationRow(
 }
 
 // ---------------------------------------------------------------------------
-// 排版 · 二级分页（正文 / 标题 / EPUB / 页眉页脚）
+// 排版 · 二级分页（正文 / 标题 / 页眉页脚）
 // ---------------------------------------------------------------------------
 
 internal fun typographySubPages(): List<ReaderOption> = listOf(
     ReaderOption("0", "正文"),
     ReaderOption("1", "标题"),
-    ReaderOption("2", "EPUB"),
-    ReaderOption("3", "页眉页脚"),
+    ReaderOption("2", "页眉页脚"),
+    ReaderOption("3", "高亮"),
 )
 
 /**
- * 标题、EPUB、页眉页脚三页只是入口：真正的编辑界面体量都不小，
+ * 标题、页眉页脚两页只是入口：真正的编辑界面体量都不小，
  * 塞进抽屉会让「界面」面板变成第二套设置页，所以统一跳独立页面。
  */
 @Composable
 private fun ReaderTypographySubPage(
     subTab: Int,
     style: AppDialogStyle,
+    tick: Int,
+    tipActions: ReaderTipActions,
+    onConfigChanged: (IntArray) -> Unit,
     onOpenAdvancedTitle: () -> Unit,
-    onOpenLayoutProfile: () -> Unit,
     onOpenAdvancedHeader: () -> Unit,
     onOpenAdvancedFooter: () -> Unit,
-    onOpenTipConfig: () -> Unit,
-    onOpenPadding: () -> Unit,
-    onOpenTitleStyle: () -> Unit,
-    onOpenHeaderFooterPadding: () -> Unit,
 ) {
+    // 标题样式 / 信息与颜色 / 页眉页脚边距：以前都是弹窗，现在默认折叠内嵌在这里
+    var titleStyleExpanded by rememberSaveable { mutableStateOf(false) }
+    var tipInfoExpanded by rememberSaveable { mutableStateOf(false) }
+    var tipPaddingExpanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (subTab) {
             1 -> {
                 ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
-                    ReaderNavigationRow(
+                    ReaderCollapsibleHeader(
                         title = "标题样式",
-                        summary = "字号 / 上边距 / 下边距 / 对齐",
+                        expanded = titleStyleExpanded,
                         style = style,
-                        onClick = onOpenTitleStyle
+                        onClick = { titleStyleExpanded = !titleStyleExpanded }
                     )
+                }
+                if (titleStyleExpanded) {
+                    TipConfigSections(
+                        style = style,
+                        colorRefreshTick = tick,
+                        section = TipConfigDialog.SECTION_TITLE_ONLY,
+                        onShowAdvancedTitleConfig = tipActions.onOpenAdvancedTitle,
+                        onShowSelector = tipActions.showSelector,
+                        onShowTipColorPicker = tipActions.onShowTipColorPicker,
+                        onShowTipDividerColorPicker = tipActions.onShowTipDividerColorPicker,
+                        onColorChanged = {}
+                    )
+                }
+                ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
                     ReaderNavigationRow(
                         title = "高级标题",
                         summary = "多级标题 / 图片 / 分段",
@@ -950,39 +1249,43 @@ private fun ReaderTypographySubPage(
                 }
             }
 
-            2 -> {
-                ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
-                    ReaderNavigationRow(
-                        title = "排版方案",
-                        summary = if (ReadBookConfig.usingEpubLayout) "EPUB 渲染" else "原生排版",
-                        style = style,
-                        onClick = onOpenLayoutProfile
-                    )
-                }
-                ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(10.dp)) {
-                    Text(
-                        text = "EPUB 渲染使用独立排版，跳过段落规则并限制部分阅读功能；出现显示问题时可以切回原生排版。",
-                        color = style.secondaryText,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp
-                    )
-                }
-            }
-
             else -> {
                 ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
-                    ReaderNavigationRow(
+                    ReaderCollapsibleHeader(
                         title = "信息与颜色",
-                        summary = "显示模式 / 左中右内容 / 文字与分隔线颜色",
+                        expanded = tipInfoExpanded,
                         style = style,
-                        onClick = onOpenTipConfig
+                        onClick = { tipInfoExpanded = !tipInfoExpanded }
                     )
-                    ReaderNavigationRow(
+                }
+                if (tipInfoExpanded) {
+                    TipConfigSections(
+                        style = style,
+                        colorRefreshTick = tick,
+                        section = TipConfigDialog.SECTION_HEADER_FOOTER,
+                        onShowAdvancedTitleConfig = tipActions.onOpenAdvancedTitle,
+                        onShowSelector = tipActions.showSelector,
+                        onShowTipColorPicker = tipActions.onShowTipColorPicker,
+                        onShowTipDividerColorPicker = tipActions.onShowTipDividerColorPicker,
+                        onColorChanged = {}
+                    )
+                }
+                ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                    ReaderCollapsibleHeader(
                         title = "页眉页脚边距",
-                        summary = "分割线开关 / 上下左右微调",
+                        expanded = tipPaddingExpanded,
                         style = style,
-                        onClick = onOpenHeaderFooterPadding
+                        onClick = { tipPaddingExpanded = !tipPaddingExpanded }
                     )
+                }
+                if (tipPaddingExpanded) {
+                    ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(8.dp)) {
+                        ReaderTipPaddingInline(
+                            style = style,
+                            tick = tick,
+                            onConfigChanged = onConfigChanged
+                        )
+                    }
                 }
                 ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
                     ReaderNavigationRow(
@@ -1008,6 +1311,249 @@ private fun ReaderTypographySubPage(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ReaderTipPaddingInline(
+    style: AppDialogStyle,
+    tick: Int,
+    onConfigChanged: (IntArray) -> Unit
+) {
+    var headerLine by rememberSaveable(tick) { mutableStateOf(ReadBookConfig.showHeaderLine) }
+    var headerTop by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.headerPaddingTop) }
+    var headerBottom by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.headerPaddingBottom) }
+    var headerLeft by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.headerPaddingLeft) }
+    var headerRight by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.headerPaddingRight) }
+    var footerLine by rememberSaveable(tick) { mutableStateOf(ReadBookConfig.showFooterLine) }
+    var footerTop by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.footerPaddingTop) }
+    var footerBottom by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.footerPaddingBottom) }
+    var footerLeft by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.footerPaddingLeft) }
+    var footerRight by rememberSaveable(tick) { mutableIntStateOf(ReadBookConfig.footerPaddingRight) }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.header),
+            color = style.accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        ReaderSwitchRow(
+            title = stringResource(R.string.showLine),
+            checked = headerLine,
+            style = style
+        ) {
+            headerLine = it
+            ReadBookConfig.showHeaderLine = it
+            onConfigChanged(intArrayOf(2))
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            ReaderMetricTile(
+                label = stringResource(R.string.top),
+                value = headerTop,
+                valueText = headerTop.toString(),
+                range = 0..150,
+                style = style,
+                modifier = Modifier.weight(1f)
+            ) {
+                headerTop = it
+                ReadBookConfig.headerPaddingTop = it
+                onConfigChanged(intArrayOf(2))
+            }
+            ReaderMetricTile(
+                label = stringResource(R.string.bottom),
+                value = headerBottom,
+                valueText = headerBottom.toString(),
+                range = 0..150,
+                style = style,
+                modifier = Modifier.weight(1f)
+            ) {
+                headerBottom = it
+                ReadBookConfig.headerPaddingBottom = it
+                onConfigChanged(intArrayOf(2))
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            ReaderMetricTile(
+                label = stringResource(R.string.left),
+                value = headerLeft,
+                valueText = headerLeft.toString(),
+                range = 0..100,
+                style = style,
+                modifier = Modifier.weight(1f)
+            ) {
+                headerLeft = it
+                ReadBookConfig.headerPaddingLeft = it
+                onConfigChanged(intArrayOf(2))
+            }
+            ReaderMetricTile(
+                label = stringResource(R.string.right),
+                value = headerRight,
+                valueText = headerRight.toString(),
+                range = 0..100,
+                style = style,
+                modifier = Modifier.weight(1f)
+            ) {
+                headerRight = it
+                ReadBookConfig.headerPaddingRight = it
+                onConfigChanged(intArrayOf(2))
+            }
+        }
+        Text(
+            text = stringResource(R.string.footer),
+            color = style.accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        ReaderSwitchRow(
+            title = stringResource(R.string.showLine),
+            checked = footerLine,
+            style = style
+        ) {
+            footerLine = it
+            ReadBookConfig.showFooterLine = it
+            onConfigChanged(intArrayOf(2))
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            ReaderMetricTile(
+                label = stringResource(R.string.top),
+                value = footerTop,
+                valueText = footerTop.toString(),
+                range = 0..150,
+                style = style,
+                modifier = Modifier.weight(1f)
+            ) {
+                footerTop = it
+                ReadBookConfig.footerPaddingTop = it
+                onConfigChanged(intArrayOf(2))
+            }
+            ReaderMetricTile(
+                label = stringResource(R.string.bottom),
+                value = footerBottom,
+                valueText = footerBottom.toString(),
+                range = 0..150,
+                style = style,
+                modifier = Modifier.weight(1f)
+            ) {
+                footerBottom = it
+                ReadBookConfig.footerPaddingBottom = it
+                onConfigChanged(intArrayOf(2))
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            ReaderMetricTile(
+                label = stringResource(R.string.left),
+                value = footerLeft,
+                valueText = footerLeft.toString(),
+                range = 0..100,
+                style = style,
+                modifier = Modifier.weight(1f)
+            ) {
+                footerLeft = it
+                ReadBookConfig.footerPaddingLeft = it
+                onConfigChanged(intArrayOf(2))
+            }
+            ReaderMetricTile(
+                label = stringResource(R.string.right),
+                value = footerRight,
+                valueText = footerRight.toString(),
+                range = 0..100,
+                style = style,
+                modifier = Modifier.weight(1f)
+            ) {
+                footerRight = it
+                ReadBookConfig.footerPaddingRight = it
+                onConfigChanged(intArrayOf(2))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReaderSelectImageTile(style: AppDialogStyle, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .width(82.dp)
+            .height(82.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(style.actionRadius),
+        color = style.fieldSurface,
+        contentColor = style.primaryText,
+        tonalElevation = 0.dp,
+        shadowElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_image),
+                contentDescription = stringResource(R.string.select_image),
+                tint = style.primaryText,
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                text = stringResource(R.string.select_image),
+                color = style.secondaryText,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReaderPresetBackgroundTile(
+    imageName: String,
+    style: AppDialogStyle,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .width(82.dp)
+            .height(82.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(style.actionRadius),
+        color = style.fieldSurface,
+        contentColor = style.primaryText,
+        tonalElevation = 0.dp,
+        shadowElevation = 1.dp
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(style.surface)
+            ) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        AppCompatImageView(ctx).apply {
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                        }
+                    },
+                    update = { imageView ->
+                        ImageLoader.load(imageView.context, "file:///android_asset/bg/$imageName")
+                            .centerCrop()
+                            .into(imageView)
+                    },
+                    onRelease = { it.releaseComposeImage() }
+                )
+            }
+            Text(
+                text = imageName.substringBeforeLast("."),
+                color = style.secondaryText,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+            )
         }
     }
 }

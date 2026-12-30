@@ -851,6 +851,7 @@ private var pendingMenuAlpha: Int? = null
         setupSwitchRow(rowReplyFollow, R.string.ui_corner_reply_follow) {
             pendingUiCornerReplyFollow = !pendingUiCornerReplyFollow
             updateSwitchRow(rowReplyFollow, pendingUiCornerReplyFollow)
+        }
         setupOptionalIntRow(rowCardCorner, R.string.theme_card_corner, -1, 40, pendingCardCorner.takeIf { it >= 0 }) {
             pendingCardCorner = it ?: -1
         }
@@ -881,89 +882,13 @@ private var pendingMenuAlpha: Int? = null
         setupSwitchRow(rowTabBorder, R.string.theme_tab_border) {
             pendingTabBorder = !pendingTabBorder
             updateSwitchRow(rowTabBorder, pendingTabBorder)
-
-        setupSwitchRow(rowCoverCollection, R.string.theme_bind_cover_collection) {
-            startActivity(
-                android.content.Intent(
-                    this@ThemeManageActivity,
-                    CoverCollectionManageActivity::class.java
-                )
-            )
-        }
-        rowCoverCollection.tvValue.text = getString(R.string.theme_value_click_select)
         }
         updateSwitchRow(rowCardBorder, pendingCardBorder)
         updateSwitchRow(rowSearchBorder, pendingSearchBorder)
         updateSwitchRow(rowSwitchBorder, pendingSwitchBorder)
         updateSwitchRow(rowTabBorder, pendingTabBorder)
-
-        setupSwitchRow(rowCoverCollection, R.string.theme_bind_cover_collection) {
-            startActivity(
-                android.content.Intent(
-                    this@ThemeManageActivity,
-                    CoverCollectionManageActivity::class.java
-                )
-            )
-        }
-        rowCoverCollection.tvValue.text = getString(R.string.theme_value_click_select)
-        }
         updateSwitchRow(rowSearchFollow, pendingUiCornerSearchFollow)
         updateSwitchRow(rowReplyFollow, pendingUiCornerReplyFollow)
-        setupOptionalIntRow(rowCardCorner, R.string.theme_card_corner, -1, 40, pendingCardCorner.takeIf { it >= 0 }) {
-            pendingCardCorner = it ?: -1
-        }
-        setupOptionalIntRow(rowCardPaddingH, R.string.theme_card_padding_h, -1, 40, pendingCardPaddingH.takeIf { it >= 0 }) {
-            pendingCardPaddingH = it ?: -1
-        }
-        setupOptionalIntRow(rowCardPaddingV, R.string.theme_card_padding_v, -1, 40, pendingCardPaddingV.takeIf { it >= 0 }) {
-            pendingCardPaddingV = it ?: -1
-        }
-        setupOptionalIntRow(rowDialogBlur, R.string.theme_dialog_blur, 0, 100, pendingDialogBlur) {
-            pendingDialogBlur = it ?: 0
-        }
-        setupOptionalIntRow(rowMenuBlur, R.string.theme_menu_blur, 0, 100, pendingMenuBlur) {
-            pendingMenuBlur = it ?: 0
-        }
-        setupSwitchRow(rowCardBorder, R.string.theme_card_border) {
-            pendingCardBorder = !pendingCardBorder
-            updateSwitchRow(rowCardBorder, pendingCardBorder)
-        }
-        setupSwitchRow(rowSearchBorder, R.string.theme_search_border) {
-            pendingSearchBorder = !pendingSearchBorder
-            updateSwitchRow(rowSearchBorder, pendingSearchBorder)
-        }
-        setupSwitchRow(rowSwitchBorder, R.string.theme_switch_border) {
-            pendingSwitchBorder = !pendingSwitchBorder
-            updateSwitchRow(rowSwitchBorder, pendingSwitchBorder)
-        }
-        setupSwitchRow(rowTabBorder, R.string.theme_tab_border) {
-            pendingTabBorder = !pendingTabBorder
-            updateSwitchRow(rowTabBorder, pendingTabBorder)
-
-        setupSwitchRow(rowCoverCollection, R.string.theme_bind_cover_collection) {
-            startActivity(
-                android.content.Intent(
-                    this@ThemeManageActivity,
-                    CoverCollectionManageActivity::class.java
-                )
-            )
-        }
-        rowCoverCollection.tvValue.text = getString(R.string.theme_value_click_select)
-        }
-        updateSwitchRow(rowCardBorder, pendingCardBorder)
-        updateSwitchRow(rowSearchBorder, pendingSearchBorder)
-        updateSwitchRow(rowSwitchBorder, pendingSwitchBorder)
-        updateSwitchRow(rowTabBorder, pendingTabBorder)
-
-        setupSwitchRow(rowCoverCollection, R.string.theme_bind_cover_collection) {
-            startActivity(
-                android.content.Intent(
-                    this@ThemeManageActivity,
-                    CoverCollectionManageActivity::class.java
-                )
-            )
-        }
-        rowCoverCollection.tvValue.text = getString(R.string.theme_value_click_select)
         applyThemeEditFonts(this)
     }
 
@@ -1880,7 +1805,7 @@ private var pendingMenuAlpha: Int? = null
                 }
                 if (wasApplied) {
                     ThemePackageManager.apply(this@ThemeManageActivity, entry, switchNightMode = false)
-                    AppearanceKitManager.syncCurrentThemeRef(entry.packageInfo.isNightTheme, entry)
+                    AppearanceKitManager.markCustomAppearance()
                     if (entry.packageInfo.isNightTheme) {
                         appliedNightThemeOverride = entry.dirName
                     } else {
@@ -2379,7 +2304,7 @@ private var pendingMenuAlpha: Int? = null
                     entry
                 }
                 ThemePackageManager.apply(this@ThemeManageActivity, localEntry, switchNightMode = false)
-                AppearanceKitManager.syncCurrentThemeRef(localEntry.packageInfo.isNightTheme, localEntry)
+                AppearanceKitManager.markCustomAppearance()
                 localEntry
             }.onFailure {
                 if (it.isJobCancellation()) return@onFailure

@@ -174,7 +174,11 @@ object HighlightPackageParser {
                     // 结构化样式（md3 口径）。老规则缺这些键 → 默认值，等于没开。
                     targetScope = obj.integer(
                         "targetScope",
-                        if (obj.bool("titleOnly") || obj.string("target") == "title") 1 else 0,
+                        when {
+                            obj.bool("titleOnly") || obj.string("target") == "title" -> 1
+                            obj.string("target") == "body" -> 2
+                            else -> 0
+                        },
                     ),
                     textColor = obj.argb("textColor"),
                     bgColor = obj.argb("bgColor"),

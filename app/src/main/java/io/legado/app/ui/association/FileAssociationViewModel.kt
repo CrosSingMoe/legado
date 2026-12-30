@@ -16,6 +16,7 @@ class FileAssociationViewModel(application: Application) : BaseAssociationViewMo
     val importBookLiveData = MutableLiveData<Uri>()
     val importRedThemeLiveData = MutableLiveData<Uri>()
     val importHighlightLiveData = MutableLiveData<Uri>()
+    val importFontLiveData = MutableLiveData<Uri>()
     val importBubbleLiveData = MutableLiveData<Uri>()
     val onLineImportLive = MutableLiveData<Uri>()
     val openBookLiveData = MutableLiveData<Book>()
@@ -65,6 +66,11 @@ class FileAssociationViewModel(application: Application) : BaseAssociationViewMo
     }
 
     private fun dispatch(fileDoc: FileDoc) {
+        val lowerName = fileDoc.name.lowercase()
+        if (lowerName.endsWith(".ttf") || lowerName.endsWith(".otf")) {
+            importFontLiveData.postValue(fileDoc.uri)
+            return
+        }
         if (HighlightImport.isHighlightFile(fileDoc)) {
             importHighlightLiveData.postValue(fileDoc.uri)
             return

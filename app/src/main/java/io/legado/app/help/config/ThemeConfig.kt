@@ -456,81 +456,69 @@ object ThemeConfig {
             } ?: PANEL_BG_CROP
             val panelBorderColor = config.panelBorderColor?.takeIf { it.isNotBlank() }
             val panelBorderAlpha = config.panelBorderAlpha?.coerceIn(0, 100) ?: 100
-            config.uiCornerScale?.let {
-                context.putPrefString(ThemeRuntimeKeys.uiCornerScale(isNightTheme), it.coerceIn(0f, 3f).toPlainScale())
-            }
-            config.uiLayoutAlpha?.let {
-                context.putPrefInt(ThemeRuntimeKeys.uiLayoutAlpha(isNightTheme), it.coerceIn(0, 100))
-            }
-            config.dialogAlpha?.let {
-                context.putPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), it.coerceIn(0, 100))
-            }
-            config.searchFieldAlpha?.let {
-                context.putPrefInt(
-                    ThemeRuntimeKeys.searchFieldAlpha(isNightTheme), it.coerceIn(0, 100)
-                )
-            }
-            config.inputFieldAlpha?.let {
-                context.putPrefInt(
-                    ThemeRuntimeKeys.inputFieldAlpha(isNightTheme), it.coerceIn(0, 100)
-                )
-            }
-            config.menuAlpha?.let {
-                context.putPrefInt(ThemeRuntimeKeys.menuAlpha(isNightTheme), it.coerceIn(0, 100))
-            }
-            config.menuItemAlpha?.let {
-                context.putPrefInt(ThemeRuntimeKeys.menuItemAlpha(isNightTheme), it.coerceIn(0, 100))
-            }
-            config.dialogFontScale?.let {
-                context.putPrefString(
-                    ThemeRuntimeKeys.dialogFontScale(isNightTheme),
-                    it.coerceIn(0.6f, 2f).toPlainScale()
-                )
-            }
+            context.putOrRemove(
+                ThemeRuntimeKeys.uiCornerScale(isNightTheme),
+                config.uiCornerScale?.coerceIn(0f, 3f)?.toPlainScale()
+            )
+            context.putOrRemove(
+                ThemeRuntimeKeys.uiLayoutAlpha(isNightTheme),
+                config.uiLayoutAlpha?.coerceIn(0, 100)
+            )
+            context.putOrRemove(
+                ThemeRuntimeKeys.dialogAlpha(isNightTheme),
+                config.dialogAlpha?.coerceIn(0, 100)
+            )
+            context.putOrRemove(
+                ThemeRuntimeKeys.searchFieldAlpha(isNightTheme),
+                config.searchFieldAlpha?.coerceIn(0, 100)
+            )
+            context.putOrRemove(
+                ThemeRuntimeKeys.inputFieldAlpha(isNightTheme),
+                config.inputFieldAlpha?.coerceIn(0, 100)
+            )
+            context.putOrRemove(
+                ThemeRuntimeKeys.menuAlpha(isNightTheme),
+                config.menuAlpha?.coerceIn(0, 100)
+            )
+            context.putOrRemove(
+                ThemeRuntimeKeys.menuItemAlpha(isNightTheme),
+                config.menuItemAlpha?.coerceIn(0, 100)
+            )
+            context.putOrRemove(
+                ThemeRuntimeKeys.dialogFontScale(isNightTheme),
+                config.dialogFontScale?.coerceIn(0.6f, 2f)?.toPlainScale()
+            )
             // 语义 token：显式字段优先，缺省时用 token 推导，再缺省则清掉旧值，
             // 避免从带自定义卡片的主题切到普通主题时残留上一套颜色。
             applyTokenColors(context, config)
             applyReaderTokens(config)
-            config.cardCorner?.let {
-                context.putPrefInt(PreferKey.cardCorner, it)
-            }
-            config.cardPaddingH?.let {
-                context.putPrefInt(PreferKey.cardPaddingH, it)
-            }
-            config.cardPaddingV?.let {
-                context.putPrefInt(PreferKey.cardPaddingV, it)
-            }
-            config.dialogBlur?.let {
-                context.putPrefInt(PreferKey.dialogBlur, it)
-            }
-            config.menuBlur?.let {
-                context.putPrefInt(PreferKey.menuBlur, it)
-            }
-            config.cardBorder?.let {
-                context.putPrefBoolean(PreferKey.cardBorder, it)
-            }
-            config.searchBorder?.let {
-                context.putPrefBoolean(PreferKey.searchBorder, it)
-            }
-            config.switchBorder?.let {
-                context.putPrefBoolean(PreferKey.switchBorder, it)
-            }
-            config.tabBorder?.let {
-                context.putPrefBoolean(PreferKey.tabBorder, it)
-            }
-            config.cardBackgroundImgPath?.let {
-                context.putPrefString(PreferKey.cardBackgroundImgPath, it)
+            context.putOrRemove(PreferKey.cardCorner, config.cardCorner)
+            context.putOrRemove(PreferKey.cardPaddingH, config.cardPaddingH)
+            context.putOrRemove(PreferKey.cardPaddingV, config.cardPaddingV)
+            context.putOrRemove(PreferKey.dialogBlur, config.dialogBlur)
+            context.putOrRemove(PreferKey.menuBlur, config.menuBlur)
+            context.putOrRemove(PreferKey.cardBorder, config.cardBorder)
+            context.putOrRemove(PreferKey.searchBorder, config.searchBorder)
+            context.putOrRemove(PreferKey.switchBorder, config.switchBorder)
+            context.putOrRemove(PreferKey.tabBorder, config.tabBorder)
+            if (config.cardBackgroundImgPath.isNullOrBlank()) {
+                context.removePref(PreferKey.cardBackgroundImgPath)
+            } else {
+                context.putPrefString(PreferKey.cardBackgroundImgPath, config.cardBackgroundImgPath)
             }
             applyExtendedInterfaceEffects(context, config)
-            config.uiCornerSearchFollow?.let {
-                context.putPrefBoolean(ThemeRuntimeKeys.uiCornerSearchFollow(isNightTheme), it)
-            }
-            config.uiCornerReplyFollow?.let {
-                context.putPrefBoolean(ThemeRuntimeKeys.uiCornerReplyFollow(isNightTheme), it)
-            }
-            config.fontScale?.let {
-                context.putPrefInt(ThemeRuntimeKeys.fontScale(isNightTheme), it.coerceIn(0, 16))
-            }
+            context.putOrRemove(
+                ThemeRuntimeKeys.uiCornerSearchFollow(isNightTheme),
+                config.uiCornerSearchFollow
+            )
+            context.putOrRemove(
+                ThemeRuntimeKeys.uiCornerReplyFollow(isNightTheme),
+                config.uiCornerReplyFollow
+            )
+            context.putOrRemove(
+                ThemeRuntimeKeys.fontScale(isNightTheme),
+                config.fontScale?.coerceIn(0, 16)
+            )
             context.putPrefString(ThemeRuntimeKeys.uiFontPath(isNightTheme), config.uiFontPath.orEmpty())
             context.putPrefString(ThemeRuntimeKeys.titleFontPath(isNightTheme), config.titleFontPath.orEmpty())
             applyFontColorPrefs(context, config)
@@ -1053,6 +1041,18 @@ object ThemeConfig {
         config.cardBackgroundBlur?.let {
             context.putPrefInt(ThemeRuntimeKeys.themeCardBackgroundBlur(isNightTheme), (it * 10f).toInt().coerceIn(0, 250))
         } ?: context.removePref(ThemeRuntimeKeys.themeCardBackgroundBlur(isNightTheme))
+    }
+
+    private fun Context.putOrRemove(key: String, value: String?) {
+        if (value == null) removePref(key) else putPrefString(key, value)
+    }
+
+    private fun Context.putOrRemove(key: String, value: Int?) {
+        if (value == null) removePref(key) else putPrefInt(key, value)
+    }
+
+    private fun Context.putOrRemove(key: String, value: Boolean?) {
+        if (value == null) removePref(key) else putPrefBoolean(key, value)
     }
 
     private fun Context.putOrClearThemeColor(key: String, value: String?) {

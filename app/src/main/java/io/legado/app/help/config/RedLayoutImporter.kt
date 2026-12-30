@@ -33,9 +33,14 @@ object RedLayoutImporter {
             JSONObject(schemaFile.readText(Charsets.UTF_8))
         }.getOrNull() ?: return null
 
+        // 新版 Reeden 主题的 reader_schema 可能只带颜色/背景图，没有 layoutConfig（排版参数）：
+        // 这种情况也生成一个排版包（默认排版 + schema 里的颜色/背景图），而不是直接放弃。
         val layoutJson = root.optString("layoutConfig", "")
-        if (layoutJson.isBlank()) return null
-        val lc = runCatching { JSONObject(layoutJson) }.getOrNull() ?: return null
+        val lc = if (layoutJson.isBlank()) {
+            JSONObject()
+        } else {
+            runCatching { JSONObject(layoutJson) }.getOrNull() ?: return null
+        }
 
         val config = ReadBookConfig.Config()
 
