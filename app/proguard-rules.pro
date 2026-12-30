@@ -170,3 +170,13 @@ cn.hutool.core.util.**{*;}
     public <init>(android.content.Context, android.util.AttributeSet);
     public <init>(android.content.Context, android.util.AttributeSet, int);
 }
+
+# Gson：R8 下保留 TypeToken 匿名子类的泛型信息，否则 List<SearchBook> 会被解析成 LinkedTreeMap
+-keep class com.google.gson.** { *; }
+-keep class * extends com.google.gson.reflect.TypeToken { *; }
+-keepclassmembers class * extends com.google.gson.reflect.TypeToken { <fields>; }
+-keepattributes Signature,InnerClasses,EnclosingMethod
+-keepclassmembers,allowobfuscation class * { @com.google.gson.annotations.SerializedName <fields>; }
+# 发现页缓存模型（Gson 反射解析，字段泛型需要保留）
+-keep class io.legado.app.ui.main.explore.ModernDiscoverResultCache { *; }
+-keep class io.legado.app.ui.main.explore.DiscoverySuitePageSnapshot { *; }
