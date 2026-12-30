@@ -1,18 +1,15 @@
-# Reading Archive
+# legado lyre
 
 [English](English.md) · [中文](README.md)
 
-Reading Archive builds on the Legado branch maintained by Lyc, extending the open-source Android reader with reading layouts, themes, text-to-speech, AI tools and scheduled tasks.
+legado lyre continues the legado-Arc branch (v15, `3.26.09242230`), which itself builds on [Luoyacheng/legado](https://github.com/Luoyacheng/legado) and upstream [gedoor/legado](https://github.com/gedoor/legado).
 
 The app does not include books or book sources. Add your own sources or import local TXT and EPUB files.
 
 ## Downloads
 
-- [GitHub Releases](https://github.com/Rimchars/legado/releases)
-- [Gitee Releases](https://gitee.com/zziji/legado/releases)
-- [Gitee update channel](https://gitee.com/zziji/legado/releases/tag/latest-arm64-release)
-
-Version 15, `3.26.09242230`, is available as an arm64-v8a APK. See the release pages for downloads and full release notes.
+- [GitHub Releases](https://github.com/CrosSingMoe/legado/releases)
+- Current source version is `3.26.123022` (based on ARC v15 `3.26.09242230`). Debug build: `./gradlew :app:assembleAppDebug`
 
 ## Features
 
@@ -48,6 +45,14 @@ This release has passed automated checks, browser rendering comparisons and APK 
 
 ## Credits
 
-Thanks to [gedoor/legado](https://github.com/gedoor/legado), [Luoyacheng/legado](https://github.com/Luoyacheng/legado) and their contributors. Thanks to Mingyue for the scheduled task contribution.
+legado lyre stands on the work of upstream and community forks:
+
+- [gedoor/legado](https://github.com/gedoor/legado) — the original Legado
+- [Luoyacheng/legado](https://github.com/Luoyacheng/legado) — direct upstream of Reading Archive (ARC)
+- [Rimchars/legado](https://github.com/Rimchars/legado) — legado-Arc, the starting point of lyre
+- The authors of legado-E, legado-ng, legado-T, legado-md3 and other forks — for ideas and code reference on highlight rules, JS single-file book sources, themes, layouts and import compatibility
+- All book source, theme and layout package authors, and friends who tested and reported issues
+
+This project is licensed under GNU GPL-3.0, consistent with upstream. Thanks to Mingyue for the scheduled task contribution.
 
 See [LICENSE](LICENSE) and the [third-party license notices](app/src/main/assets/LICENSE.md).

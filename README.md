@@ -1,20 +1,29 @@
-# 阅读 Archive
+# legado lyre
 
 [中文](README.md) · [English](English.md)
 
-<p align="center"><img width="125" height="125" src="docs/archive_icon.svg" alt="阅读 Archive"></p>
+<p align="center"><img width="125" height="125" src="docs/lyre_icon.png" alt="legado lyre"></p>
 
-阅读 Archive 继承自 Lyc 维护的 Legado 分支，在 [Legado](https://github.com/gedoor/legado) 的基础上继续完善正文与 EPUB 阅读、界面主题、听书、AI 和自动任务。
+legado lyre 基于 [legado-Arc](https://github.com/Rimchars/legado) 第十五版（`3.26.09242230`）继续维护，上游依次来自 [Luoyacheng/legado](https://github.com/Luoyacheng/legado) 与 [gedoor/legado](https://github.com/gedoor/legado)。
 
 应用不内置书籍内容。你可以自行添加书源，也可以导入本地 TXT、EPUB 书籍。
 
 ## 下载与更新
 
-- [GitHub Releases](https://github.com/Rimchars/legado/releases)：公开版本、安装包和更新说明。
-- [Gitee Releases](https://gitee.com/zziji/legado/releases)：国内下载镜像。
-- [Gitee 更新通道](https://gitee.com/zziji/legado/releases/tag/latest-arm64-release)：应用更新使用的固定入口。
+- [GitHub Releases](https://github.com/CrosSingMoe/legado/releases)：公开版本、安装包和更新说明。
+- 当前源码版本为 `3.26.123022`（基于 ARC 第十五版 `3.26.09242230`），Debug 构建命令：`./gradlew :app:assembleAppDebug`。
 
-当前公开版本为第十五版 `3.26.09242230`，提供 arm64-v8a 安装包。安装包和完整更新说明见上方 Release 页面。
+## 相对 ARC 的改动
+
+- 应用名改为 **legado lyre**，新图标（adaptive icon + 各密度图标）。
+- 修复换界面主题/应用主题套件后，卡片壁纸、启动页、顶栏壁纸仍然沿用上一个主题的问题；主题中缺省的界面效果字段清回默认；保存/导入主题包不再兜底拷贝当前壁纸。
+- 切换排版包时把阅读排版改动（边距、行距、段距、字体、背景等）写回排版包快照，不再切走就丢；排版包导入同名自动去重。
+- 高亮规则按排版包精确绑定（多选勾选，不再误绑全部规则）；修复高亮/背景图跨排版串图。
+- 修复自定义字体下「字体粗细」不生效（单字重字体退回系统粗体合成）。
+- 书源正文格式化时清理 `<?xml ...?>` 声明、`<head>`、`<style>`、`<script>` 等废信息。
+- 阅读菜单顶栏、章节栏、底部面板和目录弹窗统一走弹窗外观控制（不透明度/背景色/圆角/字体/字号），顶栏改为左/右/下三边细边框；亮度滑块并入进度条行（点击亮度按钮在上方弹出竖条）。
+- 移除阅读 → 界面 → 外观里重复的「预设管理」；方案管理仍保留在方案页。
+- 文件关联支持从 QQ 等应用用 ARC 打开 `.red`（高亮规则/主题包）和 `.ttf`/`.otf` 字体，字体导入后可一键设为阅读字体。
 
 ## 本轮更新
 
@@ -59,7 +68,15 @@
 
 ## 开源与致谢
 
-感谢 [gedoor/legado](https://github.com/gedoor/legado)、[Luoyacheng/legado](https://github.com/Luoyacheng/legado) 及上游贡献者。定时任务功能感谢明月的贡献与支持。
+legado lyre 是站在前辈们肩膀上的改版，感谢上游与同人改版作者们的积累：
+
+- [gedoor/legado](https://github.com/gedoor/legado) — 最初的 Legado
+- [Luoyacheng/legado](https://github.com/Luoyacheng/legado) — 阅读 Archive（ARC）的直接上游
+- [Rimchars/legado](https://github.com/Rimchars/legado) — legado-Arc，lyre 的起点
+- legado-E、legado-ng、legado-T、legado-md3 等改版的作者们 — 高亮规则、JS 单文件书源、主题/排版/导入兼容等思路与代码参考
+- 以及所有书源、主题、排版包作者与测试反馈的朋友们
+
+本项目遵循 GNU GPL-3.0，与上游许可保持一致。定时任务功能感谢明月的贡献与支持。
 
 项目使用了 Rhino、Jsoup、OkHttp、Glide、Miuix、Paged.js 等开源组件；各组件保留各自许可。项目许可见 [LICENSE](LICENSE)，应用内使用的组件说明见 [开源许可](app/src/main/assets/LICENSE.md)。
 
