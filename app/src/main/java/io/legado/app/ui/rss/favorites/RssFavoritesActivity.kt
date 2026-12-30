@@ -66,6 +66,8 @@ class RssFavoritesActivity : BaseActivity<ComposeRootBinding>() {
 
     private val viewPager: ViewPager by lazy {
         ViewPager(this).apply {
+            // FragmentStatePagerAdapter 要求 ViewPager 必须有稳定 id
+            id = R.id.view_pager
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT

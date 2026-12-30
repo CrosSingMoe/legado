@@ -2,7 +2,18 @@ package io.legado.app.ui.main.bookshelf.compose
 
 import android.view.View
 import androidx.compose.foundation.layout.Arrangement
+import io.legado.app.lib.theme.accentColor
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -65,6 +76,7 @@ fun BookshelfShelfGrid(
     onClick: (BookshelfItemUi) -> Unit,
     onLongClick: (BookshelfItemUi) -> Unit,
     onMoreClick: ((BookshelfItemUi, View) -> Unit)? = null,
+    selectedUrls: Set<String> = emptySet(),
 ) {
     var itemModifier: Modifier = Modifier
     coverWidth?.let { itemModifier = itemModifier.then(Modifier.width(it)) }
@@ -92,15 +104,19 @@ fun BookshelfShelfGrid(
                 key = { it.key },
                 contentType = { it.contentType },
             ) { item ->
-                BookshelfGridItem(
-                    item = item,
-                    modifier = itemModifier,
-                    fragment = fragment,
-                    lifecycle = lifecycle,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    onMoreClick = onMoreClick,
-                )
+                val selected = (item as? BookshelfBookItemUi)?.display?.bookUrl in selectedUrls
+                Box {
+                    BookshelfGridItem(
+                        item = item,
+                        modifier = itemModifier,
+                        fragment = fragment,
+                        lifecycle = lifecycle,
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                        onMoreClick = onMoreClick,
+                    )
+                    SelectionOverlay(selected)
+                }
             }
         }
         ComposeLazyGridFastScroller(
@@ -130,6 +146,7 @@ fun BookshelfShelfList(
     onClick: (BookshelfItemUi) -> Unit,
     onLongClick: (BookshelfItemUi) -> Unit,
     onMoreClick: ((BookshelfItemUi, View) -> Unit)? = null,
+    selectedUrls: Set<String> = emptySet(),
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -150,19 +167,23 @@ fun BookshelfShelfList(
                 key = { it.key },
                 contentType = { it.contentType },
             ) { item ->
-                BookshelfListItem(
-                    item = item,
-                    listLayout = listLayout,
-                    cardStyle = cardStyle,
-                    introMaxLines = introMaxLines,
-                    renderConfig = renderConfig,
-                    modifier = Modifier.padding(vertical = itemVerticalPadding.coerceAtLeast(2.dp)),
-                    fragment = fragment,
-                    lifecycle = lifecycle,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    onMoreClick = onMoreClick,
-                )
+                val selected = (item as? BookshelfBookItemUi)?.display?.bookUrl in selectedUrls
+                Box {
+                    BookshelfListItem(
+                        item = item,
+                        listLayout = listLayout,
+                        cardStyle = cardStyle,
+                        introMaxLines = introMaxLines,
+                        renderConfig = renderConfig,
+                        modifier = Modifier.padding(vertical = itemVerticalPadding.coerceAtLeast(2.dp)),
+                        fragment = fragment,
+                        lifecycle = lifecycle,
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                        onMoreClick = onMoreClick,
+                    )
+                    SelectionOverlay(selected)
+                }
             }
         }
         ComposeLazyListFastScroller(
@@ -170,5 +191,30 @@ fun BookshelfShelfList(
             enabled = fastScrollerEnabled,
             modifier = Modifier.align(Alignment.CenterEnd),
         )
+    }
+}
+
+@Composable
+private fun BoxScope.SelectionOverlay(selected: Boolean) {
+    if (!selected) return
+    val context = LocalContext.current
+    val accent = Color(context.accentColor)
+    Box(modifier = Modifier.matchParentSize()) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .border(2.dp, accent, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(4.dp)
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(accent),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = "✓", color = Color.White, fontSize = 13.sp)
+        }
     }
 }

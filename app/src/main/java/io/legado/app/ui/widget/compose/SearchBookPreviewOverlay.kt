@@ -1,4 +1,4 @@
-package io.legado.app.ui.widget.compose
+﻿package io.legado.app.ui.widget.compose
 
 import android.content.Context
 import androidx.activity.OnBackPressedCallback
@@ -49,6 +49,12 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import io.legado.app.R
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import io.legado.app.utils.toastOnUi
+import io.legado.app.help.book.removeType
+import io.legado.app.data.appDb
+import io.legado.app.constant.BookType
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.rememberThemeUiPalette
@@ -79,6 +85,7 @@ fun SearchBookPreviewOverlay(
     modifier: Modifier = Modifier
 ) {
     if (state == null) return
+    val context = LocalContext.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val key = state.book.previewKey()
@@ -171,6 +178,15 @@ fun SearchBookPreviewOverlay(
                             closing = true
                             onOpen(state.book)
                         }
+                    },
+                    onAddToShelf = {
+                        scope.launch {
+                            val added = withContext(Dispatchers.IO) {
+                                addSearchBookToShelf(state.book)
+                            }
+                            context.toastOnUi(if (added) "已加入书架" else "这本书已在书架")
+                            dismiss()
+                        }
                     }
                 )
                 if (closing) {
@@ -199,7 +215,8 @@ private fun SearchBookPreviewContent(
     lifecycle: Lifecycle?,
     detailsAlpha: Float,
     onClose: () -> Unit,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    onAddToShelf: () -> Unit
 ) {
     val context = LocalContext.current
     val palette = renderConfig.palette
@@ -280,7 +297,7 @@ private fun SearchBookPreviewContent(
         Spacer(modifier = Modifier.weight(1f))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 SearchBookPreviewAction(
@@ -289,6 +306,15 @@ private fun SearchBookPreviewContent(
                     emphatic = false,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onClose
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                SearchBookPreviewAction(
+                    text = "加入书架",
+                    renderConfig = renderConfig,
+                    emphatic = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onAddToShelf
                 )
             }
             Box(modifier = Modifier.weight(1f)) {
@@ -354,6 +380,23 @@ private fun SearchBookPreviewBackHandler(
             callback.remove()
         }
     }
+}
+
+/** 把搜索/发现结果里的书加入书架；已在书架返回 false。 */
+private fun addSearchBookToShelf(book: SearchBook): Boolean {
+    if (appDb.bookDao.getBook(book.bookUrl) != null) return false
+    val target = book.toBook()
+    target.removeType(BookType.notShelf)
+    if (target.order == 0) {
+        target.order = appDb.bookDao.minOrder - 1
+    }
+    appDb.bookDao.getBook(target.name, target.author)?.let { old ->
+        target.durChapterIndex = old.durChapterIndex
+        target.durChapterPos = old.durChapterPos
+        target.durChapterTitle = old.durChapterTitle
+    }
+    target.save()
+    return true
 }
 
 private fun SearchBook.previewKey(): String {

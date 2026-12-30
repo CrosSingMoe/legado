@@ -11,6 +11,23 @@ import android.widget.TextView
 import androidx.compose.ui.platform.ComposeView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.compose.foundation.layout.fillMaxSize
+import io.legado.app.lib.theme.themeCardColorOrDefault
+import io.legado.app.lib.theme.primaryTextColor
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -176,6 +193,8 @@ class BooksFragment() : BaseFragment(0) {
     private val useComposeList get() = !BookshelfGridSettings.isGrid()
     private val useComposeGrid get() = BookshelfGridSettings.isGrid()
     private var composeItems by mutableStateOf<List<BookshelfItemUi>>(emptyList())
+    private var selectionMode by mutableStateOf(false)
+    private var selectedUrls by mutableStateOf<Set<String>>(emptySet())
     private var itemActionMenuPopup: io.legado.app.ui.widget.ModernActionPopup.Handle? = null
     private var shelfDisplays: List<BookShelfDisplay> = emptyList()
     private var composeCanScrollBackward by mutableStateOf(false)
@@ -232,10 +251,15 @@ class BooksFragment() : BaseFragment(0) {
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
         composeBookshelf.setContent {
-            if (useComposeGrid) {
-                BookshelfGridContent()
-            } else {
-                BookshelfListContent()
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (useComposeGrid) {
+                    BookshelfGridContent()
+                } else {
+                    BookshelfListContent()
+                }
+                if (selectionMode) {
+                    BookshelfSelectionBar()
+                }
             }
         }
     }
@@ -323,6 +347,7 @@ class BooksFragment() : BaseFragment(0) {
             onClick = ::onComposeItemClick,
             onLongClick = ::onComposeItemLongClick,
             onMoreClick = ::onComposeItemMoreClick,
+            selectedUrls = selectedUrls,
         )
     }
 
@@ -402,6 +427,7 @@ class BooksFragment() : BaseFragment(0) {
             onClick = ::onComposeItemClick,
             onLongClick = ::onComposeItemLongClick,
             onMoreClick = ::onComposeItemMoreClick,
+            selectedUrls = selectedUrls,
         )
     }
 
@@ -631,11 +657,22 @@ class BooksFragment() : BaseFragment(0) {
     }
 
     private fun onComposeItemClick(item: BookshelfItemUi) {
+        val url = (item as? BookshelfBookItemUi)?.display?.bookUrl
+        if (selectionMode && url != null) {
+            toggleSelection(url)
+            return
+        }
         (item as? BookshelfBookItemUi)?.display?.toMinimalBook()?.let(::open)
     }
 
     private fun onComposeItemLongClick(item: BookshelfItemUi) {
-        showBookActionMenu(item, requireView())
+        val url = (item as? BookshelfBookItemUi)?.display?.bookUrl
+        if (selectionMode && url != null) {
+            toggleSelection(url)
+            return
+        }
+        // 书架页长按直接进书籍详情页，不再弹更多菜单（更多菜单走卡片右侧「更多」按钮）
+        (item as? BookshelfBookItemUi)?.display?.toMinimalBook()?.let(::openBookInfo)
     }
 
     /** 书籍卡片右侧「更多」：锚点用那个按钮自己的 view，菜单紧贴按钮弹 */
@@ -658,9 +695,8 @@ class BooksFragment() : BaseFragment(0) {
             })
             add(ModernActionPopup.Action(getString(R.string.delete)) { confirmDeleteBook(bookUrl) })
             add(ModernActionPopup.Action("多选") {
-                startActivity<io.legado.app.ui.book.manage.BookshelfManageActivity> {
-                    putExtra("groupId", groupId)
-                }
+                selectionMode = true
+                selectedUrls = setOf(bookUrl)
             })
             add(ModernActionPopup.Action(getString(R.string.action_download)) { downloadBook(bookUrl) })
             add(ModernActionPopup.Action(getString(R.string.clear_cache)) { clearBookCache(bookUrl) })
@@ -771,6 +807,155 @@ class BooksFragment() : BaseFragment(0) {
             else R.string.bookshelf_unpinned_toast
         )
         upRecyclerData()
+    }
+
+    private fun toggleSelection(url: String) {
+        selectedUrls = if (url in selectedUrls) selectedUrls - url else selectedUrls + url
+    }
+
+    private fun exitSelection() {
+        selectionMode = false
+        selectedUrls = emptySet()
+    }
+
+    private fun allVisibleBookUrls(): List<String> =
+        composeItems.mapNotNull { (it as? BookshelfBookItemUi)?.display?.bookUrl }
+
+    private fun batchPin() {
+        val urls = selectedUrls
+        if (urls.isEmpty()) return
+        AppConfig.bookshelfPinnedBooks = AppConfig.bookshelfPinnedBooks + urls
+        exitSelection()
+        upRecyclerData()
+        toastOnUi("已置顶 ${urls.size} 本")
+    }
+
+    private fun batchDelete() {
+        val urls = selectedUrls.toList()
+        if (urls.isEmpty()) return
+        alert(title = getString(R.string.delete), message = "确定删除选中的 ${urls.size} 本书吗？") {
+            yesButton {
+                lifecycleScope.launch {
+                    withContext(IO) {
+                        urls.forEach { url ->
+                            val book = appDb.bookDao.getBook(url) ?: return@forEach
+                            val source = appDb.bookSourceDao.getBookSource(book.origin)
+                            SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, source, book)
+                            AutoTask.delete(AutoTask.bookTaskId(book.bookUrl))
+                            book.delete()
+                            if (book.isLocal) {
+                                LocalBook.deleteBook(book, LocalConfig.deleteBookOriginal)
+                            }
+                        }
+                    }
+                    exitSelection()
+                    upRecyclerData()
+                }
+            }
+            noButton()
+        }
+    }
+
+    private fun batchTag() {
+        if (selectedUrls.isEmpty()) return
+        showComposeTextInputDialog(
+            title = "贴标签",
+            hint = "多个标签用空格或逗号分隔",
+            initialValue = ""
+        ) { input ->
+            val tags = input.split(',', '，', ' ')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            val urlList = selectedUrls.toList()
+            lifecycleScope.launch {
+                withContext(IO) {
+                    urlList.forEach { url ->
+                        val book = appDb.bookDao.getBook(url) ?: return@forEach
+                        book.customTag = BookTagHelper.join(tags)
+                        appDb.bookDao.updateCustomTag(url, book.customTag)
+                    }
+                }
+                exitSelection()
+                upRecyclerData()
+            }
+        }
+    }
+
+    private fun batchMoveGroup() {
+        if (selectedUrls.isEmpty()) return
+        lifecycleScope.launch {
+            val groups = withContext(IO) { appDb.bookGroupDao.flowSelect().first() }
+            showComposeChoiceListDialog(
+                title = getString(R.string.move_to_group),
+                labels = groups.map { it.groupName }
+            ) { index ->
+                val group = groups.getOrNull(index) ?: return@showComposeChoiceListDialog
+                val urlList = selectedUrls.toList()
+                lifecycleScope.launch {
+                    withContext(IO) {
+                        urlList.forEach { url ->
+                            val book = appDb.bookDao.getBook(url) ?: return@forEach
+                            appDb.bookDao.update(book.copy(group = group.groupId))
+                        }
+                    }
+                    exitSelection()
+                    upRecyclerData()
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun BookshelfSelectionBar() {
+        val context = LocalContext.current
+        val accent = Color(context.accentColor)
+        val textColor = Color(context.primaryTextColor)
+        val barColor = Color(context.themeCardColorOrDefault())
+        Box(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(barColor)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "已选 ${selectedUrls.size}",
+                    color = accent,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                )
+                SelectionBarAction("全选", textColor) {
+                    selectedUrls = allVisibleBookUrls().toSet()
+                }
+                SelectionBarAction("反选", textColor) {
+                    selectedUrls = allVisibleBookUrls().toSet() - selectedUrls
+                }
+                SelectionBarAction("置顶", textColor) { batchPin() }
+                SelectionBarAction("删除", textColor) { batchDelete() }
+                SelectionBarAction("标签", textColor) { batchTag() }
+                SelectionBarAction("分组", textColor) { batchMoveGroup() }
+                SelectionBarAction("取消", textColor) { exitSelection() }
+            }
+        }
+    }
+
+    @Composable
+    private fun SelectionBarAction(text: String, color: Color, onClick: () -> Unit) {
+        Text(
+            text = text,
+            color = color,
+            fontSize = 13.sp,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+        )
     }
 
     private fun updateComposeItemUpdating(bookUrl: String) {
