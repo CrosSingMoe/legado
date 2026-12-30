@@ -911,12 +911,21 @@ class BooksFragment() : BaseFragment(0) {
         val accent = Color(context.accentColor)
         val textColor = Color(context.primaryTextColor)
         val barColor = Color(context.themeCardColorOrDefault())
+        // 底部导航栏会盖住贴合屏幕底部的操作条：抬高到和列表底部留白一致的高度
+        val bottomBarPadding = with(LocalDensity.current) {
+            context.resources.getDimensionPixelSize(R.dimen.main_content_bottom_bar_padding).toDp()
+        }
         Box(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 12.dp,
+                        bottom = bottomBarPadding + 4.dp
+                    )
                     .clip(RoundedCornerShape(14.dp))
                     .background(barColor)
                     .horizontalScroll(rememberScrollState())
