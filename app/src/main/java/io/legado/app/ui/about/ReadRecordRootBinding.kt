@@ -11,7 +11,12 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.core.widget.NestedScrollView
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
-import io.legado.app.ui.widget.MainTopBarView
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
 import io.legado.app.ui.widget.TitleBar
 
 /**
@@ -24,7 +29,13 @@ class ReadRecordRootBinding(val context: Context) : ViewBinding {
 
     val root: LinearLayout
     val titleBar: TitleBar
-    val topBar: MainTopBarView
+    val topBar: ComposeView
+    var topBarState by mutableStateOf(ReadRecordTopBarState())
+    var topBarTick by mutableIntStateOf(0)
+    var onTopBarYearClick: (() -> Unit)? = null
+    var onTopBarMoreClick: (() -> Unit)? = null
+    var onTopBarMonthClick: ((Int) -> Unit)? = null
+    var onTopBarDayClick: ((Int) -> Unit)? = null
     val scrollView: NestedScrollView
     val llReadRecordContent: LinearLayout
     val llRecordHeader: LinearLayout
@@ -69,9 +80,23 @@ class ReadRecordRootBinding(val context: Context) : ViewBinding {
         }
         root.addView(titleBar)
 
-        topBar = MainTopBarView(ctx).apply {
+        topBar = ComposeView(ctx).apply {
             id = R.id.top_bar
-            visibility = View.GONE
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val s = topBarState
+                    val t = topBarTick
+                    ReadRecordTopBar(
+                        state = s,
+                        tick = t,
+                        onYearClick = { onTopBarYearClick?.invoke() },
+                        onMoreClick = { onTopBarMoreClick?.invoke() },
+                        onMonthClick = { onTopBarMonthClick?.invoke(it) },
+                        onDayClick = { onTopBarDayClick?.invoke(it) }
+                    )
+                }
+            }
         }
         root.addView(topBar)
 

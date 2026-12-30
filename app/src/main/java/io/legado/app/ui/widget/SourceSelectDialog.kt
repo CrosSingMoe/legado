@@ -9,6 +9,17 @@ import android.view.WindowManager
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import android.widget.PopupWindow
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -119,6 +130,45 @@ object SourceSelectDialog {
             dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         dialog.show()
+    }
+
+    /** 书源/分类选择下拉框：以 PopupWindow + Compose 列表挂在锚点下方，替代全屏弹窗。 */
+    fun <T> showDropdown(
+        anchor: View,
+        context: Context,
+        items: List<T>,
+        selectedKey: String?,
+        displayName: (T) -> String,
+        itemKey: (T) -> String,
+        onSelect: (T) -> Unit
+    ) {
+        if (items.isEmpty()) return
+        val density = context.resources.displayMetrics.density
+        val metrics = context.windowManager.windowSize
+        val widthPx = (280 * density).toInt().coerceAtMost((metrics.widthPixels * 0.86f).toInt())
+        val maxHeightPx = (metrics.heightPixels * 0.62f).toInt()
+        lateinit var popup: PopupWindow
+        val content = ComposeView(context).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+            setContent {
+                SourceDropdownContent(
+                    items = items,
+                    selectedKey = selectedKey,
+                    displayName = displayName,
+                    itemKey = itemKey,
+                    maxHeightPx = maxHeightPx
+                ) { item ->
+                    popup.dismiss()
+                    onSelect(item)
+                }
+            }
+        }
+        popup = PopupWindow(content, widthPx, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            elevation = 8 * density
+        }
+        popup.showAsDropDown(anchor, 0, (4 * density).toInt())
     }
 }
 
@@ -265,4 +315,55 @@ private fun <T> originalSourceSelectIndex(items: List<T>, item: T, fallback: Int
         if (candidate === item) return index
     }
     return items.indexOf(item).takeIf { it >= 0 } ?: fallback
+}
+
+@Composable
+private fun <T> SourceDropdownContent(
+    items: List<T>,
+    selectedKey: String?,
+    displayName: (T) -> String,
+    itemKey: (T) -> String,
+    maxHeightPx: Int,
+    onSelect: (T) -> Unit
+) {
+    val style = rememberAppDialogStyle()
+    val maxHeight = with(LocalDensity.current) { maxHeightPx.toDp() }
+    val shape = RoundedCornerShape(style.panelRadius)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = maxHeight)
+            .clip(shape)
+            .background(style.surface)
+            .border(1.dp, style.stroke, shape)
+            .padding(vertical = 6.dp)
+    ) {
+        LazyColumn(modifier = Modifier.fillMaxWidth()) {
+            items(items.size, key = { index -> stableSourceSelectKey(itemKey(items[index]), index) }) { index ->
+                val item = items[index]
+                val selected = itemKey(item) == selectedKey
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(item) }
+                        .background(
+                            if (selected) style.accent.copy(alpha = 0.14f) else Color.Transparent
+                        )
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = displayName(item),
+                        color = if (selected) style.accent else style.primaryText,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontFamily = style.bodyFontFamily,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
 }

@@ -1,6 +1,13 @@
-package io.legado.app.ui.main.bookshelf.filter
+﻿package io.legado.app.ui.main.bookshelf.filter
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,9 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -28,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -72,16 +78,17 @@ fun BookshelfFilterSheet(
     onDismiss: () -> Unit
 ) {
     val style = rememberAppDialogStyle()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tab by remember { mutableStateOf(FilterTab.TAG) }
     val baseDensity = LocalDensity.current
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+    val panelShape = RoundedCornerShape(style.panelRadius)
 
-    ModalBottomSheet(
+    Popup(
+        alignment = Alignment.BottomStart,
+        offset = IntOffset(0, with(baseDensity) { 4.dp.roundToPx() }),
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(style.panelRadius),
-        containerColor = style.surface,
-        contentColor = style.primaryText
+        properties = PopupProperties(focusable = true)
     ) {
         CompositionLocalProvider(
             LocalDensity provides Density(
@@ -91,11 +98,13 @@ fun BookshelfFilterSheet(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .width((screenWidth - 24.dp).coerceAtMost(420.dp))
+                    .heightIn(max = screenHeight * 0.72f)
                     .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 18.dp)
-                    .padding(bottom = 20.dp),
+                    .clip(panelShape)
+                    .background(style.surface)
+                    .border(1.dp, style.stroke, panelShape)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(

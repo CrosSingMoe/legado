@@ -2348,17 +2348,13 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(0),
 
     private fun showDiscoverSourceMenu() {
         if (discoverSources.isEmpty()) return
-        SourceSelectDialog.show(
+        SourceSelectDialog.showDropdown(
+            anchor = topBar.titleSelect,
             context = requireContext(),
-            title = getString(R.string.book_source),
             items = discoverSources,
             selectedKey = selectedDiscoverSourcePart?.bookSourceUrl,
             displayName = { it.getDisPlayNameGroup() },
-            searchTexts = {
-                listOfNotNull(it.bookSourceName, it.bookSourceUrl, it.bookSourceGroup)
-            },
-            itemKey = { it.bookSourceUrl },
-            showTitle = false
+            itemKey = { it.bookSourceUrl }
         ) {
             selectDiscoverSource(it)
         }

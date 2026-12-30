@@ -442,9 +442,13 @@ class SearchActivity : VMBaseActivity<BookSearchRootBinding, SearchViewModel>(),
             upHistory(searchView.query.toString())
             updateSourceGroupTags()
             updateKeyboardGroupBarVisible()
+            // 搜索结果区与输入帮助区都是 weight=1，同时可见会把帮助区压到下半屏；
+            // 显示帮助时隐藏结果区，让搜索历史紧贴搜索栏下面。
+            binding.contentView.visibility = GONE
             binding.llInputHelp.visibility = VISIBLE
         } else {
             binding.llInputHelp.visibility = GONE
+            binding.contentView.visibility = VISIBLE
         }
     }
 

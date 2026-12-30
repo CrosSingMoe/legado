@@ -79,6 +79,7 @@ import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
 import io.legado.app.ui.about.ReadRecordRootBinding
+import io.legado.app.ui.about.ReadRecordTopBarState
 
 class ReadRecordFragment() : BaseFragment(0), MainFragmentInterface {
 
@@ -165,36 +166,29 @@ class ReadRecordFragment() : BaseFragment(0), MainFragmentInterface {
         binding.titleBar.visibility = View.GONE
         binding.scrollView.applyMainBottomBarPadding(withInitialPadding = true)
         binding.llRecordHeader.applyStatusBarPadding(withInitialPadding = true)
-        binding.topBar.applyStatusBarPadding(withInitialPadding = true)
-        binding.topBar.setMode(MainTopBarView.Mode.READ_RECORD)
-        binding.topBar.setSearchEntryVisible(false)
-        binding.topBar.setOnFilterExpandedChangedListener {
-            recordDaysExpanded = it
-        }
-        binding.topBar.titleSelect.setOnClickListener {
-            showYearSelector()
-        }
-        binding.topBar.moreButton.setOnClickListener {
-            showComponentConfigDialog()
-        }
-        binding.topBar.primaryBar.setOnTagClickListener { index ->
-            selectMonth(index + 1)
-        }
-        binding.topBar.tagsBar.setOnTagClickListener { index ->
+        binding.llRecordHeader.isVisible = false
+        binding.onTopBarYearClick = { showYearSelector() }
+        binding.onTopBarMoreClick = { showComponentConfigDialog() }
+        binding.onTopBarMonthClick = { monthValue -> selectMonth(monthValue) }
+        binding.onTopBarDayClick = { dayValue ->
             val month = YearMonth.from(selectedDate)
-            val date = month.atDay((index + 1).coerceIn(1, month.lengthOfMonth()))
+            val date = month.atDay(dayValue.coerceIn(1, month.lengthOfMonth()))
             if (selectedDate != date) {
                 selectedDate = date
                 recordDaysExpanded = false
                 loadData(force = true)
             }
         }
+        val initMonth = YearMonth.from(selectedDate)
+        binding.topBarState = ReadRecordTopBarState(
+            title = getString(R.string.read_record_year_value, selectedDate.year),
+            month = selectedDate.monthValue,
+            day = selectedDate.dayOfMonth,
+            daysInMonth = initMonth.lengthOfMonth(),
+            expanded = recordDaysExpanded
+        )
         binding.tvRecordDate.setOnClickListener {
-            if (isRegularReadRecordTopBar()) {
-                showYearSelector()
-            } else {
-                showDatePicker()
-            }
+            showDatePicker()
         }
         binding.ivComponentMenu.setOnClickListener {
             showComponentConfigDialog()
@@ -299,7 +293,7 @@ class ReadRecordFragment() : BaseFragment(0), MainFragmentInterface {
     override fun observeLiveBus() {
         observeEvent<Boolean>(EventBus.TOP_BAR_CHANGED) {
             if (it == AppConfig.isNightTheme) {
-                binding.topBar.refreshStyle()
+                binding.topBarTick++
                 currentDashboard?.let(::renderDateTopBar)
             }
         }
@@ -492,40 +486,16 @@ class ReadRecordFragment() : BaseFragment(0), MainFragmentInterface {
     }
 
     private fun renderDateTopBar(dashboard: ReadRecordDashboard) {
-        val regular = isRegularReadRecordTopBar()
-        binding.topBar.isVisible = regular
-        binding.llRecordHeader.isVisible = !regular
-        if (!regular) {
-            binding.llRecordHeader.background = null
-            binding.tvRecordDate.textSize = 28f
-            binding.tvRecordDate.text = dashboard.today.format(headlineFormatter)
-            binding.tvRecordDateHint.isVisible = true
-            binding.tvRecordDateHint.text = getString(
-                if (dashboard.hasDailyStats) {
-                    R.string.read_record_stats_ready
-                } else {
-                    R.string.read_record_stats_waiting
-                }
-            )
-            return
-        }
-        val month = YearMonth.from(dashboard.today)
-        binding.topBar.setMode(MainTopBarView.Mode.READ_RECORD)
-        binding.topBar.setSearchEntryVisible(false)
-        binding.topBar.setTitle(getString(R.string.read_record_year_value, dashboard.today.year))
-        binding.topBar.setPrimaryItems(
-            (1..12).map { RoundedTagBarView.Item(getString(R.string.read_record_month_value, it)) },
-            dashboard.today.monthValue - 1
-        )
-        binding.topBar.selectsBar.submitItems(emptyList(), -1)
-        binding.topBar.showSelects(false)
-        binding.topBar.tagsBar.submitItems(
-            (1..month.lengthOfMonth()).map { RoundedTagBarView.Item(it.toString()) },
-            dashboard.today.dayOfMonth - 1
-        )
-        binding.topBar.showTags(true)
+        binding.llRecordHeader.isVisible = false
+        val month = YearMonth.from(selectedDate)
         val defaultExpanded = TopBarConfig.currentConfig(requireContext(), AppConfig.isNightTheme).expandFiltersByDefault
-        binding.topBar.setFiltersExpanded(defaultExpanded || recordDaysExpanded)
+        binding.topBarState = ReadRecordTopBarState(
+            title = getString(R.string.read_record_year_value, selectedDate.year),
+            month = selectedDate.monthValue,
+            day = selectedDate.dayOfMonth,
+            daysInMonth = month.lengthOfMonth(),
+            expanded = defaultExpanded || recordDaysExpanded
+        )
     }
 
     private fun selectMonth(monthValue: Int) {
