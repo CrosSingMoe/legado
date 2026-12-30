@@ -209,6 +209,8 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
                     onFilterChange = { applyFilter(it) },
                     onSelectGroup = { group ->
                         showFilterSheet = false
+                        // 换分组时清掉作者/标签等筛选，否则会残留成看不见的交集
+                        applyFilter(BookshelfFilter())
                         switchToGroupId(group.groupId)
                     },
                     onAddTag = { showAddTagDialog() },
@@ -243,6 +245,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
         filter = value
         fragmentMap[groupId]?.setFilter(value)
         refreshHeaderCounts()
+        updateHeaderTitle()
     }
 
     private fun refreshHeaderCounts() {
@@ -351,8 +354,20 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
         fragmentMap[groupId]?.gotoTop()
     }
 
+    /** 当前生效的筛选显示在顶栏标题上，没有筛选才显示分组名；多个维度用 · 连接。 */
+    private fun activeFilterTitle(): String? {
+        val parts = buildList {
+            if (filter.authors.isNotEmpty()) add(filter.authors.joinToString("、"))
+            if (filter.tags.isNotEmpty()) add(filter.tags.joinToString("、"))
+            if (filter.untaggedOnly) add("#无标签")
+        }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+
     private fun updateHeaderTitle() {
-        headerTitle = selectedGroup?.groupName ?: getString(R.string.bookshelf)
+        headerTitle = activeFilterTitle()
+            ?: selectedGroup?.groupName
+            ?: getString(R.string.bookshelf)
     }
 
     fun onShelfDisplaysChanged(groupId: Long, books: List<BookShelfDisplay>) {

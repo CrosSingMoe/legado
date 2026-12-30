@@ -138,37 +138,38 @@ fun BookshelfFilterSheet(
                         FilterTab.TAG -> {
                             FilterMenuRow(
                                 text = "全部",
-                                selected = filter.tags.isEmpty() && !filter.untaggedOnly,
+                                selected = filter.isEmpty,
                                 style = style
                             ) {
-                                onFilterChange(filter.copy(tags = emptySet(), untaggedOnly = false))
+                                onFilterChange(BookshelfFilter())
                             }
                             val tags = (customTags + counts.tags.map { it.first }).distinct()
                             tags.forEach { tag ->
                                 FilterMenuRow(
                                     text = tag,
-                                    selected = tag in filter.tags,
+                                    selected = filter.tags == setOf(tag),
                                     style = style
                                 ) {
-                                    onFilterChange(filter.copy(tags = setOf(tag), untaggedOnly = false))
+                                    // 下拉里一次只按一个维度筛：选标签时清掉作者/分组等其他条件
+                                    onFilterChange(BookshelfFilter(tags = setOf(tag)))
                                 }
                             }
                         }
                         FilterTab.AUTHOR -> {
                             FilterMenuRow(
                                 text = "全部",
-                                selected = filter.authors.isEmpty(),
+                                selected = filter.isEmpty,
                                 style = style
                             ) {
-                                onFilterChange(filter.copy(authors = emptySet()))
+                                onFilterChange(BookshelfFilter())
                             }
                             counts.authors.forEach { (author, _) ->
                                 FilterMenuRow(
                                     text = author,
-                                    selected = author in filter.authors,
+                                    selected = filter.authors == setOf(author),
                                     style = style
                                 ) {
-                                    onFilterChange(filter.copy(authors = setOf(author)))
+                                    onFilterChange(BookshelfFilter(authors = setOf(author)))
                                 }
                             }
                         }
