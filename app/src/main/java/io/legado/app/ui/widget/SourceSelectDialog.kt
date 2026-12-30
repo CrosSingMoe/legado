@@ -1,4 +1,4 @@
-package io.legado.app.ui.widget
+﻿package io.legado.app.ui.widget
 
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import android.widget.FrameLayout
 import android.widget.PopupWindow
 import android.view.View
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.savedstate.findViewTreeSavedStateRegistryOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.findViewTreeViewModelStoreOwner
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
@@ -147,8 +154,27 @@ object SourceSelectDialog {
         val metrics = context.windowManager.windowSize
         val widthPx = (280 * density).toInt().coerceAtMost((metrics.widthPixels * 0.86f).toInt())
         val maxHeightPx = (metrics.heightPixels * 0.62f).toInt()
+        val container = FrameLayout(context)
         lateinit var popup: PopupWindow
+        popup = PopupWindow(container, widthPx, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            elevation = 8 * density
+        }
+        popup.showAsDropDown(anchor, 0, (4 * density).toInt())
+        // PopupWindow 的 PopupDecorView 不在宿主视图树里，ComposeView 挂载前先补生命周期宿主
+        val lifecycleOwner = anchor.findViewTreeLifecycleOwner()
+        val savedStateOwner = anchor.findViewTreeSavedStateRegistryOwner()
+        val viewModelOwner = anchor.findViewTreeViewModelStoreOwner()
+        container.rootView?.let { root ->
+            lifecycleOwner?.let { root.setViewTreeLifecycleOwner(it) }
+            savedStateOwner?.let { root.setViewTreeSavedStateRegistryOwner(it) }
+            viewModelOwner?.let { root.setViewTreeViewModelStoreOwner(it) }
+        }
         val content = ComposeView(context).apply {
+            lifecycleOwner?.let { setViewTreeLifecycleOwner(it) }
+            savedStateOwner?.let { setViewTreeSavedStateRegistryOwner(it) }
+            viewModelOwner?.let { setViewTreeViewModelStoreOwner(it) }
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
                 SourceDropdownContent(
@@ -163,12 +189,13 @@ object SourceSelectDialog {
                 }
             }
         }
-        popup = PopupWindow(content, widthPx, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
-            isOutsideTouchable = true
-            setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-            elevation = 8 * density
-        }
-        popup.showAsDropDown(anchor, 0, (4 * density).toInt())
+        container.addView(
+            content,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
     }
 }
 
