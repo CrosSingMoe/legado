@@ -1,4 +1,4 @@
-package io.legado.app.ui.book.read.config
+﻿package io.legado.app.ui.book.read.config
 
 import android.content.DialogInterface
 import android.content.Intent
@@ -87,6 +87,11 @@ import io.legado.app.help.config.LayoutProfile
 import io.legado.app.help.config.LayoutProfileStore
 import io.legado.app.ui.config.EpubLoadingTemplateManageActivity
 import io.legado.app.help.config.AdvancedTipSlot
+import io.legado.app.help.config.ReadTipConfig
+import io.legado.app.help.config.AdvancedTipPackageManager
+import io.legado.app.help.config.AdvancedTitlePackageManager
+import io.legado.app.help.config.AdvancedTitleConfig
+import androidx.compose.runtime.LaunchedEffect
 import io.legado.app.help.config.TextReadEnginePolicy
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.model.ReadBook
@@ -128,6 +133,9 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
     /** 排版 → 高亮：规则列表直接读 store，操作后立刻刷新正文 */
     private var highlightRules by mutableStateOf<List<HighlightRule>>(emptyList())
     private var highlightSorting by mutableStateOf(false)
+    private var advancedTitleEntries by mutableStateOf<List<ReaderAdvancedEntry>>(emptyList())
+    private var headerTipEntries by mutableStateOf<List<ReaderAdvancedEntry>>(emptyList())
+    private var footerTipEntries by mutableStateOf<List<ReaderAdvancedEntry>>(emptyList())
     private val highlightActions = ReaderHighlightActions(
         onToggle = ::toggleHighlightRule,
         onDelete = ::confirmDeleteHighlightRule,
@@ -199,6 +207,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
             if (pendingSelfConfigEvents > 0) pendingSelfConfigEvents-- else refreshTick++
         }
         loadHighlightRules()
+        loadAdvancedEntries()
         bgPresetImages = runCatching {
             requireContext().assets.list("bg")?.toList().orEmpty()
         }.getOrDefault(emptyList())
@@ -212,6 +221,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
     private fun ReadStyleContent() {
         val templateOnly = ReadBook.usesPageTemplate()
         refreshTick
+        LaunchedEffect(refreshTick) { loadAdvancedEntries() }
         ReaderBottomSheetFrame(maxHeightFraction = maxSheetHeightFraction) { style ->
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -311,6 +321,13 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                             onOpenAdvancedTitle = { openExternal(AdvancedTitleManageActivity::class.java) },
                             onOpenAdvancedHeader = { openAdvancedTip(AdvancedTipSlot.HEADER) },
                             onOpenAdvancedFooter = { openAdvancedTip(AdvancedTipSlot.FOOTER) },
+                            advancedTitleEntries = advancedTitleEntries,
+                            headerTipEntries = headerTipEntries,
+                            footerTipEntries = footerTipEntries,
+                            onApplyAdvancedTitle = ::applyAdvancedTitle,
+                            onApplyAdvancedHeader = { applyAdvancedTip(AdvancedTipSlot.HEADER, it) },
+                            onApplyAdvancedFooter = { applyAdvancedTip(AdvancedTipSlot.FOOTER, it) },
+                            onOpenHighlightManage = { openExternal(HighlightRuleManageActivity::class.java) },
                             tipActions = tipActions,
                             highlightRules = highlightRules,
                             highlightSorting = highlightSorting,
@@ -333,6 +350,66 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
             highlightRules = runCatching {
                 withContext(Dispatchers.IO) { HighlightRules.store.all() }
             }.getOrDefault(emptyList())
+        }
+    }
+
+    private fun loadAdvancedEntries() {
+        lifecycleScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val titleActive = AdvancedTitlePackageManager.activeId()
+                    val titles = AdvancedTitlePackageManager.loadEntries().map {
+                        ReaderAdvancedEntry(it.id, it.name, it.id == titleActive)
+                    }
+                    val headerActive = AdvancedTipPackageManager.header.activeId()
+                    val headers = AdvancedTipPackageManager.header.loadEntries().map {
+                        ReaderAdvancedEntry(it.id, it.name, it.id == headerActive)
+                    }
+                    val footerActive = AdvancedTipPackageManager.footer.activeId()
+                    val footers = AdvancedTipPackageManager.footer.loadEntries().map {
+                        ReaderAdvancedEntry(it.id, it.name, it.id == footerActive)
+                    }
+                    Triple(titles, headers, footers)
+                }
+            }.onSuccess { (titles, headers, footers) ->
+                advancedTitleEntries = titles
+                headerTipEntries = headers
+                footerTipEntries = footers
+            }
+        }
+    }
+
+    private fun applyAdvancedTitle(id: String) {
+        lifecycleScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val entry = AdvancedTitlePackageManager.loadEntries()
+                        .firstOrNull { it.id == id } ?: error("高级标题模板不存在")
+                    AdvancedTitlePackageManager.apply(entry)
+                    ReadBookConfig.titleMode = AdvancedTitleConfig.TITLE_MODE_ADVANCED
+                }
+            }.onFailure { toastOnUi(it.localizedMessage ?: getString(R.string.error)) }
+            loadAdvancedEntries()
+            postReadConfigChanged(1, 2, 5, 6, 8)
+        }
+    }
+
+    private fun applyAdvancedTip(slot: AdvancedTipSlot, id: String) {
+        lifecycleScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val manager = AdvancedTipPackageManager.of(slot)
+                    val entry = manager.loadEntries().firstOrNull { it.id == id }
+                        ?: error("高级提示模板不存在")
+                    manager.apply(entry)
+                    when (slot) {
+                        AdvancedTipSlot.HEADER -> ReadTipConfig.headerMode = ReadTipConfig.HEADER_MODE_ADVANCED
+                        AdvancedTipSlot.FOOTER -> ReadTipConfig.footerMode = ReadTipConfig.FOOTER_MODE_ADVANCED
+                    }
+                }
+            }.onFailure { toastOnUi(it.localizedMessage ?: getString(R.string.error)) }
+            loadAdvancedEntries()
+            postReadConfigChanged(1, 2, 5, 6, 8)
         }
     }
 

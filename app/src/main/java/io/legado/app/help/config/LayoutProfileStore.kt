@@ -2,6 +2,8 @@ package io.legado.app.help.config
 
 import androidx.annotation.Keep
 import io.legado.app.help.AppFont
+import io.legado.app.help.book.highlight.HighlightRules
+import io.legado.app.help.book.highlight.HighlightPackageParser
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
 import io.legado.app.utils.compress.SafeZipExtractor
@@ -30,9 +32,43 @@ import java.util.UUID
  *   externalFiles/layoutProfiles/index.json   索引（List<LayoutProfile>）
  *   externalFiles/layoutProfiles/<id>/        每个包的资源（字体、背景图）
  */
+@Keep
+private data class LayoutBindingsManifest(
+    val version: Int = 1,
+    val advancedTitle: LayoutTitleBinding? = null,
+    val headerTip: LayoutTipBinding? = null,
+    val footerTip: LayoutTipBinding? = null,
+    val highlightRulesFile: String? = null
+)
+
+@Keep
+private data class LayoutTitleBinding(
+    val name: String,
+    val template: String,
+    val splitMode: Int? = null,
+    val delimiter: String? = null,
+    val regex: String? = null,
+    val heightFactor: Int? = null
+)
+
+@Keep
+private data class LayoutTipBinding(
+    val name: String,
+    val template: String
+)
+
+private data class ImportedLayoutBindings(
+    val advancedTitleId: String? = null,
+    val headerTipId: String? = null,
+    val footerTipId: String? = null,
+    val highlightRuleIds: List<String>? = null
+)
+
 object LayoutProfileStore {
 
     private const val INDEX_FILE = "index.json"
+    private const val BINDINGS_FILE = "lyre_layout_bindings.json"
+    private const val BINDINGS_HIGHLIGHT_FILE = "lyre_highlight_rules.red"
     private const val MAX_PROFILE_BYTES = 64L * 1024L * 1024L
     private val zipLimits = SafeZipLimits(
         maxEntries = 512,
@@ -131,11 +167,17 @@ object LayoutProfileStore {
                     if (src.name.equals(File(config.bgStr).name, ignoreCase = true)) bgFile = src.name
                 }
 
-                val highlightRuleIds = try {
+                val configHighlightIds = try {
                     importConfigHighlightRules(configJson, unzipDir)
                 } catch (_: Exception) {
                     null
                 }
+                val bindings = try {
+                    importBindingsManifest(unzipDir)
+                } catch (_: Exception) {
+                    ImportedLayoutBindings()
+                }
+                val highlightRuleIds = bindings.highlightRuleIds ?: configHighlightIds
 
                 val baseName = name.ifBlank { config.name.ifBlank { file.nameWithoutExtension } }
                 val existingNames = list().map { it.name }.toHashSet()
@@ -152,6 +194,9 @@ object LayoutProfileStore {
                     readConfigJson = configJson,
                     fontFile = fontFile,
                     bgFile = bgFile,
+                    advancedTitleId = bindings.advancedTitleId,
+                    headerTipId = bindings.headerTipId,
+                    footerTipId = bindings.footerTipId,
                     highlightRuleIds = highlightRuleIds
                 )
                 val saved = save(profile)
@@ -224,6 +269,7 @@ object LayoutProfileStore {
                     if (src.isFile) src.copyTo(File(workDir, src.name), overwrite = true)
                 }
             }
+            runCatching { writeBindingsManifest(profile, workDir) }
             val outZip = tempDir.getFile("${profile.name.normalizeFileName()}_${System.currentTimeMillis()}.zip")
             if (outZip.exists()) outZip.delete()
             if (!ZipUtils.zipFiles(workDir.listFiles()?.toList().orEmpty(), outZip)) {
@@ -233,6 +279,132 @@ object LayoutProfileStore {
         } finally {
             FileUtils.delete(workDir, deleteRootDir = true)
         }
+    }
+
+    // ---------------------------------------------------------------- 绑定组件导出/导入
+
+    private suspend fun writeBindingsManifest(profile: LayoutProfile, workDir: File) {
+        var titleBinding: LayoutTitleBinding? = null
+        profile.advancedTitleId?.takeIf { it.isNotBlank() }?.let { id ->
+            runCatching {
+                val entry = AdvancedTitlePackageManager.loadEntries()
+                    .firstOrNull { !it.isBuiltin && it.id == id } ?: return@runCatching
+                titleBinding = LayoutTitleBinding(
+                    name = entry.config.name,
+                    template = AdvancedTitlePackageManager.readTemplate(entry),
+                    splitMode = entry.config.splitMode,
+                    delimiter = entry.config.delimiter,
+                    regex = entry.config.regex,
+                    heightFactor = entry.config.heightFactor
+                )
+            }
+        }
+        suspend fun tipBinding(id: String?, manager: AdvancedTipPackageManager): LayoutTipBinding? {
+            if (id.isNullOrBlank()) return null
+            return runCatching {
+                val entry = manager.loadEntries()
+                    .firstOrNull { !it.isBuiltin && it.id == id } ?: return@runCatching null
+                LayoutTipBinding(name = entry.config.name, template = manager.readTemplate(entry))
+            }.getOrNull()
+        }
+        val headerBinding = tipBinding(profile.headerTipId, AdvancedTipPackageManager.header)
+        val footerBinding = tipBinding(profile.footerTipId, AdvancedTipPackageManager.footer)
+        var highlightFile: String? = null
+        val ruleIds = profile.highlightRuleIds
+        if (!ruleIds.isNullOrEmpty()) {
+            runCatching {
+                val rules = HighlightRules.store.all().filter { it.id in ruleIds }
+                if (rules.isNotEmpty()) {
+                    File(workDir, BINDINGS_HIGHLIGHT_FILE)
+                        .writeBytes(HighlightRules.store.export(rules))
+                    highlightFile = BINDINGS_HIGHLIGHT_FILE
+                }
+            }
+        }
+        if (titleBinding != null || headerBinding != null || footerBinding != null || highlightFile != null) {
+            File(workDir, BINDINGS_FILE).writeText(
+                GSON.toJson(
+                    LayoutBindingsManifest(
+                        advancedTitle = titleBinding,
+                        headerTip = headerBinding,
+                        footerTip = footerBinding,
+                        highlightRulesFile = highlightFile
+                    )
+                ),
+                Charsets.UTF_8
+            )
+        }
+    }
+
+    private suspend fun importBindingsManifest(resourceDir: File): ImportedLayoutBindings {
+        val manifestFile = File(resourceDir, BINDINGS_FILE)
+        if (!manifestFile.isFile) return ImportedLayoutBindings()
+        val manifest = runCatching {
+            GSON.fromJsonObject<LayoutBindingsManifest>(manifestFile.readText(Charsets.UTF_8)).getOrNull()
+        }.getOrNull() ?: return ImportedLayoutBindings()
+        var titleId: String? = null
+        manifest.advancedTitle?.let { binding ->
+            runCatching {
+                require(binding.name.isNotBlank() && binding.template.isNotBlank())
+                val existing = AdvancedTitlePackageManager.loadEntries()
+                    .firstOrNull { !it.isBuiltin && it.name == binding.name }
+                val splitRule = if (binding.splitMode != null || binding.delimiter != null || binding.regex != null) {
+                    AdvancedTitleConfig.SplitRule(
+                        mode = if (binding.splitMode == AdvancedTitleConfig.SPLIT_REGEX) {
+                            AdvancedTitleConfig.SPLIT_REGEX
+                        } else {
+                            AdvancedTitleConfig.SPLIT_DELIMITER
+                        },
+                        delimiter = binding.delimiter ?: " ",
+                        regex = binding.regex ?: AdvancedTitleConfig.DEFAULT_REGEX
+                    )
+                } else null
+                titleId = AdvancedTitlePackageManager.addOrUpdate(
+                    binding.name, binding.template, existing, splitRule, binding.heightFactor
+                ).id
+            }
+        }
+        suspend fun importTip(binding: LayoutTipBinding?, manager: AdvancedTipPackageManager): String? {
+            if (binding == null) return null
+            return runCatching {
+                require(binding.name.isNotBlank() && binding.template.isNotBlank())
+                val existing = manager.loadEntries().firstOrNull { !it.isBuiltin && it.name == binding.name }
+                manager.addOrUpdate(binding.name, binding.template, existing).id
+            }.getOrNull()
+        }
+        val headerId = importTip(manifest.headerTip, AdvancedTipPackageManager.header)
+        val footerId = importTip(manifest.footerTip, AdvancedTipPackageManager.footer)
+        var highlightIds: List<String>? = null
+        manifest.highlightRulesFile?.let { name ->
+            runCatching {
+                val file = File(resourceDir, name)
+                if (!file.isFile) return@runCatching
+                val pack = HighlightPackageParser.parse(file.readBytes())
+                if (pack.rules.isEmpty()) return@runCatching
+                HighlightRules.store.importPackage(pack)
+                val all = HighlightRules.store.all()
+                val ids = pack.rules.mapNotNull { imported ->
+                    all.firstOrNull { existing ->
+                        existing.keyword == imported.keyword &&
+                            existing.styleCssText == imported.styleCssText &&
+                            existing.asset == imported.asset &&
+                            existing.textColor == imported.textColor &&
+                            existing.bgColor == imported.bgColor &&
+                            existing.targetScope == imported.targetScope
+                    }?.id
+                }.distinct()
+                if (ids.isNotEmpty()) {
+                    registerHighlightBaselineIfAbsent(ids.associateWith { false })
+                    highlightIds = ids
+                }
+            }
+        }
+        return ImportedLayoutBindings(
+            advancedTitleId = titleId,
+            headerTipId = headerId,
+            footerTipId = footerId,
+            highlightRuleIds = highlightIds
+        )
     }
 
     // ---------------------------------------------------------------- 应用

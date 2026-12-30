@@ -4,6 +4,8 @@ import android.widget.ImageView
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -145,6 +147,8 @@ internal fun ReaderSchemePanel(
 ) {
     val context = LocalContext.current
     val epubMode = ReadBookConfig.usingEpubLayout
+    var nativeExpanded by rememberSaveable { mutableStateOf(false) }
+    var epubExpanded by rememberSaveable { mutableStateOf(false) }
     val nativeProfiles = remember(tick) {
         runCatching { LayoutProfileStore.list().filter { it.isNative } }.getOrDefault(emptyList())
     }
@@ -180,14 +184,22 @@ internal fun ReaderSchemePanel(
                 title = stringResource(R.string.reader_scheme_epub_title),
                 contentPadding = PaddingValues(6.dp)
             ) {
-                epubTemplates.forEach { template ->
-                    val active = template.id == selectedTemplateId
-                    ReaderNavigationRow(
-                        title = if (active) "\u2713 ${template.name}" else template.name,
-                        summary = template.description,
-                        style = style,
-                        onClick = { onApplyEpubTemplate(template) }
-                    )
+                ReaderCollapsibleHeader(
+                    title = "方案列表",
+                    expanded = epubExpanded,
+                    style = style,
+                    onClick = { epubExpanded = !epubExpanded }
+                )
+                if (epubExpanded) {
+                    epubTemplates.forEach { template ->
+                        val active = template.id == selectedTemplateId
+                        ReaderNavigationRow(
+                            title = if (active) "\u2713 ${template.name}" else template.name,
+                            summary = template.description,
+                            style = style,
+                            onClick = { onApplyEpubTemplate(template) }
+                        )
+                    }
                 }
             }
             ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
@@ -213,17 +225,25 @@ internal fun ReaderSchemePanel(
                     )
                 } else {
                     val activeName = ReadBookConfig.durConfig.name
-                    nativeProfiles.forEach { profile ->
-                        ReaderNavigationRow(
-                            title = profile.name.ifBlank { stringResource(R.string.text) },
-                            summary = if (profile.name == activeName) {
-                                stringResource(R.string.reader_scheme_active)
-                            } else {
-                                null
-                            },
-                            style = style,
-                            onClick = { onApplyNativeProfile(profile) }
-                        )
+                    ReaderCollapsibleHeader(
+                        title = "方案列表",
+                        expanded = nativeExpanded,
+                        style = style,
+                        onClick = { nativeExpanded = !nativeExpanded }
+                    )
+                    if (nativeExpanded) {
+                        nativeProfiles.forEach { profile ->
+                            ReaderNavigationRow(
+                                title = profile.name.ifBlank { stringResource(R.string.text) },
+                                summary = if (profile.name == activeName) {
+                                    stringResource(R.string.reader_scheme_active)
+                                } else {
+                                    null
+                                },
+                                style = style,
+                                onClick = { onApplyNativeProfile(profile) }
+                            )
+                        }
                     }
                 }
             }
@@ -501,6 +521,13 @@ internal fun ReaderTypographyPanel(
     onOpenAdvancedTitle: () -> Unit,
     onOpenAdvancedHeader: () -> Unit,
     onOpenAdvancedFooter: () -> Unit,
+    advancedTitleEntries: List<ReaderAdvancedEntry>,
+    headerTipEntries: List<ReaderAdvancedEntry>,
+    footerTipEntries: List<ReaderAdvancedEntry>,
+    onApplyAdvancedTitle: (String) -> Unit,
+    onApplyAdvancedHeader: (String) -> Unit,
+    onApplyAdvancedFooter: (String) -> Unit,
+    onOpenHighlightManage: () -> Unit,
     tipActions: ReaderTipActions,
     highlightRules: List<HighlightRule>,
     highlightSorting: Boolean,
@@ -787,7 +814,8 @@ internal fun ReaderTypographyPanel(
                 style = style,
                 rules = highlightRules,
                 sorting = highlightSorting,
-                actions = highlightActions
+                actions = highlightActions,
+                onOpenManage = onOpenHighlightManage
             )
         } else {
             ReaderTypographySubPage(
@@ -798,7 +826,13 @@ internal fun ReaderTypographyPanel(
                 onConfigChanged = onConfigChanged,
                 onOpenAdvancedTitle = onOpenAdvancedTitle,
                 onOpenAdvancedHeader = onOpenAdvancedHeader,
-                onOpenAdvancedFooter = onOpenAdvancedFooter
+                onOpenAdvancedFooter = onOpenAdvancedFooter,
+                advancedTitleEntries = advancedTitleEntries,
+                headerTipEntries = headerTipEntries,
+                footerTipEntries = footerTipEntries,
+                onApplyAdvancedTitle = onApplyAdvancedTitle,
+                onApplyAdvancedHeader = onApplyAdvancedHeader,
+                onApplyAdvancedFooter = onApplyAdvancedFooter
             )
         }
     }
@@ -956,6 +990,12 @@ internal data class ReaderTipActions(
     val onOpenAdvancedTitle: () -> Unit
 )
 
+internal data class ReaderAdvancedEntry(
+    val id: String,
+    val name: String,
+    val active: Boolean
+)
+
 internal data class ReaderHighlightActions(
     val onToggle: (HighlightRule) -> Unit,
     val onDelete: (HighlightRule) -> Unit,
@@ -970,8 +1010,10 @@ internal fun ReaderHighlightRulesPanel(
     rules: List<HighlightRule>,
     sorting: Boolean,
     actions: ReaderHighlightActions,
+    onOpenManage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var rulesExpanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (sorting) {
             ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
@@ -996,6 +1038,13 @@ internal fun ReaderHighlightRulesPanel(
             }
         }
         ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+            ReaderCollapsibleHeader(
+                title = "高亮规则",
+                expanded = rulesExpanded,
+                style = style,
+                onClick = { rulesExpanded = !rulesExpanded }
+            )
+            if (!rulesExpanded) return@ReaderSectionCard
             if (rules.isEmpty()) {
                 Text(
                     text = stringResource(R.string.highlight_rule_empty),
@@ -1024,6 +1073,14 @@ internal fun ReaderHighlightRulesPanel(
                     }
                 }
             }
+        }
+        ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+            ReaderNavigationRow(
+                title = "管理高亮规则",
+                summary = stringResource(R.string.highlight_rule_manage_summary),
+                style = style,
+                onClick = onOpenManage
+            )
         }
     }
 }
@@ -1203,11 +1260,20 @@ private fun ReaderTypographySubPage(
     onOpenAdvancedTitle: () -> Unit,
     onOpenAdvancedHeader: () -> Unit,
     onOpenAdvancedFooter: () -> Unit,
+    advancedTitleEntries: List<ReaderAdvancedEntry>,
+    headerTipEntries: List<ReaderAdvancedEntry>,
+    footerTipEntries: List<ReaderAdvancedEntry>,
+    onApplyAdvancedTitle: (String) -> Unit,
+    onApplyAdvancedHeader: (String) -> Unit,
+    onApplyAdvancedFooter: (String) -> Unit,
 ) {
     // 标题样式 / 信息与颜色 / 页眉页脚边距：以前都是弹窗，现在默认折叠内嵌在这里
     var titleStyleExpanded by rememberSaveable { mutableStateOf(false) }
     var tipInfoExpanded by rememberSaveable { mutableStateOf(false) }
     var tipPaddingExpanded by rememberSaveable { mutableStateOf(false) }
+    var advancedTitleExpanded by rememberSaveable { mutableStateOf(false) }
+    var advancedHeaderExpanded by rememberSaveable { mutableStateOf(false) }
+    var advancedFooterExpanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (subTab) {
             1 -> {
@@ -1232,8 +1298,34 @@ private fun ReaderTypographySubPage(
                     )
                 }
                 ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
-                    ReaderNavigationRow(
+                    ReaderCollapsibleHeader(
                         title = "高级标题",
+                        expanded = advancedTitleExpanded,
+                        style = style,
+                        onClick = { advancedTitleExpanded = !advancedTitleExpanded }
+                    )
+                    if (!advancedTitleExpanded) return@ReaderSectionCard
+                    if (advancedTitleEntries.isEmpty()) {
+                        Text(
+                            text = "暂无高级标题模板",
+                            color = style.secondaryText,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                        )
+                    } else {
+                        advancedTitleEntries.forEach { entry ->
+                            ReaderNavigationRow(
+                                title = if (entry.active) "\u2713 ${entry.name}" else entry.name,
+                                summary = if (entry.active) "当前使用" else null,
+                                style = style,
+                                onClick = { onApplyAdvancedTitle(entry.id) }
+                            )
+                        }
+                    }
+                }
+                ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                    ReaderNavigationRow(
+                        title = "管理高级标题",
                         summary = "多级标题 / 图片 / 分段",
                         style = style,
                         onClick = onOpenAdvancedTitle
@@ -1288,14 +1380,68 @@ private fun ReaderTypographySubPage(
                     }
                 }
                 ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
-                    ReaderNavigationRow(
+                    ReaderCollapsibleHeader(
                         title = "高级页眉",
+                        expanded = advancedHeaderExpanded,
+                        style = style,
+                        onClick = { advancedHeaderExpanded = !advancedHeaderExpanded }
+                    )
+                    if (!advancedHeaderExpanded) return@ReaderSectionCard
+                    if (headerTipEntries.isEmpty()) {
+                        Text(
+                            text = "暂无高级页眉模板",
+                            color = style.secondaryText,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                        )
+                    } else {
+                        headerTipEntries.forEach { entry ->
+                            ReaderNavigationRow(
+                                title = if (entry.active) "\u2713 ${entry.name}" else entry.name,
+                                summary = if (entry.active) "当前使用" else null,
+                                style = style,
+                                onClick = { onApplyAdvancedHeader(entry.id) }
+                            )
+                        }
+                    }
+                }
+                ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                    ReaderNavigationRow(
+                        title = "管理高级页眉",
                         summary = "模板 / 图片 / 自定义图形",
                         style = style,
                         onClick = onOpenAdvancedHeader
                     )
-                    ReaderNavigationRow(
+                }
+                ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                    ReaderCollapsibleHeader(
                         title = "高级页脚",
+                        expanded = advancedFooterExpanded,
+                        style = style,
+                        onClick = { advancedFooterExpanded = !advancedFooterExpanded }
+                    )
+                    if (!advancedFooterExpanded) return@ReaderSectionCard
+                    if (footerTipEntries.isEmpty()) {
+                        Text(
+                            text = "暂无高级页脚模板",
+                            color = style.secondaryText,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                        )
+                    } else {
+                        footerTipEntries.forEach { entry ->
+                            ReaderNavigationRow(
+                                title = if (entry.active) "\u2713 ${entry.name}" else entry.name,
+                                summary = if (entry.active) "当前使用" else null,
+                                style = style,
+                                onClick = { onApplyAdvancedFooter(entry.id) }
+                            )
+                        }
+                    }
+                }
+                ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+                    ReaderNavigationRow(
+                        title = "管理高级页脚",
                         summary = "模板 / 图片 / 自定义图形",
                         style = style,
                         onClick = onOpenAdvancedFooter

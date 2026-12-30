@@ -125,11 +125,21 @@ object HighlightPackageParser {
             runCatching {
                 require(isRule(element)) { "缺少 keyword 或 styleType" }
                 val obj = element.asJsonObject
-                val keyword = obj.string("keyword")
                 val css = obj.string("styleCssText")
+                val rawKeyword = obj.string("keyword")
+                // Reeden 导出的正则末尾常带一个回车/换行（编辑器留下的），
+                // 它只会粘在最后一个分支上，导致 ASCII 引号分支几乎匹配不到。
+                val keyword = if (obj.bool("isRegex")) rawKeyword.trimEnd('\r', '\n') else rawKeyword
                 require(keyword.length <= 16384 && css.length <= 32768) { "表达式或样式过长" }
                 var warning = ""
-                val encodedImage = obj.string("backgroundImageData")
+                val imageId = Regex("""url\(\s*["']?([A-Za-z0-9_-]+)["']?\s*\)""")
+                    .find(css)?.groupValues?.getOrNull(1)
+                val images = obj.get("images")?.takeIf { it.isJsonObject }?.asJsonObject
+                val encodedImage = obj.string("backgroundImageData").ifBlank {
+                    imageId?.let { id ->
+                        images?.get(id)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+                    }.orEmpty()
+                }
                 val image = if (encodedImage.isNotBlank()) runCatching {
                     require(encodedImage.length <= MAX_IMAGE_BYTES * 2) { "背景图片过大" }
                     val compressed = Base64.getMimeDecoder().decode(encodedImage)

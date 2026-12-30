@@ -1,8 +1,11 @@
-package io.legado.app.help.book.highlight
+﻿package io.legado.app.help.book.highlight
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import io.legado.app.help.reader.ReaderAssetFormat
+import io.legado.app.help.reader.ReaderAssetPayload
+import io.legado.app.help.reader.ReaderAssetReferences
 
 /**
  * 兼容 legado_md3 的「高亮规则」JSON（裸数组，字段是 pattern / targetScope / textColor /
@@ -40,6 +43,7 @@ internal object HighlightMd3Rules {
     ): HighlightPackage {
         val warnings = arrayListOf<String>()
         val assets = LinkedHashMap<String, ByteArray>()
+        val readerAssets = LinkedHashMap<String, ReaderAssetPayload>()
         var imageDropped = 0
         var fontDropped = 0
         var glowDowngraded = 0
@@ -59,6 +63,12 @@ internal object HighlightMd3Rules {
                     // 荧光笔（7）没有对应实现：保留底色/字色，画线降级为无。
                     else -> { if (underlineMode == 7) glowDowngraded++; 0 }
                 }
+                // md3 的下划线颜色是独立字段，没有原生字段可落，转成 CSS 的 text-decoration-color；
+                // NativeHighlights 画原生画线时会优先读它，其次才退回文字颜色。
+                obj.argb("underlineColor")?.let { color ->
+                    val decl = "text-decoration-color:" + HighlightStyle.cssColor(color)
+                    css = if (css.isEmpty()) decl else "$css;$decl"
+                }
                 val bgImageName = obj.string("bgImage")
                 var assetId: String? = null
                 if (bgImageName.isNotBlank()) {
@@ -72,7 +82,33 @@ internal object HighlightMd3Rules {
                         imageDropped++
                     }
                 }
-                if (obj.string("fontPath").isNotBlank()) fontDropped++
+                // md3 的 fontPath 指向包里的字体文件。把字体作为阅读素材导入，并写进
+                // font-family，让 WebView 和原生画字都走同一个字体。
+                val fontName = obj.string("fontPath")
+                var importedFontId: String? = null
+                if (fontName.isNotBlank()) {
+                    val bytes = assetResolver?.invoke(fontName)
+                    val valid = bytes != null && bytes.size.toLong() <= ReaderAssetFormat.MAX_FILE_BYTES &&
+                        runCatching { ReaderAssetFormat.inspect(bytes).kind == "font" }.getOrDefault(false)
+                    if (valid && bytes != null) {
+                        val id = HighlightPackageParser.sha256(bytes)
+                        importedFontId = id
+                        readerAssets.putIfAbsent(
+                            id,
+                            ReaderAssetPayload(
+                                id = id,
+                                name = fontName.substringAfterLast('/').substringAfterLast('\\').take(256),
+                                bytes = bytes
+                            )
+                        )
+                    } else {
+                        fontDropped++
+                    }
+                }
+                importedFontId?.let { id ->
+                    val decl = "font-family:'" + ReaderAssetReferences.fontFamily(id) + "'"
+                    css = if (css.isEmpty()) decl else "$css;$decl"
+                }
                 require(css.length <= MAX_CSS) { "样式过长" }
                 HighlightRule(
                     name = obj.string("name").ifBlank { keyword.take(60) }.take(512),
@@ -130,12 +166,17 @@ internal object HighlightMd3Rules {
             warnings.add("$imageDropped 条规则带的是原设备上的背景图，导入后不可用；可在编辑页重新选图")
         }
         if (fontDropped > 0) {
-            warnings.add("$fontDropped 条规则带的是原设备上的字体文件，导入后不可用；将使用当前阅读字体")
+            warnings.add("$fontDropped 条规则引用的字体文件缺失或格式不支持，将使用当前阅读字体")
         }
         if (glowDowngraded > 0) {
             warnings.add("$glowDowngraded 条「荧光」规则没有对应实现，已降级为只保留字色/底色")
         }
-        return HighlightPackage(rules = rules, assets = assets, warnings = warnings)
+        return HighlightPackage(
+            rules = rules,
+            assets = assets,
+            warnings = warnings,
+            resources = readerAssets.values.toList()
+        )
     }
 
     private fun JsonObject.string(key: String, fallback: String = ""): String =
