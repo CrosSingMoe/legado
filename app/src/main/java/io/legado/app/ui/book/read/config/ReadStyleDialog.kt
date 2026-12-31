@@ -219,7 +219,6 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
 
     @Composable
     private fun ReadStyleContent() {
-        val templateOnly = ReadBook.usesPageTemplate()
         refreshTick
         LaunchedEffect(refreshTick) { loadAdvancedEntries() }
         ReaderBottomSheetFrame(maxHeightFraction = maxSheetHeightFraction) { style ->
@@ -229,9 +228,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
             ) {
                 Text(
                     text = stringResource(
-                        if (templateOnly) {
-                            R.string.reader_template_title
-                        } else if (ReadBookConfig.usingEpubLayout) {
+                        if (ReadBookConfig.usingEpubLayout) {
                             R.string.epub_layout_profile
                         } else {
                             R.string.native_layout_profile
@@ -242,37 +239,6 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
-                if (templateOnly) {
-                    // 模板只对 EPUB 引擎生效；这里保留「渲染方式」切换，切到 EPUB 后还能切回原生渲染
-                    ReaderSectionCard(
-                        style = style,
-                        title = stringResource(R.string.reader_render_mode)
-                    ) {
-                        ReaderSegmentedOptions(
-                            options = listOf(
-                                ReaderOption("native", stringResource(R.string.reader_render_mode_native)),
-                                ReaderOption("epub", stringResource(R.string.reader_render_mode_epub))
-                            ),
-                            selectedValue = "epub",
-                            style = style,
-                            pillStyle = true
-                        ) { value ->
-                            changeRenderMode(value == "epub")
-                        }
-                        Text(
-                            text = stringResource(R.string.reader_render_mode_hint),
-                            color = style.secondaryText,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
-                    ReaderTextAction(
-                        text = stringResource(R.string.reader_template_title),
-                        style = style,
-                        onClick = { showDialogFragment<ReaderTemplateDialog>() }
-                    )
-                    return@Column
-                }
                 ReaderStyleTabDock(
                     selectedIndex = activeTab,
                     style = style,

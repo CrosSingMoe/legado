@@ -180,3 +180,6 @@ cn.hutool.core.util.**{*;}
 # 发现页缓存模型（Gson 反射解析，字段泛型需要保留）
 -keep class io.legado.app.ui.main.explore.ModernDiscoverResultCache { *; }
 -keep class io.legado.app.ui.main.explore.DiscoverySuitePageSnapshot { *; }
+
+# 阅读菜单按钮布局（Gson 序列化到 SharedPreferences，字段名必须保留）
+-keep class io.legado.app.ui.book.read.ReadMenuButtonConfig$** { *; }

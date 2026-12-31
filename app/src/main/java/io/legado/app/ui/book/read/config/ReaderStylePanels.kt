@@ -178,19 +178,32 @@ internal fun ReaderSchemePanel(
                 modifier = Modifier.padding(top = 2.dp)
             )
         }
-        if (epubMode) {
-            ReaderSectionCard(
+        ReaderSectionCard(
+            style = style,
+            title = stringResource(
+                if (epubMode) R.string.reader_scheme_epub_title else R.string.reader_scheme_native_title
+            ),
+            contentPadding = PaddingValues(6.dp)
+        ) {
+            ReaderCollapsibleHeader(
+                title = "方案列表",
+                expanded = if (epubMode) epubExpanded else nativeExpanded,
                 style = style,
-                title = stringResource(R.string.reader_scheme_epub_title),
-                contentPadding = PaddingValues(6.dp)
-            ) {
-                ReaderCollapsibleHeader(
-                    title = "方案列表",
-                    expanded = epubExpanded,
-                    style = style,
-                    onClick = { epubExpanded = !epubExpanded }
-                )
-                if (epubExpanded) {
+                onClick = {
+                    if (epubMode) epubExpanded = !epubExpanded else nativeExpanded = !nativeExpanded
+                }
+            )
+            val expanded = if (epubMode) epubExpanded else nativeExpanded
+            if (!expanded) return@ReaderSectionCard
+            if (epubMode) {
+                if (epubTemplates.isEmpty()) {
+                    Text(
+                        text = "暂无加载模板",
+                        color = style.secondaryText,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
+                    )
+                } else {
                     epubTemplates.forEach { template ->
                         val active = template.id == selectedTemplateId
                         ReaderNavigationRow(
@@ -201,21 +214,7 @@ internal fun ReaderSchemePanel(
                         )
                     }
                 }
-            }
-            ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
-                ReaderNavigationRow(
-                    title = stringResource(R.string.reader_scheme_manage_epub),
-                    summary = null,
-                    style = style,
-                    onClick = onOpenEpubTemplates
-                )
-            }
-        } else {
-            ReaderSectionCard(
-                style = style,
-                title = stringResource(R.string.reader_scheme_native_title),
-                contentPadding = PaddingValues(6.dp)
-            ) {
+            } else {
                 if (nativeProfiles.isEmpty()) {
                     Text(
                         text = stringResource(R.string.reader_scheme_native_empty),
@@ -225,36 +224,30 @@ internal fun ReaderSchemePanel(
                     )
                 } else {
                     val activeName = ReadBookConfig.durConfig.name
-                    ReaderCollapsibleHeader(
-                        title = "方案列表",
-                        expanded = nativeExpanded,
-                        style = style,
-                        onClick = { nativeExpanded = !nativeExpanded }
-                    )
-                    if (nativeExpanded) {
-                        nativeProfiles.forEach { profile ->
-                            ReaderNavigationRow(
-                                title = profile.name.ifBlank { stringResource(R.string.text) },
-                                summary = if (profile.name == activeName) {
-                                    stringResource(R.string.reader_scheme_active)
-                                } else {
-                                    null
-                                },
-                                style = style,
-                                onClick = { onApplyNativeProfile(profile) }
-                            )
-                        }
+                    nativeProfiles.forEach { profile ->
+                        ReaderNavigationRow(
+                            title = profile.name.ifBlank { stringResource(R.string.text) },
+                            summary = if (profile.name == activeName) {
+                                stringResource(R.string.reader_scheme_active)
+                            } else {
+                                null
+                            },
+                            style = style,
+                            onClick = { onApplyNativeProfile(profile) }
+                        )
                     }
                 }
             }
-            ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
-                ReaderNavigationRow(
-                    title = stringResource(R.string.reader_scheme_manage_native),
-                    summary = null,
-                    style = style,
-                    onClick = onOpenLayoutProfile
-                )
-            }
+        }
+        ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
+            ReaderNavigationRow(
+                title = stringResource(
+                    if (epubMode) R.string.reader_scheme_manage_epub else R.string.reader_scheme_manage_native
+                ),
+                summary = null,
+                style = style,
+                onClick = if (epubMode) onOpenEpubTemplates else onOpenLayoutProfile
+            )
         }
     }
 }
