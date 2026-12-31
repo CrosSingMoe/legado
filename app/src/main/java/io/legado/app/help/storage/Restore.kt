@@ -152,6 +152,11 @@ object Restore {
 
     private suspend fun restore(path: String) {
         val aes = BackupAES()
+        // 旧版 ARC 备份里的绝对路径是旧包名（io.legado.app.Archive）的目录，
+        // 恢复前统一改写到 lyre 当前的 externalFiles，并清掉旧版字体/主题图等失效字段。
+        runCatching { LegacyArcBackupCompat.migrate(File(path)) }.onFailure {
+            AppLog.put("旧版 ARC 备份路径迁移失败\n${it.localizedMessage}", it)
+        }
         restoreBooks(path)
         fileToListT<Bookmark>(path, "bookmark.json")?.let {
             insertRestored(it) { items -> appDb.bookmarkDao.insert(*items) }
@@ -312,7 +317,10 @@ object Restore {
                             is Boolean -> edit.putBoolean(key, value)
                             is Long -> edit.putLong(key, value)
                             is Float -> edit.putFloat(key, value)
-                            is String -> edit.putString(key, value)
+                            is String -> edit.putString(key, LegacyArcBackupCompat.sanitizePrefValue(key, value))
+                            is Set<*> -> edit.putStringSet(
+                                key, value.mapNotNull { it?.toString() }.toSet()
+                            )
                         }
                     }
                 }

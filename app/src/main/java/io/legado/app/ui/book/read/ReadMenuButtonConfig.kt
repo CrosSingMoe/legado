@@ -1,6 +1,7 @@
-package io.legado.app.ui.book.read
+﻿package io.legado.app.ui.book.read
 
 import android.content.Context
+import com.google.gson.reflect.TypeToken
 import io.legado.app.constant.PreferKey
 import io.legado.app.utils.GSON
 import io.legado.app.utils.getPrefString
@@ -59,7 +60,7 @@ object ReadMenuButtonConfig {
     fun load(context: Context): ButtonLayout {
         val raw = context.getPrefString(PreferKey.readMenuButtonLayout).orEmpty()
         val parsed = if (raw.isBlank()) null else runCatching {
-            GSON.fromJson(raw, ButtonLayout::class.java)
+            GSON.fromJson<ButtonLayout>(raw, object : TypeToken<ButtonLayout>() {}.type)
         }.getOrNull()
         val layout = sanitize(parsed ?: defaultLayout())
         return when {

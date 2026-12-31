@@ -271,6 +271,10 @@
             android:exported="false"
             android:launchMode="standard" />
         <activity
+            android:name=".ui.book.highlight.HighlightLibraryActivity"
+            android:exported="false"
+            android:launchMode="standard" />
+        <activity
             android:name=".ui.book.read.config.HighlightRuleEditActivity"
             android:exported="false"
             android:launchMode="standard"
