@@ -50,7 +50,18 @@ data class EpubReaderTemplate(
         }
     }
 
-    internal fun toJsonObject(): JsonObject = json.toJsonTree(this).asJsonObject
+    internal fun toJsonObject(): JsonObject = JsonObject().apply {
+        addProperty("schemaVersion", schemaVersion)
+        addProperty("id", id)
+        addProperty("name", name)
+        addProperty("description", description)
+        addProperty("firstPageHtml", firstPageHtml)
+        addProperty("otherPageHtml", otherPageHtml)
+        addProperty("css", css)
+        addProperty("javascript", javascript)
+        addProperty("type", type)
+        addProperty("scrollHtml", scrollHtml)
+    }
     fun toJson(): String = json.toJson(toJsonObject())
 
     companion object {

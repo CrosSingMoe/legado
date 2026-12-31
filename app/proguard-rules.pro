@@ -183,3 +183,7 @@ cn.hutool.core.util.**{*;}
 
 # 阅读菜单按钮布局（Gson 序列化到 SharedPreferences，字段名必须保留）
 -keep class io.legado.app.ui.book.read.ReadMenuButtonConfig$** { *; }
+
+# EPUB 页面模板（Gson 序列化字段名必须保留，否则运行时脚本取不到 firstPageHtml）
+-keep class io.legado.app.model.localBook.epubcore.template.EpubReaderTemplate { *; }
+-keep class io.legado.app.model.localBook.epubcore.template.EpubReaderTemplateLibrary { *; }

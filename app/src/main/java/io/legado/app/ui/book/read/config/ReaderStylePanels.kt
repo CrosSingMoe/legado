@@ -60,6 +60,10 @@ import io.legado.app.help.book.highlight.HighlightRule
 import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
 import androidx.compose.runtime.remember
 import io.legado.app.help.config.EpubLoadingTemplate
+import io.legado.app.utils.postEvent
+import io.legado.app.model.localBook.epubcore.template.EpubReaderTemplateStore
+import io.legado.app.model.localBook.epubcore.template.EpubReaderTemplate
+import io.legado.app.constant.EventBus
 import io.legado.app.help.config.EpubLoadingTemplateStore
 import io.legado.app.help.config.LayoutProfile
 import io.legado.app.help.config.LayoutProfileStore
@@ -143,10 +147,21 @@ internal fun ReaderSchemePanel(
     onApplyEpubTemplate: (EpubLoadingTemplate) -> Unit,
     onOpenLayoutProfile: () -> Unit,
     onOpenEpubTemplates: () -> Unit,
+    onOpenPageTemplates: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val epubMode = ReadBookConfig.usingEpubLayout
+    val pageTemplateMode = epubMode && ReadBook.usesPageTemplate()
+    val pageTemplates = remember(tick) {
+        if (pageTemplateMode) runCatching { EpubReaderTemplateStore.list() }.getOrDefault(emptyList())
+        else emptyList()
+    }
+    val selectedPageTemplateId = remember(tick, pageTemplateMode) {
+        if (pageTemplateMode) {
+            ReadBookConfig.config.readerTemplateId.ifEmpty { EpubReaderTemplateStore.defaultId }
+        } else ""
+    }
     var nativeExpanded by rememberSaveable { mutableStateOf(false) }
     var epubExpanded by rememberSaveable { mutableStateOf(false) }
     val nativeProfiles = remember(tick) {
@@ -181,7 +196,11 @@ internal fun ReaderSchemePanel(
         ReaderSectionCard(
             style = style,
             title = stringResource(
-                if (epubMode) R.string.reader_scheme_epub_title else R.string.reader_scheme_native_title
+                when {
+                    pageTemplateMode -> R.string.reader_template_title
+                    epubMode -> R.string.reader_scheme_epub_title
+                    else -> R.string.reader_scheme_native_title
+                }
             ),
             contentPadding = PaddingValues(6.dp)
         ) {
@@ -195,7 +214,31 @@ internal fun ReaderSchemePanel(
             )
             val expanded = if (epubMode) epubExpanded else nativeExpanded
             if (!expanded) return@ReaderSectionCard
-            if (epubMode) {
+            if (pageTemplateMode) {
+                if (pageTemplates.isEmpty()) {
+                    Text(
+                        text = "暂无阅读模板",
+                        color = style.secondaryText,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
+                    )
+                } else {
+                    pageTemplates.forEach { template ->
+                        val active = template.id == selectedPageTemplateId
+                        ReaderNavigationRow(
+                            title = if (active) "\u2713 ${template.name}" else template.name,
+                            summary = template.description.ifBlank { null },
+                            style = style,
+                            onClick = {
+                                runCatching {
+                                    EpubReaderTemplateStore.saveSelection(template.id)
+                                    postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
+                                }
+                            }
+                        )
+                    }
+                }
+            } else if (epubMode) {
                 if (epubTemplates.isEmpty()) {
                     Text(
                         text = "暂无加载模板",
@@ -241,12 +284,18 @@ internal fun ReaderSchemePanel(
         }
         ReaderSectionCard(style = style, title = null, contentPadding = PaddingValues(6.dp)) {
             ReaderNavigationRow(
-                title = stringResource(
-                    if (epubMode) R.string.reader_scheme_manage_epub else R.string.reader_scheme_manage_native
-                ),
+                title = when {
+                    pageTemplateMode -> "管理阅读模板"
+                    epubMode -> stringResource(R.string.reader_scheme_manage_epub)
+                    else -> stringResource(R.string.reader_scheme_manage_native)
+                },
                 summary = null,
                 style = style,
-                onClick = if (epubMode) onOpenEpubTemplates else onOpenLayoutProfile
+                onClick = when {
+                    pageTemplateMode -> onOpenPageTemplates
+                    epubMode -> onOpenEpubTemplates
+                    else -> onOpenLayoutProfile
+                }
             )
         }
     }
