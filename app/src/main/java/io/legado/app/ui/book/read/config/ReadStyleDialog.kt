@@ -266,7 +266,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                                 openExternal(EpubLoadingTemplateManageActivity::class.java)
                             },
                             onOpenPageTemplates = {
-                                showDialogFragment<ReaderTemplateDialog>()
+                                openExternal(EpubLoadingTemplateManageActivity::class.java)
                             }
                         )
 
