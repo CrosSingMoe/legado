@@ -2382,11 +2382,15 @@ class MainActivity : VMBaseActivity<MainRootBinding, MainViewModel>(),
 
     private fun applyMergedDiscoveryIcon() {
         binding.run {
-        if (!isDiscoveryRssMerged()) return@run
-        val key = if (resolveDiscoveryNavTarget() == idRss) "rss" else "discovery"
-        NavigationBarIconConfig.currentMenuDrawable(this@MainActivity, key)?.let { icon ->
-            bottomNavigationView.menu.findItem(R.id.menu_discovery)?.icon = icon
-        }
+            if (!isDiscoveryRssMerged()) return@run
+            val menu = bottomNavigationView.menu
+            val position = (0 until menu.size()).firstOrNull {
+                menu.getItem(it).itemId == R.id.menu_discovery
+            } ?: return@run
+            val key = if (resolveDiscoveryNavTarget() == idRss) "rss" else "discovery"
+            NavigationBarIconConfig.currentMenuDrawableAt(this@MainActivity, position, key)?.let { icon ->
+                menu.findItem(R.id.menu_discovery)?.icon = icon
+            }
         }
     }
 

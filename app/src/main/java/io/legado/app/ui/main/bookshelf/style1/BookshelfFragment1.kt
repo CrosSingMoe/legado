@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -113,6 +114,10 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
 
     private var headerTitle by mutableStateOf("")
     private var headerCount by mutableStateOf(0)
+    /** 顶栏分组标签栏当前选中的分组 */
+    private var headerSelectedGroupId by mutableStateOf<Long?>(null)
+    /** 首页顶栏样式：0 点击标题选分组 / 1 分组标签栏（左右滑动切换） */
+    private var homeTopBarStyle by mutableIntStateOf(AppConfig.bookshelfHomeTopBarStyle)
     private var filter by mutableStateOf(BookshelfFilter())
     private var showFilterSheet by mutableStateOf(false)
     private var filterCounts by mutableStateOf(BookshelfFilterCounts())
@@ -122,6 +127,12 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
     private var allGroups by mutableStateOf<List<BookGroup>>(emptyList())
 
     override val groupId: Long get() = selectedGroup?.groupId ?: 0
+
+    override val showBookshelfFilterMenu: Boolean get() = true
+
+    override fun onBookshelfFilterMenuClick() {
+        showFilterSheet = true
+    }
 
     override val books: List<Book>
         get() {
@@ -151,7 +162,9 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
                 override fun onPageSelected(position: Int) {
                     if (position !in bookGroups.indices) return
                     currentGroupIndex = position
+                    AppConfig.saveTabPosition = position
                     val group = bookGroups[position]
+                    headerSelectedGroupId = group.groupId
                     fragmentMap[group.groupId]?.setFilter(filter)
                     updateHeaderTitle()
                     refreshHeaderCounts()
@@ -196,6 +209,13 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
                 },
                 onMoreClick = {
                     showModernBookshelfMenu(composeBookshelfHeader)
+                },
+                showGroupTabs = homeTopBarStyle == 1,
+                groupTabs = allGroups.filter { it.show },
+                selectedGroupId = headerSelectedGroupId,
+                onGroupSelect = { group ->
+                    showFilterSheet = false
+                    switchToGroupId(group.groupId)
                 }
             )
             if (showFilterSheet) {
@@ -237,6 +257,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
     override fun onResume() {
         super.onResume()
         viewPagerBookshelf.swipeEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
+        homeTopBarStyle = AppConfig.bookshelfHomeTopBarStyle
     }
 
     // ---------------- 筛选 / 计数 ----------------
@@ -310,11 +331,22 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
         }
     }
 
-    /** 读全部分组（`show` 那个 LiveData 只给有书的，面板要能看到默认分类） */
+    /** 读全部分组；顶栏标签和 ViewPager 页签用同一份可见分组（`show`），空分组也能切过去 */
     private fun loadAllGroups() {
         lifecycleScope.launch(IO) {
             val groups = appDb.bookGroupDao.all
-            withContext(Dispatchers.Main) { allGroups = groups }
+            withContext(Dispatchers.Main) {
+                allGroups = groups
+                val visible = groups.filter { it.show }
+                if (visible != bookGroups) {
+                    bookGroups.clear()
+                    bookGroups.addAll(visible)
+                    adapter.notifyDataSetChanged()
+                    selectSavedGroup()
+                } else {
+                    updateHeaderTitle()
+                }
+            }
         }
     }
 
@@ -324,11 +356,6 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
     override fun upGroup(data: List<BookGroup>) {
         if (data.isEmpty()) {
             appDb.bookGroupDao.enableGroup(BookGroup.IdAll)
-        } else if (data != bookGroups) {
-            bookGroups.clear()
-            bookGroups.addAll(data)
-            adapter.notifyDataSetChanged()
-            selectSavedGroup()
         }
         loadAllGroups()
         updateHeaderTitle()
@@ -365,6 +392,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
     }
 
     private fun updateHeaderTitle() {
+        headerSelectedGroupId = selectedGroup?.groupId
         headerTitle = activeFilterTitle()
             ?: selectedGroup?.groupName
             ?: getString(R.string.bookshelf)
@@ -392,6 +420,16 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
             switchToGroup(index)
         } else {
             toastOnUi("这个分类下还没有书")
+        }
+    }
+
+    /** 左右滑动内容区时切到相邻分组（Compose 内容吞掉横向手势后由 BooksFragment 回调） */
+    fun switchToAdjacentGroup(step: Int) {
+        if (bookGroups.isEmpty()) return
+        val target = (viewPagerBookshelf.currentItem + step)
+            .coerceIn(0, bookGroups.lastIndex)
+        if (target != viewPagerBookshelf.currentItem) {
+            switchToGroup(target)
         }
     }
 
@@ -441,6 +479,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
     override fun observeLiveBus() {
         super.observeLiveBus()
         observeEvent<String>(EventBus.BOOKSHELF_REFRESH) {
+            homeTopBarStyle = AppConfig.bookshelfHomeTopBarStyle
             refreshHeaderCounts()
         }
         observeEvent<String>(EventBus.BOOKSHELF_STRUCTURE_CHANGED) {

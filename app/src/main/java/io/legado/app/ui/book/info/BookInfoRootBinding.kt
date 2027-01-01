@@ -276,6 +276,10 @@ class BookInfoRootBinding(val context: Context) : ViewBinding {
         val groupRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(ctx, 8) }
         }
         groupRow.addView(iconView(ctx, R.drawable.ic_groups, R.string.read_dur_progress))
         tvGroup = TextView(ctx).apply {

@@ -67,6 +67,9 @@
     <string name="bookshelf_grid_fixed_columns">固定列数</string>
     <string name="bookshelf_grid_immersive">沉浸网格</string>
     <string name="bookshelf_header_style">顶部书架</string>
+    <string name="bookshelf_home_top_bar">首页顶栏</string>
+    <string name="bookshelf_home_top_bar_click">点击分组</string>
+    <string name="bookshelf_home_top_bar_swipe">滑动分组</string>
     <string name="bookshelf_book_card">书籍卡片</string>
     <string name="bookshelf_header_hidden">关闭</string>
     <string name="bookshelf_header_cover">立体书封</string>
@@ -119,7 +122,7 @@
         \u3000\u3000这是一款使用 Kotlin 全新开发的开源的阅读软件，欢迎您的加入。
     </string>
     <string name="app_share_description">
-        阅读 3.0 下载地址：\nhttps://gitee.com/zziji/legado/releases\nGitHub 备用：\nhttps://github.com/Rimchars/legado/releases
+        legado lyre 下载地址：\nhttps://github.com/CrosSingMoe/legado/releases\nGitHub 备用：\nhttps://github.com/CrosSingMoe/legado/releases
     </string>
     <string name="version_name">版本 %s</string>
     <string name="pt_background_verification">后台校验书源</string>
@@ -932,6 +935,7 @@
     <string name="read_record_goal_target_progress">今日目标 %1$s / %2$s</string>
     <string name="read_goal_widget_description">阅读目标卡片</string>
     <string name="read_record_open_book_info">进入书籍详情</string>
+    <string name="open_detail_short">进入详情</string>
     <string name="read_record_delete_entry">删除这条记录</string>
     <string name="local_tts">本地 TTS</string>
     <string name="thread_count">线程数</string>
@@ -1705,7 +1709,7 @@
     <string name="discover_group_other">其他</string>
     <string name="ai_view_log">查看日志</string>
     <string name="change_book_source_action">更换书源</string>
-    <string name="ai_import_default_skill">安装默认 阅读Archive Skill</string>
+    <string name="ai_import_default_skill">安装默认 legado lyre Skill</string>
     <string name="ai_import_default_skill_summary">从 DandanLLab/legadoSkill 下载真实 SKILL.md</string>
     <string name="ai_skill_prompt">管理 Skill</string>
     <string name="ai_skill_prompt_hint">粘贴 SKILL.md 内容</string>
@@ -2119,11 +2123,11 @@ bookUrl：%7$s
     <string name="video_setting">&#35270;&#39057;&#35774;&#32622;</string>
     <string name="video_setting_summary">&#33258;&#21160;&#25773;&#25918;&#12289;&#20840;&#23631;&#25773;&#25918;&#31561;&#37197;&#32622;</string>
     <string name="history">&#21382;&#21490;&#35760;&#24405;</string>
-    <string name="app_name_sigma">&#38405;&#35835;Archive</string>
-    <string name="about_description_sigma">\u3000\u3000&#38405;&#35835;Archive &#22522;&#20110; Legado &#25345;&#32493;&#23450;&#21046;&#65292;&#19987;&#27880;&#38405;&#35835;&#20307;&#39564;&#12289;&#20070;&#28304;&#24037;&#20855;&#19982; AI &#36741;&#21161;&#33021;&#21147;&#12290;</string>
-    <string name="contributors_summary_sigma">当前维护仓库：Rimchars/legado，详情请在 GitHub 中查看</string>
+    <string name="app_name_sigma">legado lyre</string>
+    <string name="about_description_sigma">\u3000\u3000legado lyre &#22522;&#20110; Legado &#25345;&#32493;&#23450;&#21046;&#65292;&#19987;&#27880;&#38405;&#35835;&#20307;&#39564;&#12289;&#20070;&#28304;&#24037;&#20855;&#19982; AI &#36741;&#21161;&#33021;&#21147;&#12290;</string>
+    <string name="contributors_summary_sigma">当前维护仓库：CrosSingMoe/legado，详情请在 GitHub 中查看</string>
     <string name="app_share_description_sigma">
-        阅读Archive 下载地址：\nhttps://gitee.com/zziji/legado/releases\nGitHub 备用：\nhttps://github.com/Rimchars/legado/releases
+        legado lyre 下载地址：\nhttps://github.com/CrosSingMoe/legado/releases\nGitHub 备用：\nhttps://github.com/CrosSingMoe/legado/releases
     </string>
     <string name="non_printable_set">&#19981;&#21487;&#35270;&#23383;&#31526;&#35774;&#23450;</string>
     <string name="whitespace_leading">&#34892;&#39318;</string>
@@ -2497,6 +2501,16 @@ bookUrl：%7$s
     <string name="highlight_edit_note">编辑批注</string>
     <string name="highlight_change_color">换颜色</string>
     <string name="layout_profile_manage">排版方案</string>
+    <string name="layout_profile_import">导入</string>
+    <string name="layout_profile_imported">已导入排版方案</string>
+    <string name="layout_profile_applied">已应用排版方案</string>
+    <string name="layout_profile_edit">编辑排版方案</string>
+    <string name="layout_profile_rename">重命名</string>
+    <string name="layout_profile_active">使用中</string>
+    <string name="layout_profile_empty">还没有排版方案，可通过菜单导入</string>
+    <string name="layout_profile_delete_confirm">确定删除排版方案“%s”吗？</string>
+    <string name="layout_profile_bind">绑定的排版方案</string>
+    <string name="layout_profile_bind_none">无</string>
     <string name="layout_profile_manage_summary">管理排版方案，可分别设置原生排版与 EPUB 渲染</string>
     <string name="welcome_config_summary">设置启动页图片、显示时长与文字</string>
     <string name="highlight_rule_manage_title">高亮规则</string>
@@ -2528,4 +2542,5 @@ bookUrl：%7$s
     <string name="read_style_section_text">文字与段落</string>
     <string name="reader_style_preset_hint">长按预设可编辑配色、背景与导入导出</string>
     <string name="layout_profile_imported_to_preset">已导入排版并加入阅读预设</string>
+    <string name="related_books">关联书籍</string>
 </resources>

@@ -4,6 +4,7 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.ReadRecordShow
+import com.google.gson.JsonParser
 import io.legado.app.utils.GSON
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.putPrefString
@@ -68,7 +69,35 @@ object ReadRecordWidgetStore {
     fun loadRecentSnapshots(): List<ReadRecentVisualSnapshot> {
         val raw = appCtx.getPrefString(PreferKey.readRecordRecentSnapshots).orEmpty()
         if (raw.isBlank()) return emptyList()
-        return GSON.fromJsonArray<ReadRecentVisualSnapshot>(raw).getOrDefault(emptyList())
+        // 手动解析，避免 R8 改字段名后 Gson 产出 null 字段（identityKey/sameBook 里 name.trim() 会 NPE）。
+        // 同时兼容标准字段名和 R8 混淆后的 a/b/c/d/e/f。
+        val root = runCatching { JsonParser.parseString(raw) }.getOrNull() ?: return emptyList()
+        if (!root.isJsonArray) return emptyList()
+        return root.asJsonArray.mapNotNull { element ->
+            if (!element.isJsonObject) return@mapNotNull null
+            val obj = element.asJsonObject
+            fun str(vararg keys: String): String = keys.firstNotNullOfOrNull { key ->
+                obj.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+            }.orEmpty()
+            fun nullableStr(vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
+                obj.get(key)?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
+            }
+            fun long(key1: String, key2: String): Long {
+                val value = obj.get(key1) ?: obj.get(key2) ?: return 0L
+                return runCatching { value.asLong }.getOrDefault(0L)
+            }
+            val bookUrl = str("bookUrl", "a")
+            val name = str("name", "b")
+            if (bookUrl.isBlank() && name.isBlank()) return@mapNotNull null
+            ReadRecentVisualSnapshot(
+                bookUrl = bookUrl,
+                name = name,
+                author = str("author", "c"),
+                coverUrl = nullableStr("coverUrl", "d"),
+                customCoverUrl = nullableStr("customCoverUrl", "e"),
+                lastRead = long("lastRead", "f")
+            )
+        }
     }
 
     private fun saveRecentSnapshots(items: List<ReadRecentVisualSnapshot>) {
@@ -153,20 +182,20 @@ object ReadRecordWidgetStore {
         .flatMap { appDb.bookDao.getLatestDisplayInfosByNames(it) }
 
     private fun ReadRecentVisualSnapshot.identityKey(): String {
-        val normalizedName = name.trim()
-        val normalizedAuthor = author.trim()
+        val normalizedName = name.orEmpty().trim()
+        val normalizedAuthor = author.orEmpty().trim()
         return if (normalizedName.isNotEmpty()) {
             "$normalizedName\n$normalizedAuthor"
         } else {
-            bookUrl
+            bookUrl.orEmpty()
         }
     }
 
     private fun ReadRecentVisualSnapshot.sameBook(name: String, author: String?): Boolean {
-        val normalizedName = name.trim()
+        val normalizedName = name.orEmpty().trim()
         if (normalizedName.isEmpty()) return false
-        return this.name.trim() == normalizedName &&
-            this.author.trim() == author.orEmpty().trim()
+        return this.name.orEmpty().trim() == normalizedName &&
+            this.author.orEmpty().trim() == author.orEmpty().trim()
     }
 
     private fun updateAllWidgets() {

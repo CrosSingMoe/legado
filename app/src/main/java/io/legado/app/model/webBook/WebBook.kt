@@ -189,6 +189,68 @@ object WebBook {
     }
 
     /**
+     * 发现页/关联书籍：返回最终解析后的 URL 和书籍列表，便于「更多」跳转。
+     */
+    suspend fun exploreBookWithResolvedUrl(
+        bookSource: BookSource,
+        url: String,
+        page: Int? = 1,
+        webViewPoolScope: WebViewPool.Scope = WebViewPool.Scope.GLOBAL,
+    ): Pair<String, ArrayList<SearchBook>> {
+        if (bookSource.isJsSource()) {
+            return url to JsSourceBook.exploreAwait(bookSource, url, page)
+        }
+        val ruleData = RuleData()
+        val sourceUrl = bookSource.bookSourceUrl
+        val exploreInfoMap = exploreInfoMapList[sourceUrl]
+        val analyzeUrl = AnalyzeUrl(
+            mUrl = url,
+            page = page,
+            baseUrl = sourceUrl,
+            source = bookSource,
+            ruleData = ruleData,
+            coroutineContext = currentCoroutineContext(),
+            infoMap = exploreInfoMap,
+            webViewPoolScope = webViewPoolScope
+        )
+        val checkJs = bookSource.loginCheckJs
+        val res = kotlin.runCatching {
+            analyzeUrl.getStrResponseAwait().let {
+                if (!checkJs.isNullOrBlank()) {
+                    analyzeUrl.evalJS(checkJs, it) as StrResponse
+                } else {
+                    it
+                }
+            }
+        }.getOrElse { throwable ->
+            if (!checkJs.isNullOrBlank()) {
+                val errResponse = analyzeUrl.getErrStrResponse(throwable)
+                try {
+                    (analyzeUrl.evalJS(checkJs, errResponse) as StrResponse).also {
+                        if (it.code() == 500) {
+                            throw throwable
+                        }
+                    }
+                } catch (_: Throwable) {
+                    throw throwable
+                }
+            } else {
+                throw throwable
+            }
+        }
+        checkRedirect(bookSource, res)
+        val books = BookList.analyzeBookList(
+            bookSource = bookSource,
+            ruleData = ruleData,
+            analyzeUrl = analyzeUrl,
+            baseUrl = res.url,
+            body = res.body,
+            isSearch = false
+        )
+        return res.url to books
+    }
+
+    /**
      * 书籍信息
      */
     fun getBookInfo(

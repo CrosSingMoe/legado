@@ -14,6 +14,8 @@ import io.legado.app.help.LauncherIconHelp
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.AdvancedTipSlot
 import io.legado.app.help.config.EpubLoadingTemplateStore
+import io.legado.app.help.config.ReadBookConfig
+import io.legado.app.model.localBook.epubcore.template.EpubReaderTemplateStore
 import io.legado.app.ui.book.read.config.HighlightRuleManageActivity
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.ui.config.compose.ComposeSettingFragment
@@ -25,6 +27,7 @@ import io.legado.app.ui.config.compose.SettingSectionSpec
 import io.legado.app.ui.config.compose.SettingSwitchSpec
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.postEvent
+import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 
 class ThemeConfigFragment : ComposeSettingFragment(), MenuProvider {
@@ -109,6 +112,13 @@ class ThemeConfigFragment : ComposeSettingFragment(), MenuProvider {
                             onClick = { startActivity<ThemeManageActivity>() }
                         ),
                         SettingActionSpec(
+                            key = "shelf_header_collection_manage",
+                            title = "书架轮播图设置",
+                            summary = "管理书架轮播图的日间和夜间样式",
+                            searchKeys = listOf("书架轮播图", "轮播图", "头图", "图集", "横幅"),
+                            onClick = { startActivity<ShelfHeaderManageActivity>() }
+                        ),
+                        SettingActionSpec(
                             key = KEY_NAVIGATION_BAR_MANAGE,
                             title = getString(R.string.navigation_bar_manage),
                             summary = getString(R.string.navigation_bar_manage_summary),
@@ -162,6 +172,18 @@ class ThemeConfigFragment : ComposeSettingFragment(), MenuProvider {
                                 EpubLoadingTemplateStore.selected(requireContext()).name),
                             searchKeys = listOf("EPUB", "正文加载", "加载模板", "加载画面"),
                             onClick = { startActivity<EpubLoadingTemplateManageActivity>() }
+                        ),
+                        SettingActionSpec(
+                            key = "epub_reader_templates",
+                            title = getString(R.string.epub_reader_templates),
+                            summary = runCatching {
+                                val id = ReadBookConfig.epubReaderTemplateId.ifEmpty { EpubReaderTemplateStore.defaultId }
+                                val name = EpubReaderTemplateStore.resolve(id)?.name
+                                    ?: getString(R.string.epub_reader_default)
+                                getString(R.string.epub_reader_selected, name)
+                            }.getOrElse { getString(R.string.epub_reader_templates_summary) },
+                            searchKeys = listOf("EPUB", "渲染模板", "页面模板", "阅读模板"),
+                            onClick = { startActivity<EpubReaderTemplateManageActivity>() }
                         ),
                         SettingActionSpec(
                             key = KEY_SHARE_NOTE_TEMPLATE_MANAGE,

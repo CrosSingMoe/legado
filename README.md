@@ -73,6 +73,7 @@ legado lyre 是站在前辈们肩膀上的改版，感谢上游与同人改版�
 - [gedoor/legado](https://github.com/gedoor/legado) — 最初的 Legado
 - [Luoyacheng/legado](https://github.com/Luoyacheng/legado) — 阅读 Archive（ARC）的直接上游
 - [Rimchars/legado](https://github.com/Rimchars/legado) — legado-Arc，lyre 的起点
+- [LLLLHO/legado-yu](https://github.com/LLLLHO/legado-yu) — 书架顶部布局（书封 / 书脊 / 轮播图）与书架轮播图图集管理参考
 - legado-E、legado-ng、legado-T、legado-md3 等改版的作者们 — 高亮规则、JS 单文件书源、主题/排版/导入兼容等思路与代码参考
 - 以及所有书源、主题、排版包作者与测试反馈的朋友们
 

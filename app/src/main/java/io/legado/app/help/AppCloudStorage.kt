@@ -37,6 +37,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import splitties.init.appCtx
 import java.io.File
+import java.util.UUID
 
 object AppCloudStorage {
 
@@ -86,14 +87,20 @@ object AppCloudStorage {
     }
 
     suspend fun restore(name: String) {
-        val location = findBackupLocation(name)
-        if (location != null && type == CloudStorageType.S3) {
-            s3Backend.downloadTo(location.containerId, name, File(Backup.zipFilePath), true)
-        } else {
-            storage(S3ContainerScope.MAIN_BACKUP).downloadTo(name, File(Backup.zipFilePath), true)
+        // 用唯一临时文件，避免和正在进行的备份/另一次恢复互相覆盖。
+        val tempZip = File(appCtx.cacheDir, "restore_${UUID.randomUUID()}.zip")
+        try {
+            val location = findBackupLocation(name)
+            if (location != null && type == CloudStorageType.S3) {
+                s3Backend.downloadTo(location.containerId, name, tempZip, true)
+            } else {
+                storage(S3ContainerScope.MAIN_BACKUP).downloadTo(name, tempZip, true)
+            }
+            BackupArchiveExtractor.extract(tempZip, File(Backup.backupPath))
+            Restore.restoreLocked(Backup.backupPath)
+        } finally {
+            tempZip.delete()
         }
-        BackupArchiveExtractor.extract(File(Backup.zipFilePath), File(Backup.backupPath))
-        Restore.restoreLocked(Backup.backupPath)
     }
 
     suspend fun hasBackup(name: String): Boolean {

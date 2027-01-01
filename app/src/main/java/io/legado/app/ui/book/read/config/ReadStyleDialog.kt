@@ -1,4 +1,4 @@
-﻿package io.legado.app.ui.book.read.config
+package io.legado.app.ui.book.read.config
 
 import android.content.DialogInterface
 import android.content.Intent
@@ -265,8 +265,8 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                             onOpenEpubTemplates = {
                                 openExternal(EpubLoadingTemplateManageActivity::class.java)
                             },
-                            onOpenPageTemplates = {
-                                openExternal(EpubLoadingTemplateManageActivity::class.java)
+                            onOpenReaderTemplates = {
+                                openExternal(io.legado.app.ui.config.EpubReaderTemplateManageActivity::class.java)
                             }
                         )
 

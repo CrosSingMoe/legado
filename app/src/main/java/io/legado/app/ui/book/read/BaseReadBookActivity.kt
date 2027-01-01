@@ -130,13 +130,11 @@ abstract class BaseReadBookActivity :
     }
 
     fun showPaddingConfig() {
-        if (ReadBook.usesPageTemplate()) showDialogFragment<ReaderTemplateDialog>()
-        else showDialogFragment<PaddingConfigDialog>()
+        showDialogFragment<PaddingConfigDialog>()
     }
 
     fun showBgTextConfig() {
-        if (ReadBook.usesPageTemplate()) showDialogFragment<ReaderTemplateDialog>()
-        else showDialogFragment<BgTextConfigDialog>()
+        showDialogFragment<BgTextConfigDialog>()
     }
 
     fun showClickRegionalConfig() {

@@ -42,7 +42,6 @@ import io.legado.app.help.config.ComponentRef
 import io.legado.app.help.config.KitBinding
 import io.legado.app.help.config.LayoutProfile
 import io.legado.app.help.config.LayoutProfileStore
-import io.legado.app.help.config.MainLayoutPresetConfig
 import io.legado.app.help.config.StoredAppearanceKit
 import io.legado.app.help.config.SplashProfile
 import io.legado.app.help.config.SplashProfileStore
@@ -53,7 +52,6 @@ import io.legado.app.ui.widget.compose.appSettingPanelBackground
 import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
-import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.launch
 
@@ -88,10 +86,8 @@ class AppearanceKitEditActivity : BaseActivity<ActivityThemeManageBinding>() {
                         onKitChange = { kitState = it },
                         onSave = ::saveKit,
                         onDelete = ::confirmDeleteKit,
-                        onSelectPreset = ::showPresetSelector,
                         onSelect = ::showSelector,
                         onSelectLayoutProfile = ::showLayoutProfileSelector,
-                        onOpenWelcome = ::openWelcomeConfig,
                         splashProfiles = splashProfiles,
                         onSelectSplashProfile = ::showSplashProfileSelector
                     )
@@ -128,12 +124,6 @@ class AppearanceKitEditActivity : BaseActivity<ActivityThemeManageBinding>() {
                 onSelected(if (index <= 0) null else splashProfiles.getOrNull(index - 1)?.id)
             }
         )
-    }
-
-    private fun openWelcomeConfig() {
-        startActivity<ConfigActivity> {
-            putExtra("configTag", ConfigTag.WELCOME_CONFIG)
-        }
     }
 
     private fun showLayoutProfileSelector(current: String?, onSelected: (String?) -> Unit) {        val labels = listOf("不绑定") + layoutProfiles.map { it.name.ifBlank { it.id } }
@@ -190,22 +180,6 @@ class AppearanceKitEditActivity : BaseActivity<ActivityThemeManageBinding>() {
         }
     }
 
-    private fun showPresetSelector(current: String?, onSelected: (String?) -> Unit) {
-        val values = listOf(
-            null,
-            MainLayoutPresetConfig.PRESET_DEFAULT,
-            MainLayoutPresetConfig.PRESET_REGULAR,
-            MainLayoutPresetConfig.PRESET_SIDEBAR
-        )
-        val labels = listOf("默认缺省: 常规", "悬浮", "常规", "侧栏")
-        showComposeChoiceListDialog(
-            title = "导航样式",
-            labels = labels,
-            selectedIndex = values.indexOf(current).takeIf { it >= 0 } ?: 0,
-            onSelected = { index -> onSelected(values.getOrNull(index)) }
-        )
-    }
-
     private fun showSelector(
         title: String,
         current: ComponentRef?,
@@ -240,10 +214,8 @@ private fun AppearanceKitEditScreen(
     onKitChange: (StoredAppearanceKit) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
-    onSelectPreset: (String?, (String?) -> Unit) -> Unit,
     layoutProfiles: List<LayoutProfile>,
     onSelectLayoutProfile: (String?, (String?) -> Unit) -> Unit,
-    onOpenWelcome: () -> Unit,
     splashProfiles: List<SplashProfile>,
     onSelectSplashProfile: (String?, (String?) -> Unit) -> Unit,
     onSelect: (
@@ -275,14 +247,7 @@ private fun AppearanceKitEditScreen(
                     label = { Text("名称") },
                     singleLine = true
                 )
-                PresetRow(kit.binding.preset, palette) {
-                    onSelectPreset(kit.binding.preset) { preset ->
-                        onKitChange(kit.copy(binding = kit.binding.copy(preset = preset)))
-                    }
-                }
             }
-            Spacer(Modifier.height(14.dp))
-            PreviewPanel(kit, palette)
             Spacer(Modifier.height(14.dp))
             AppSettingSectionTitle(title = "启动页面", palette = palette)
             SettingPanel(palette = palette) {
@@ -293,7 +258,6 @@ private fun AppearanceKitEditScreen(
                         onKitChange(kit.copy(binding = kit.binding.copy(splashProfileId = id)))
                     }
                 }
-                SettingChoiceRow("启动页面设置", "点击进入", palette) { onOpenWelcome() }
             }
             Spacer(Modifier.height(14.dp))
             AppSettingSectionTitle(title = "绑定排版包", palette = palette)
@@ -319,27 +283,6 @@ private fun AppearanceKitEditScreen(
             Spacer(Modifier.height(10.dp))
             DeleteButton(palette, onDelete)
         }
-    }
-}
-
-@Composable
-private fun PreviewPanel(kit: StoredAppearanceKit, palette: AppSettingPalette) {
-    AppSettingSectionTitle(title = "预览", palette = palette)
-    SettingPanel(palette = palette, asCard = true) {
-        Text(
-            text = kit.name.ifBlank { "应用主题" },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            color = palette.primaryText
-        )
-        Text(
-            text = kit.toAppearanceKit().summary,
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 12.dp),
-            color = palette.secondaryText,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -405,17 +348,6 @@ private fun DeleteButton(palette: AppSettingPalette, onClick: () -> Unit) {
         color = palette.danger,
         textAlign = TextAlign.Center
     )
-}
-
-@Composable
-private fun PresetRow(current: String?, palette: AppSettingPalette, onClick: () -> Unit) {
-    val label = when (current) {
-        MainLayoutPresetConfig.PRESET_DEFAULT -> "悬浮"
-        MainLayoutPresetConfig.PRESET_REGULAR -> "常规"
-        MainLayoutPresetConfig.PRESET_SIDEBAR -> "侧栏"
-        else -> "默认缺省: 常规"
-    }
-    SettingChoiceRow("导航样式", label, palette, onClick)
 }
 
 @Composable

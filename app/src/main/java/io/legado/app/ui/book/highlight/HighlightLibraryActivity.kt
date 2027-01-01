@@ -39,10 +39,8 @@ import io.legado.app.data.entities.BookHighlight
 import io.legado.app.help.book.highlight.HighlightColors
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.widget.compose.AppManagementCard
+import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.ComposeRootBinding
-import io.legado.app.ui.widget.compose.composeRootInsets
-import io.legado.app.ui.widget.compose.LegadoComposeTheme
-import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.utils.startActivityForBook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -70,31 +68,17 @@ class HighlightLibraryActivity : BaseActivity<ComposeRootBinding>() {
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         binding.setContent {
-            LegadoComposeTheme {
-                val palette = rememberAppManagementPalette()
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .composeRootInsets()
-                        .background(palette.settings.page)
-                ) {
+            AppManagementScaffold(
+                title = stringResource(R.string.highlight_library_title),
+                selectedCount = 0,
+                totalCount = groups.size,
+                onBack = { finish() }
+            ) { palette ->
+                Column(modifier = Modifier.fillMaxSize()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.highlight_library_title),
-                            color = palette.settings.primaryText,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {

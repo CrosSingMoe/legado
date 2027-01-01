@@ -34,6 +34,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import splitties.init.appCtx
 import java.io.File
+import java.util.UUID
 
 /**
  * webDav初始化会访问网络,不要放到主线�?
@@ -130,10 +131,16 @@ object AppWebDav {
     @Throws(WebDavException::class)
     suspend fun restoreWebDav(name: String) {
         authorization?.let {
-            val webDav = WebDav(rootWebDavUrl + name, it)
-            webDav.downloadTo(Backup.zipFilePath, true)
-            BackupArchiveExtractor.extract(File(Backup.zipFilePath), File(Backup.backupPath))
-            Restore.restoreLocked(Backup.backupPath)
+            // 唯一临时文件，避免与备份或其他恢复任务共用 tmp_backup.zip
+            val tempZip = File(appCtx.cacheDir, "restore_${UUID.randomUUID()}.zip")
+            try {
+                val webDav = WebDav(rootWebDavUrl + name, it)
+                webDav.downloadTo(tempZip.absolutePath, true)
+                BackupArchiveExtractor.extract(tempZip, File(Backup.backupPath))
+                Restore.restoreLocked(Backup.backupPath)
+            } finally {
+                tempZip.delete()
+            }
         }
     }
 

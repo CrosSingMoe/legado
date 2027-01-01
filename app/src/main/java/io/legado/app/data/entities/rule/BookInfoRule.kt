@@ -21,7 +21,9 @@ data class BookInfoRule(
     var tocUrl: String? = null,
     var wordCount: String? = null,
     var canReName: String? = null,
-    var downloadUrls: String? = null
+    var downloadUrls: String? = null,
+    /** 关联书籍模块配置 JSON 数组：[{"key","title","url"}] */
+    var relatedBooks: String? = null
 ) : Parcelable {
 
     companion object {

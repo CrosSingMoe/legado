@@ -4586,8 +4586,8 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 显示阅读样式配置
      */
     override fun showReadStyle() {
-        if (ReadBook.usesPageTemplate()) showDialogFragment<io.legado.app.ui.book.read.config.ReaderTemplateDialog>()
-        else showDialogFragment<ReadStyleDialog>()
+        // 无论是否使用 EPUB 页面模板，阅读「界面」都进统一的设置抽屉，不再弹页面模板弹窗。
+        showDialogFragment<ReadStyleDialog>()
     }
 
     /**

@@ -49,8 +49,8 @@ internal fun EpubLoadingTemplateManageScreen(
                             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                         } },
                         update = { it.template = template; it.night = night },
-                        modifier = Modifier.width(102.dp).height(210.dp)
-                            .clip(RoundedCornerShape(12.dp)).clickable { onPreview(template) }
+                        modifier = Modifier.width(60.dp).height(124.dp)
+                            .clip(RoundedCornerShape(10.dp)).clickable { onPreview(template) }
                     )
                 }
             )

@@ -18,6 +18,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import io.legado.app.ui.book.info.RelatedBooksUi
+import io.legado.app.data.entities.SearchBook
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -184,7 +189,8 @@ data class BookInfoUiState(
     val hasBookSource: Boolean = false,
     val canUpdate: Boolean = true,
     val cloudEntryMode: BookCloudEntryMode = BookCloudEntryMode.CACHE_PACKAGE,
-    val loading: Boolean = false
+    val loading: Boolean = false,
+    val relatedBooks: List<RelatedBooksUi> = emptyList()
 ) {
     val canScheduleUpdate: Boolean get() = inBookshelf && hasBookSource
 }
@@ -225,7 +231,9 @@ data class BookInfoActions(
     val onQuickActionsChanged: () -> Unit = {},
     val onIntroButtonClick: (String, String) -> Unit = { _, _ -> },
     val onIntroImageClick: (String) -> Unit = {},
-    val onIntroImageLongClick: (String) -> Unit = {}
+    val onIntroImageLongClick: (String) -> Unit = {},
+    val onRelatedBookClick: (SearchBook) -> Unit = {},
+    val onRelatedBooksMore: (RelatedBooksUi) -> Unit = {}
 )
 
 @Immutable
@@ -478,6 +486,13 @@ fun BookInfoComposeRoute(
                     style = style,
                     webIntroExpandPages = webIntroExpandPages
                 )
+                state.relatedBooks.forEach { module ->
+                    RelatedBooksBanner(
+                        module = module,
+                        actions = actions,
+                        style = style
+                    )
+                }
             }
             Spacer(
                 modifier = Modifier
@@ -1839,6 +1854,89 @@ private fun BookInfoContentPanel(
             .padding(top = 10.dp)
     ) {
         content()
+    }
+}
+
+@Composable
+private fun RelatedBooksBanner(
+    module: RelatedBooksUi,
+    actions: BookInfoActions,
+    style: BookInfoComposeStyle
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp, bottom = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = module.title,
+                color = style.colors.primaryText,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (module.resolvedUrl.isNotBlank()) {
+                Text(
+                    text = "更多 ›",
+                    color = style.colors.accent,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { actions.onRelatedBooksMore(module) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(
+                items = module.books,
+                key = { book -> book.bookUrl.ifBlank { "${book.name}-${book.author}-${book.origin}" } }
+            ) { book ->
+                Column(
+                    modifier = Modifier
+                        .width(104.dp)
+                        .clickable { actions.onRelatedBookClick(book) }
+                ) {
+                    BookCoverImage(
+                        book = book,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(0.75f),
+                        style = CoverImageView.CoverStyle.GRID
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = book.name,
+                        color = style.colors.primaryText,
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (book.author.isNotBlank()) {
+                        Text(
+                            text = book.author,
+                            color = style.colors.secondaryText,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

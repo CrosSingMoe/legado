@@ -1,4 +1,4 @@
-﻿package io.legado.app.ui.widget.compose
+package io.legado.app.ui.widget.compose
 
 import android.content.Context
 import androidx.activity.OnBackPressedCallback
@@ -319,7 +319,7 @@ private fun SearchBookPreviewContent(
             }
             Box(modifier = Modifier.weight(1f)) {
                 SearchBookPreviewAction(
-                    text = context.getString(R.string.read_record_open_book_info),
+                    text = context.getString(R.string.open_detail_short),
                     renderConfig = renderConfig,
                     emphatic = true,
                     modifier = Modifier.fillMaxWidth(),

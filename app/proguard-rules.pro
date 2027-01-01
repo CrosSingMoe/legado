@@ -1,4 +1,4 @@
-# Add project specific ProGuard rules here.
+﻿# Add project specific ProGuard rules here.
 # You can control the set of applied configuration files using the
 # proguardFiles setting in build.gradle.
 #
@@ -187,3 +187,25 @@ cn.hutool.core.util.**{*;}
 # EPUB 页面模板（Gson 序列化字段名必须保留，否则运行时脚本取不到 firstPageHtml）
 -keep class io.legado.app.model.localBook.epubcore.template.EpubReaderTemplate { *; }
 -keep class io.legado.app.model.localBook.epubcore.template.EpubReaderTemplateLibrary { *; }
+
+# 备份/恢复用的 Gson 模型（字段名必须保留，否则旧版 ARC 备份恢复时解析成空数据）
+-keep class io.legado.app.help.storage.SourceRuntimeBackup { *; }
+-keep class io.legado.app.help.storage.SourceRuntimeBackupItem { *; }
+-keep class io.legado.app.help.book.highlight.HighlightRuleStore$Index { *; }
+
+# 恢复日志（RestoreJournal）的 State/Entry 用 Gson 写 state.json 并校验读回相等，
+# 字段被 R8 改名/泛型丢失会导致 "failed to verify .../state.json.staging"
+-keep class io.legado.app.help.storage.RestoreJournal$State { *; }
+-keep class io.legado.app.help.storage.RestoreJournal$Entry { *; }
+
+# 详情页快捷操作配置（Gson 存 SharedPreferences，字段名必须保留）
+-keep class io.legado.app.help.config.BookInfoQuickActionItem { *; }
+-keep class io.legado.app.help.config.BookInfoQuickActionConfig$Settings { *; }
+
+# 阅读统计最近快照 / 目标配置（Gson 存 SharedPreferences，字段名必须保留）
+-keep class io.legado.app.ui.about.ReadRecentVisualSnapshot { *; }
+-keep class io.legado.app.ui.about.ReadRecordGoalConfig { *; }
+
+# 详情页关联书籍配置（书源 JSON 固定字段 key/title/url）
+-keep class io.legado.app.model.webBook.RelatedBooks { *; }
+-keep class io.legado.app.model.webBook.RelatedBooks$Definition { *; }

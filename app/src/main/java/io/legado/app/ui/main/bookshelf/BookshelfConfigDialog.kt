@@ -99,6 +99,8 @@ data class BookshelfConfigValues(
     val headerStyle: Int = 0,
     /** 网格视图里每本书包一层卡片（跟管理页卡片同款，走界面主题卡片设置）。 */
     val bookCard: Boolean = false,
+    /** 首页顶栏：0 点击标题选分组 / 1 分组标签栏（左右滑动切换）。 */
+    val homeTopBarStyle: Int = 0,
 )
 
 private data class BookshelfConfigOption(
@@ -114,6 +116,7 @@ private data class BookshelfConfigOptions(
     val listItemStyles: List<BookshelfConfigOption>,
     val listIntroLines: List<BookshelfConfigOption>,
     val headerStyles: List<BookshelfConfigOption> = emptyList(),
+    val homeTopBarStyles: List<BookshelfConfigOption> = emptyList(),
 )
 
 private data class BookshelfConfigTexts(
@@ -132,6 +135,7 @@ private data class BookshelfConfigTexts(
     val gridColumnsLabel: String,
     val gridCoverWidthLabel: String,
     val headerStyleLabel: String,
+    val homeTopBarLabel: String,
     val bookCardLabel: String,
     val cancelLabel: String,
     val applyLabel: String
@@ -284,6 +288,11 @@ class BookshelfConfigDialog : ComposeDialogFragment() {
                 BookshelfConfigOption(getString(R.string.bookshelf_header_hidden), 0),
                 BookshelfConfigOption(getString(R.string.bookshelf_header_cover), 1),
                 BookshelfConfigOption(getString(R.string.bookshelf_header_spine), 2),
+                BookshelfConfigOption("轮播图", 3),
+            ),
+            homeTopBarStyles = listOf(
+                BookshelfConfigOption(getString(R.string.bookshelf_home_top_bar_click), 0),
+                BookshelfConfigOption(getString(R.string.bookshelf_home_top_bar_swipe), 1),
             )
         )
     }
@@ -305,6 +314,7 @@ class BookshelfConfigDialog : ComposeDialogFragment() {
             gridColumnsLabel = getString(R.string.bookshelf_grid_columns),
             gridCoverWidthLabel = getString(R.string.bookshelf_grid_cover_width),
             headerStyleLabel = getString(R.string.bookshelf_header_style),
+            homeTopBarLabel = getString(R.string.bookshelf_home_top_bar),
             bookCardLabel = getString(R.string.bookshelf_book_card),
             cancelLabel = getString(android.R.string.cancel),
             applyLabel = getString(android.R.string.ok)
@@ -345,6 +355,17 @@ private fun BookshelfConfigContent(
                 onSelected = { onValuesChange(values.copy(groupStyle = it)) }
             )
         )
+        if (values.groupStyle == 0) {
+            add(
+                BookshelfSelectItem(
+                    key = "homeTopBar",
+                    label = texts.homeTopBarLabel,
+                    options = options.homeTopBarStyles,
+                    selectedValue = values.homeTopBarStyle,
+                    onSelected = { onValuesChange(values.copy(homeTopBarStyle = it)) }
+                )
+            )
+        }
         add(
             BookshelfSelectItem(
                 key = "layout",

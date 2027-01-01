@@ -271,8 +271,6 @@ private fun ShelfEntry(
                             clip = false,
                         )
                         .clip(RoundedCornerShape(2.dp))
-                        .background(Color.White)
-                        .padding(2.dp)
                 } else {
                     // 书脊不要外阴影/描边/圆角：浅色底上它们会在书脊外形成一圈灰套子
                     Modifier.clip(RoundedCornerShape(1.dp))
@@ -373,16 +371,14 @@ fun bookshelfHeaderSlot(
     fragment: Fragment?,
     lifecycle: Lifecycle?,
 ): (@Composable () -> Unit)? {
-    val style = AppConfig.bookshelfHeaderStyle
-    if (style == BookshelfHeaderStyle.HIDDEN) return null
-    val books = remember(items) { items.filterIsInstance<BookshelfBookItemUi>().take(24) }
-    if (books.isEmpty()) return null
+    val layout = AppConfig.shelfTopLayout
+    if (layout == io.legado.app.ui.main.bookshelf.SHELF_TOP_LAYOUT_NONE) return null
+    val needsBooks = layout != io.legado.app.ui.main.bookshelf.SHELF_TOP_LAYOUT_CAROUSEL
+    if (needsBooks && items.none { it is BookshelfBookItemUi }) return null
     return {
-        BookshelfHeaderShelf(
-            books = books,
-            style = style,
-            onClick = { onClick(it) },
-            onLongClick = { onLongClick(it) },
+        io.legado.app.ui.main.bookshelf.ShelfTopStage(
+            books = items,
+            onBookClick = { onClick(it) },
             fragment = fragment,
             lifecycle = lifecycle,
         )

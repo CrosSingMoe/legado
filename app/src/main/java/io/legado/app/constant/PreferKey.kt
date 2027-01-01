@@ -155,6 +155,20 @@ object PreferKey {
     const val bookshelfGridImmersive = "bookshelfGridImmersive"
     /** 顶部书架：0 关闭 / 1 立体书封 / 2 立体书脊。 */
     const val bookshelfHeaderStyle = "bookshelfHeaderStyle"
+    /** 书架顶部布局：0 无 / 1 书封 / 2 书脊 / 3 轮播图 */
+    const val shelfTopLayout = "shelfTopLayout"
+    const val shelfHeaderCollectionDay = "shelfHeaderCollectionDay"
+    const val shelfHeaderCollectionNight = "shelfHeaderCollectionNight"
+    const val shelfHeaderMaxHeightDp = "shelfHeaderMaxHeightDp"
+    const val shelfHeaderWidthPercent = "shelfHeaderWidthPercent"
+    const val shelfHeaderFitRatio = "shelfHeaderFitRatio"
+    const val shelfHeaderImageIndexDay = "shelfHeaderImageIndexDay"
+    const val shelfHeaderImageIndexNight = "shelfHeaderImageIndexNight"
+    const val shelfTopTrayColor = "shelfTopTrayColor"
+    const val shelfTopTrayCustomColor = "shelfTopTrayCustomColor"
+    const val shelfTopHeightDp = "shelfTopHeightDp"
+    /** 首页（书架）顶栏：0 点击标题选分组 / 1 分组标签栏（左右滑动切换）。 */
+    const val bookshelfHomeTopBarStyle = "bookshelfHomeTopBarStyle"
     const val bookshelfBookCard = "bookshelfBookCard"
     const val bookshelfSort = "bookshelfSort"
     const val bookExportFileName = "bookExportFileName"

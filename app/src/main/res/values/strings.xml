@@ -6,12 +6,12 @@
     <string name="app_name_a">legado lyre·A</string>
     <string name="app_name_s" translatable="false">legado lyre Plus</string>
     <string name="receiving_shared_label">legado lyre·搜索</string>
-    <string name="tip_perm_request_storage">阅读Archive needs storage access to find and read books. please go "App Settings" to allow "Storage permission".</string>
+    <string name="tip_perm_request_storage">legado lyre needs storage access to find and read books. please go "App Settings" to allow "Storage permission".</string>
 
     <!--Other-->
     <string name="menu_backup">Home</string>
     <string name="menu_restore">Restore</string>
-    <string name="menu_import_old">Import 阅读Archive data</string>
+    <string name="menu_import_old">Import legado lyre data</string>
     <string name="webdav_cache_backup">Offline cache book backup</string>
     <string name="webdav_cache_backup_s">Export to local and back up to the exports directory under the legado folder</string>
     <string name="backup_path">Backup to</string>
@@ -68,6 +68,9 @@
     <string name="bookshelf_grid_fixed_columns">Fixed columns</string>
     <string name="bookshelf_grid_immersive">Immersive grid</string>
     <string name="bookshelf_header_style">Top shelf</string>
+    <string name="bookshelf_home_top_bar">Home top bar</string>
+    <string name="bookshelf_home_top_bar_click">Tap group</string>
+    <string name="bookshelf_home_top_bar_swipe">Swipe groups</string>
     <string name="bookshelf_book_card">Book cards</string>
     <string name="bookshelf_header_hidden">Off</string>
     <string name="bookshelf_header_cover">3D covers</string>
@@ -120,7 +123,7 @@
         \u3000\u3000 This is an open source reading software newly developed by Kotlin, welcome to join us.
     </string>
     <string name="app_share_description">
-        阅读Archive download link：\nhttps://gitee.com/zziji/legado/releases\nGitHub fallback：\nhttps://github.com/Rimchars/legado/releases
+        legado lyre download link：\nhttps://github.com/CrosSingMoe/legado/releases\nGitHub fallback：\nhttps://github.com/CrosSingMoe/legado/releases
     </string>
     <string name="version_name">Version %s</string>
     <string name="pt_background_verification">Background-verification</string>
@@ -948,7 +951,7 @@
     <string name="app_folder_picker">App folder picker</string>
     <string name="app_file_picker">App file picker</string>
     <string name="a10_permission_toast">Android 10+ unable to read and write file due to permission restrictions</string>
-    <string name="add_to_text_context_menu_s">Long tap to display 阅读Archive·Search in the operation menu</string>
+    <string name="add_to_text_context_menu_s">Long tap to display legado lyre·Search in the operation menu</string>
     <string name="add_to_text_context_menu_t">Text operation display Search</string>
     <string name="record_log">Record log</string>
     <string name="log">Log</string>
@@ -1008,7 +1011,7 @@
     <string name="btn_default_s">Default</string>
     <string name="main_menu">Main menu</string>
     <string name="request_permission">Tap to grant permission</string>
-    <string name="tip_local_perm_request_storage">阅读Archive needs Storage permission, please tap the "Grant Permission" button below, or go to "Settings"-"Application Permissions"-to open the required permission. If the permission is still not work, please tap "Select Folder" in the upper right corner to use the system folder picker.</string>
+    <string name="tip_local_perm_request_storage">legado lyre needs Storage permission, please tap the "Grant Permission" button below, or go to "Settings"-"Application Permissions"-to open the required permission. If the permission is still not work, please tap "Select Folder" in the upper right corner to use the system folder picker.</string>
     <string name="alouding_disable">The selected text cannot be spoken in full text speech</string>
     <string name="read_body_to_lh">Extend to cutout</string>
     <string name="toc_updateing">Updating Chapters</string>
@@ -1163,6 +1166,7 @@
     <string name="read_record_goal_target_progress">Today\'s target %1$s / %2$s</string>
     <string name="read_goal_widget_description">Reading goal card</string>
     <string name="read_record_open_book_info">Open book details</string>
+    <string name="open_detail_short">Open details</string>
     <string name="read_record_delete_entry">Delete this record</string>
     <string name="local_tts">Local TTS</string>
     <string name="thread_count">Thread count</string>
@@ -1868,11 +1872,11 @@ function login() {
     <string name="video_setting">视频设置</string>
     <string name="video_setting_summary">自动播放、全屏播放等配置</string>
     <string name="history">历史记录</string>
-    <string name="app_name_sigma">阅读Archive</string>
-    <string name="about_description_sigma">\u3000\u3000阅读Archive 基于 Legado 持续定制，专注阅读体验、书源工具与 AI 辅助能力。</string>
-    <string name="contributors_summary_sigma">当前维护仓库：Rimchars/legado，详情请在 GitHub 中查看</string>
+    <string name="app_name_sigma">legado lyre</string>
+    <string name="about_description_sigma">\u3000\u3000legado lyre 基于 Legado 持续定制，专注阅读体验、书源工具与 AI 辅助能力。</string>
+    <string name="contributors_summary_sigma">当前维护仓库：CrosSingMoe/legado，详情请在 GitHub 中查看</string>
     <string name="app_share_description_sigma">
-        阅读Archive 下载地址：\nhttps://gitee.com/zziji/legado/releases\nGitHub 备用：\nhttps://github.com/Rimchars/legado/releases
+        legado lyre 下载地址：\nhttps://github.com/CrosSingMoe/legado/releases\nGitHub 备用：\nhttps://github.com/CrosSingMoe/legado/releases
     </string>
     <string name="sure_cache_book">是否确认开始缓存？</string>
     <string name="non_printable_set">不可视字符设定</string>
@@ -1910,7 +1914,7 @@ function login() {
     <string name="is_system_tts_no_export">无法导出系统tts</string>
     <string name="click_image_way">点击图片方式</string>
     <string name="auto_update_summary">每天自动检查软件是否更新</string>
-    <string name="ai_import_default_skill">Install default 阅读Archive skill</string>
+    <string name="ai_import_default_skill">Install default legado lyre skill</string>
     <string name="ai_import_default_skill_summary">Download a real SKILL.md from DandanLLab/legadoSkill</string>
     <string name="ai_skill_prompt">Manage skills</string>
     <string name="ai_skill_prompt_hint">Paste SKILL.md content</string>
@@ -2738,4 +2742,5 @@ Selected text or question:
     <string name="read_style_section_text">文字与段落</string>
     <string name="reader_style_preset_hint">长按预设可编辑配色、背景与导入导出</string>
     <string name="layout_profile_imported_to_preset">已导入排版并加入阅读预设</string>
+    <string name="related_books">Related books</string>
 </resources>

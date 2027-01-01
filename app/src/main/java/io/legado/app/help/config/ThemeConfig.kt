@@ -971,14 +971,27 @@ object ThemeConfig {
      * 优先级：Config 里的显式字段 > token 推导值 > 清空（回到资源默认）。
      * 旧主题没有 tokens，行为与之前一致：只有显式字段会写。
      */
+    /** ARC/旧主题导出时可视为“未设置”的纯黑默认值。 */
+    private fun isDefaultOpaqueBlack(color: String?): Boolean {
+        val hex = color?.trim()?.removePrefix("#") ?: return false
+        return hex.equals("FF000000", ignoreCase = true) ||
+            hex.equals("000000", ignoreCase = true)
+    }
+
     private fun applyTokenColors(context: Context, config: Config) {
         val isNightTheme = config.isNightTheme
         val tokens = config.resolvedTokens()
         context.putOrClearThemeColor(ThemeRuntimeKeys.themeCardColor(isNightTheme), config.cardColor ?: tokens?.card)
         context.putOrClearThemeColor(ThemeRuntimeKeys.themeMutedColor(isNightTheme), config.mutedColor ?: tokens?.muted)
+        // ARC 原版没有搜索栏颜色控制，导出的 theme.json 里会带默认纯黑 #FF000000。
+        // 这种值不能当显式配置，否则 Compose 搜索栏会直接变纯黑；按未设置处理并回落到 mutedColor。
+        val searchFieldColor = config.searchFieldBackgroundColor
+            ?.takeUnless { isDefaultOpaqueBlack(it) }
+            ?: config.mutedColor
+            ?: tokens?.muted
         context.putOrClearThemeColor(
             ThemeRuntimeKeys.themeSearchFieldBackgroundColor(isNightTheme),
-            config.searchFieldBackgroundColor ?: tokens?.muted
+            searchFieldColor
         )
         context.putOrClearThemeColor(
             ThemeRuntimeKeys.themeTabBackgroundColor(isNightTheme),

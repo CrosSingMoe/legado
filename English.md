@@ -50,6 +50,7 @@ legado lyre stands on the work of upstream and community forks:
 - [gedoor/legado](https://github.com/gedoor/legado) — the original Legado
 - [Luoyacheng/legado](https://github.com/Luoyacheng/legado) — direct upstream of Reading Archive (ARC)
 - [Rimchars/legado](https://github.com/Rimchars/legado) — legado-Arc, the starting point of lyre
+- [LLLLHO/legado-yu](https://github.com/LLLLHO/legado-yu) — reference for the bookshelf top layouts (covers / spines / carousel) and bookshelf carousel collection management
 - The authors of legado-E, legado-ng, legado-T, legado-md3 and other forks — for ideas and code reference on highlight rules, JS single-file book sources, themes, layouts and import compatibility
 - All book source, theme and layout package authors, and friends who tested and reported issues
 

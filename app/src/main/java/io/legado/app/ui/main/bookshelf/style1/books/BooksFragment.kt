@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -41,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -111,6 +113,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /**
  * 书架界面
@@ -251,7 +254,31 @@ class BooksFragment() : BaseFragment(0) {
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
         composeBookshelf.setContent {
-            Box(modifier = Modifier.fillMaxSize()) {
+            val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        // 书封/列表项上的横向拖动会被 Compose 的 clickable/滚动吃掉，
+                        // 到不了外层 ViewPager；这里自己识别一次，左右滑切相邻分组。
+                        var totalDrag = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { totalDrag = 0f },
+                            onHorizontalDrag = { change, dragAmount ->
+                                totalDrag += dragAmount
+                                change.consume()
+                            },
+                            onDragEnd = {
+                                if (abs(totalDrag) >= swipeThreshold) {
+                                    val parent = parentFragment as? io.legado.app.ui.main.bookshelf.style1.BookshelfFragment1
+                                    parent?.switchToAdjacentGroup(if (totalDrag < 0f) 1 else -1)
+                                }
+                                totalDrag = 0f
+                            },
+                            onDragCancel = { totalDrag = 0f }
+                        )
+                    }
+            ) {
                 if (useComposeGrid) {
                     BookshelfGridContent()
                 } else {

@@ -1,7 +1,9 @@
 package io.legado.app.ui.book.read.config
 
 import android.os.Bundle
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -475,51 +477,55 @@ private fun ParagraphRuleList(
     var ordered by remember { mutableStateOf(snapshot, referentialEqualityPolicy()) }
     LaunchedEffect(signature) { ordered = snapshot }
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
-        ordered = ordered.toMutableList().apply {
-            add(to.index, removeAt(from.index))
-        }
-    }
-    LazyColumn(
-        state = listState,
-        contentPadding = PaddingValues(bottom = 24.dp)
-    ) {
-        if (summary.isNotBlank()) {
-            item(key = "summary") {
-                Text(
-                    text = summary,
-                    color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
-                    fontFamily = palette.settings.bodyFontFamily,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
+        // 说明文字不在 LazyColumn 里，from/to.index 就是规则列表下标；再做一次越界保护
+        if (from.index in ordered.indices && to.index in ordered.indices) {
+            ordered = ordered.toMutableList().apply {
+                add(to.index, removeAt(from.index))
             }
         }
-        items(ordered, key = { it.id }) { rule ->
-            ReorderableItem(reorderState, key = rule.id) {
-                val enabled = enabledIds.contains(rule.id)
-                AppManagementListRow(
-                    title = rule.displayName(),
-                    subtitle = stringResource(
-                        if (enabled) R.string.paragraph_rule_enabled_for_book
-                        else R.string.paragraph_rule_disabled_for_book
-                    ),
-                    palette = palette,
-                    switchChecked = enabled,
-                    onSwitchChange = { onToggle(rule, it) },
-                    onClick = { onClick(rule) },
-                    moreActions = menuActions(rule),
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_drag_handle),
-                            contentDescription = stringResource(R.string.sort),
-                            tint = palette.settings.secondaryText,
-                            modifier = Modifier
-                                .padding(end = 6.dp)
-                                .size(22.dp)
-                                .draggableHandle(onDragStopped = { onReorder(ordered) })
-                        )
-                    }
-                )
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (summary.isNotBlank()) {
+            Text(
+                text = summary,
+                color = palette.settings.secondaryText,
+                fontSize = 13.sp,
+                fontFamily = palette.settings.bodyFontFamily,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
+            items(ordered, key = { it.id }) { rule ->
+                ReorderableItem(reorderState, key = rule.id) {
+                    val enabled = enabledIds.contains(rule.id)
+                    AppManagementListRow(
+                        title = rule.displayName(),
+                        subtitle = stringResource(
+                            if (enabled) R.string.paragraph_rule_enabled_for_book
+                            else R.string.paragraph_rule_disabled_for_book
+                        ),
+                        palette = palette,
+                        switchChecked = enabled,
+                        onSwitchChange = { onToggle(rule, it) },
+                        onClick = { onClick(rule) },
+                        moreActions = menuActions(rule),
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_drag_handle),
+                                contentDescription = stringResource(R.string.sort),
+                                tint = palette.settings.secondaryText,
+                                modifier = Modifier
+                                    .padding(end = 6.dp)
+                                    .size(22.dp)
+                                    .draggableHandle(onDragStopped = { onReorder(ordered) })
+                            )
+                        }
+                    )
+                }
             }
         }
     }

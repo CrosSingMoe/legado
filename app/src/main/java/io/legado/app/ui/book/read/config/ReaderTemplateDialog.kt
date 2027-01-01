@@ -75,6 +75,7 @@ import java.io.File
 class ReaderTemplateDialog : ReaderBottomSheetComposeDialogFragment() {
     override val maxSheetHeightFraction = .9f
     private val model by viewModels<ReaderTemplateViewModel>()
+    private val fromSettings by lazy { arguments?.getBoolean(ARG_FROM_SETTINGS) == true }
     private val resourcePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val draftId = model.resourceDraftId
         val kind = model.resourceKind
@@ -145,6 +146,7 @@ class ReaderTemplateDialog : ReaderBottomSheetComposeDialogFragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        model.settingsMode = fromSettings
         model.load()
     }
 
@@ -549,6 +551,15 @@ class ReaderTemplateDialog : ReaderBottomSheetComposeDialogFragment() {
     }
 
     private suspend fun applyTemplateNow(id: String, scopeError: String) {
+        if (fromSettings) {
+            require(id.isNotEmpty()) { scopeError }
+            withContext(NonCancellable) {
+                withContext(Dispatchers.IO) { ReadBookConfig.saveEpubReaderTemplateSelection(id) }
+                postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
+                if (isAdded) dismissAllowingStateLoss()
+            }
+            return
+        }
         require(ReadBookConfig.usingEpubLayout && ReadBook.book?.isEpub == false) { scopeError }
         require(id.isNotEmpty()) { scopeError }
         withContext(NonCancellable) {
@@ -566,6 +577,10 @@ class ReaderTemplateDialog : ReaderBottomSheetComposeDialogFragment() {
             val host = (parentFragment as? PreviewHost) ?: (activity as? PreviewHost)
             requireNotNull(host) { getString(R.string.reader_template_preview_unavailable) }.previewReaderTemplate(template)
         }.onFailure(model::showError)
+    }
+
+    companion object {
+        const val ARG_FROM_SETTINGS = "fromSettings"
     }
 
 }
@@ -588,6 +603,7 @@ internal enum class TemplateCodeField(val label: Int, val language: String) {
 }
 
 internal class ReaderTemplateViewModel : ViewModel() {
+    var settingsMode = false
     var templates by mutableStateOf<List<EpubReaderTemplate>>(emptyList())
     var appliedId by mutableStateOf(ReadBookConfig.config.readerTemplateId)
     var pageAnimation by mutableStateOf<Int?>(null)
@@ -617,14 +633,14 @@ internal class ReaderTemplateViewModel : ViewModel() {
 
     suspend fun refresh() {
         withContext(NonCancellable) {
-            val previousId = ReadBookConfig.config.readerTemplateId
+            val previousId = appliedId
             val library = withContext(Dispatchers.IO) {
-                if (ReadBook.usesPageTemplate()) EpubReaderTemplateStore.ensureReaderSelection()
+                if (!settingsMode && ReadBook.usesPageTemplate()) EpubReaderTemplateStore.ensureReaderSelection()
                 EpubReaderTemplateStore.list() to EpubReaderTemplateStore.hasHiddenBuiltIns()
             }
-            appliedId = ReadBookConfig.config.readerTemplateId
+            appliedId = if (settingsMode) ReadBookConfig.epubReaderTemplateId else ReadBookConfig.config.readerTemplateId
             pageAnimation = EpubReaderTemplateStore.pageAnimation(appliedId)
-            if (previousId != appliedId) postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
+            if (previousId != appliedId && !settingsMode) postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
             templates = library.first
             hasHiddenBuiltIns = library.second
         }

@@ -641,16 +641,50 @@ object NavigationBarIconConfig {
         return addOrUpdate(config, entry)
     }
 
+    /**
+     * 底栏图集按“当前底栏项目顺序”依次贴图：第一个图标给第一个可见底栏，
+     * 不再按 bookshelf/discovery/my 这些页面 key 强绑定。
+     * 图集内部顺序仍按 items 的固定槽位顺序（bookshelf、discovery、rss、readRecord、my、ai）排列。
+     */
     fun applyTo(menu: Menu, context: Context, isNight: Boolean): Boolean {
         val entry = currentEntry(isNight)
-        val hasCustom = entry.dirName != DEFAULT_DIR_NAME && items.any { item ->
-            iconPath(entry, item.key, STATE_NORMAL) != null ||
-                iconPath(entry, item.key, STATE_SELECTED) != null
-        }
-        items.forEach { item ->
-            menu.findItem(item.menuId)?.icon = createMenuDrawable(context, entry, item)
+        val slots = orderedIconSlots(entry)
+        var hasCustom = false
+        for (index in 0 until menu.size()) {
+            val menuItem = menu.getItem(index)
+            val item = items.firstOrNull { it.menuId == menuItem.itemId } ?: continue
+            val slot = slots.getOrNull(index) ?: continue
+            menuItem.icon = createMenuDrawable(context, entry, item, slot.normal, slot.selected)
+            hasCustom = true
         }
         return hasCustom
+    }
+
+    private data class IconSlot(
+        val normal: String?,
+        val selected: String?
+    )
+
+    private fun orderedIconSlots(entry: Entry): List<IconSlot> {
+        if (entry.dirName == DEFAULT_DIR_NAME) return emptyList()
+        return items.mapNotNull { item ->
+            val normal = iconPath(entry, item.key, STATE_NORMAL)
+            val selected = iconPath(entry, item.key, STATE_SELECTED)
+            if (normal == null && selected == null) null else IconSlot(normal, selected)
+        }
+    }
+
+    fun currentMenuDrawableAt(
+        context: Context,
+        position: Int,
+        fallbackKey: String? = null
+    ): Drawable? {
+        val entry = currentEntry(AppConfig.isNightTheme)
+        val slot = orderedIconSlots(entry).getOrNull(position) ?: return null
+        val fallback = items.firstOrNull { it.key == fallbackKey }
+            ?: items.firstOrNull()
+            ?: return null
+        return createMenuDrawable(context, entry, fallback, slot.normal, slot.selected)
     }
 
     fun previewDrawable(context: Context, entry: Entry, item: NavItem, selected: Boolean): Drawable? {
@@ -1125,13 +1159,19 @@ object NavigationBarIconConfig {
         RedNavigationTarget(EXTRA_SEARCH, listOf("search", "findSearch"))
     )
 
-    private fun createMenuDrawable(context: Context, entry: Entry, item: NavItem): Drawable {
+    private fun createMenuDrawable(
+        context: Context,
+        entry: Entry,
+        item: NavItem,
+        normalPath: String? = iconPath(entry, item.key, STATE_NORMAL),
+        selectedPath: String? = iconPath(entry, item.key, STATE_SELECTED)
+    ): Drawable {
         val defaultColor = defaultIconColor(context)
         val selectedColor = ThemeStore.accentColor(context)
-        val normal = loadDrawable(context, iconPath(entry, item.key, STATE_NORMAL))
+        val normal = loadDrawable(context, normalPath)
             ?: defaultDrawable(context, item.defaultIconRes, defaultColor)
-        val selected = loadDrawable(context, iconPath(entry, item.key, STATE_SELECTED))
-            ?: loadDrawable(context, iconPath(entry, item.key, STATE_NORMAL))
+        val selected = loadDrawable(context, selectedPath)
+            ?: loadDrawable(context, normalPath)
             ?: defaultDrawable(context, item.defaultIconRes, selectedColor)
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_checked), selected)

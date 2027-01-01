@@ -79,6 +79,9 @@ class ThemePackageEditView(context: Context) {
     /** 所有行卡片；必须早于下面 rowXxx 的属性初始化，否则 row() 首次调用时还是 null。 */
     val rows = mutableListOf<ItemThemePackageOptionBinding>()
 
+    /** 每个分组的整块卡片容器（一行一个卡片改成一组一个卡片） */
+    val sectionGroups = mutableListOf<LinearLayout>()
+
     private val previewPanel = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(14.dpToPx(), 14.dpToPx(), 14.dpToPx(), 14.dpToPx())
@@ -294,8 +297,6 @@ class ThemePackageEditView(context: Context) {
         addSection(R.string.theme_section_card, llCardGroup)
         addSection(R.string.theme_section_input, llInputGroup)
         addSection(R.string.theme_section_search, llSearchGroup)
-        addSection(R.string.theme_section_switch, llSwitchGroup)
-        addSection(R.string.theme_section_tab, llTabGroup)
         addSection(R.string.theme_section_shelf, llShelfGroup)
         addSection(R.string.theme_section_binding, llBindingGroup)
 
@@ -390,6 +391,8 @@ class ThemePackageEditView(context: Context) {
 
     private fun row(group: LinearLayout): ItemThemePackageOptionBinding {
         val binding = ItemThemePackageOptionBinding.inflate(inflater, group, false)
+        // 行本身透明，卡片底色统一由所在分组承担
+        binding.root.background = null
         group.addView(binding.root)
         rows += binding
         return binding
@@ -401,6 +404,9 @@ class ThemePackageEditView(context: Context) {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = 4.dpToPx() }
+        setBackgroundResource(R.drawable.bg_preference_item_modern)
+        setPadding(0, 2.dpToPx(), 0, 2.dpToPx())
+        sectionGroups += this
     }
 
     private fun sectionTitle(context: Context, textRes: Int): View {

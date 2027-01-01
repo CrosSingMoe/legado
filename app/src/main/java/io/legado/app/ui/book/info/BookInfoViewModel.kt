@@ -48,6 +48,11 @@ import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import io.legado.app.model.webBook.RelatedBooks
 import kotlinx.coroutines.Dispatchers.IO
 
 class BookInfoViewModel(application: Application) : BaseViewModel(application) {
@@ -62,6 +67,9 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     private var changeSourceCoroutine: Coroutine<*>? = null
     val waitDialogData = MutableLiveData<Boolean>()
     val actionLive = MutableLiveData<String>()
+    val relatedBooksData = MutableLiveData<List<RelatedBooksUi>>()
+    private var relatedBooksJob: Job? = null
+    private var relatedBooksKey: String? = null
 
     fun tocLoadPhase(bookUrl: String): BookInfoTocPhase {
         // A source can derive another book URL before the next loading-state emission.
@@ -180,6 +188,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 context.toastOnUi(R.string.error_no_source)
             }
             bookData.postValue(book)
+            scheduleRelatedBooksLoad(book, bookSource)
             upCoverByRule(book)
             if (book.tocUrl.isEmpty() && !book.isLocal) {
                 loadBookInfo(book, true, inBookshelf, viewModelScope, request)
@@ -297,6 +306,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                         it
                     }
                     bookData.postValue(displayBook)
+                    scheduleRelatedBooksLoad(displayBook, bookSource)
                     // Only persist a shelf-state change when a shelf row for this identity
                     // actually exists. Refreshing info can hand back a book carrying a
                     // freshly derived url, and clearing notShelf on that would save a brand
@@ -386,6 +396,41 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
+
+    private fun scheduleRelatedBooksLoad(book: Book, source: BookSource?) {
+        val key = "${book.bookUrl}|${source?.bookSourceUrl.orEmpty()}"
+        if (relatedBooksKey == key && relatedBooksData.value != null) return
+        relatedBooksJob?.cancel()
+        relatedBooksKey = key
+        relatedBooksJob = viewModelScope.launch {
+            delay(350)
+            if (source == null) {
+                relatedBooksData.postValue(emptyList())
+                return@launch
+            }
+            try {
+                val modules = RelatedBooks.load(book, source).map { module ->
+                    RelatedBooksUi(
+                        key = module.key,
+                        title = module.title,
+                        url = module.url,
+                        resolvedUrl = module.resolvedUrl,
+                        books = module.books
+                    )
+                }
+                if (relatedBooksKey == key) {
+                    relatedBooksData.postValue(modules)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                AppLog.put("关联书籍 relatedBooks 加载失败", e)
+                if (relatedBooksKey == key) {
+                    relatedBooksData.postValue(emptyList())
+                }
+            }
+        }
+    }
 
     fun loadGroup(groupId: Long, success: ((groupNames: String?) -> Unit)) {
         execute {
@@ -513,6 +558,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 appDb.bookChapterDao.insert(*toc.toTypedArray())
             }
             bookData.postValue(book)
+            scheduleRelatedBooksLoad(book, bookSource)
             chapterListData.postValue(toc)
             if (!book.isWebFile) tocLoadTracker.complete(request, book.bookUrl, toc.size)
         }.onError {

@@ -12,6 +12,7 @@ import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.theme.ThemeRuntimeKeys
 import io.legado.app.utils.GSON
 import io.legado.app.utils.canvasrecorder.CanvasRecorderFactory
+import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.getPrefBoolean
@@ -339,6 +340,17 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(PreferKey.bookGroupStyle, value.coerceIn(BookshelfLimits.groupStyle))
         }
 
+    /** 首页（书架）顶栏：0 点击标题选分组 / 1 分组标签栏（左右滑动切换）。 */
+    var bookshelfHomeTopBarStyle: Int
+        get() = appCtx.getPrefInt(PreferKey.bookshelfHomeTopBarStyle, 0)
+            .coerceIn(BookshelfLimits.homeTopBarStyle)
+        set(value) {
+            appCtx.putPrefInt(
+                PreferKey.bookshelfHomeTopBarStyle,
+                value.coerceIn(BookshelfLimits.homeTopBarStyle)
+            )
+        }
+
     var bookshelfLayout: Int
         get() = appCtx.getPrefInt(PreferKey.bookshelfLayout, 0)
             .coerceIn(BookshelfLimits.layout)
@@ -398,6 +410,24 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefInt(PreferKey.bookshelfHeaderStyle, 0).coerceIn(0, 2)
         set(value) {
             appCtx.putPrefInt(PreferKey.bookshelfHeaderStyle, value.coerceIn(0, 2))
+        }
+
+    /** 书架顶部布局：0 无 / 1 书封 / 2 书脊 / 3 轮播图（默认用旧值迁移）。 */
+    var shelfTopLayout: Int
+        get() = if (appCtx.defaultSharedPreferences.contains(PreferKey.shelfTopLayout)) {
+            appCtx.getPrefInt(PreferKey.shelfTopLayout, 0).coerceIn(0, 3)
+        } else {
+            appCtx.getPrefInt(PreferKey.bookshelfHeaderStyle, 0).coerceIn(0, 2)
+        }
+        set(value) {
+            appCtx.putPrefInt(PreferKey.shelfTopLayout, value.coerceIn(0, 3))
+        }
+
+    /** 书架顶部「书封 / 书脊」托盘颜色（ARGB；0=跟随主题色）。 */
+    var shelfTopTrayColor: Int
+        get() = appCtx.getPrefInt(PreferKey.shelfTopTrayColor, 0)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.shelfTopTrayColor, value)
         }
 
     /** 书籍卡片：网格视图里每本书用卡片包一层（跟管理页卡片同款，走界面主题的卡片设置）。 */
@@ -3107,6 +3137,7 @@ object BookshelfLimits {
     val listIntroLines = 0..3
     val margin = 0..60
     val groupStyle = 0..1
+    val homeTopBarStyle = 0..1
     val gridColumns = 1..8
     val gridCoverWidth = 60..200
 }

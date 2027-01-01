@@ -297,6 +297,23 @@ object ReadBookConfig {
         current.readerTemplateId = templateId
     }
 
+    /** 设置页里选 EPUB 渲染模板：不依赖当前阅读布局，直接写到所有 EPUB 排版配置。 */
+    @Synchronized
+    fun saveEpubReaderTemplateSelection(templateId: String) {
+        epubConfigs.forEach { it.readerTemplateId = templateId }
+        epubSharedConfig.readerTemplateId = templateId
+        runCatching {
+            atomicWrite(File(epubConfigFilePath), GSON.toJson(epubConfigs))
+            atomicWrite(File(epubShareConfigFilePath), GSON.toJson(epubSharedConfig))
+        }
+    }
+
+    /** 设置页展示用：取 EPUB 配置里当前选中的渲染模板 id。 */
+    val epubReaderTemplateId: String
+        get() = epubSharedConfig.readerTemplateId.ifEmpty {
+            epubConfigs.firstOrNull { it.readerTemplateId.isNotEmpty() }?.readerTemplateId.orEmpty()
+        }
+
     /** Remove an ID from every profile before a template is deleted or hidden. */
     @Synchronized
     internal fun <T> withoutReaderTemplateReferences(ids: Set<String>, commitLibrary: () -> T): T {

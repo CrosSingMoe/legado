@@ -446,7 +446,10 @@ object Restore {
         File(path, "sourceRuntime.json").takeIf { it.exists() }?.runCatching {
             val backup = GSON.fromJsonObject<SourceRuntimeBackup>(readText()).getOrNull()
                 ?: return@runCatching
-            backup.items.forEach { item ->
+            val allSourceKeys = (appDb.bookSourceDao.all.map { it.getKey() } +
+                appDb.rssSourceDao.all.map { it.getKey() } +
+                appDb.httpTTSDao.all.map { it.getKey() }).distinct().sortedByDescending { it.length }
+            backup.items.orEmpty().forEach { item ->
                 val source = when (item.sourceType) {
                     "bookSource" -> appDb.bookSourceDao.getBookSource(item.sourceKey)
                     "rssSource" -> appDb.rssSourceDao.getByKey(item.sourceKey)
@@ -454,19 +457,30 @@ object Restore {
                         ?.let { appDb.httpTTSDao.get(it) }
                     else -> null
                 } ?: return@forEach
-                restoreSourceRuntimeItem(source, item)
+                val ownerKey = source.getKey()
+                // 只恢复确实属于当前书源的变量：key 可能互为前缀，按最长前缀判断归属。
+                val ownedValues = item.sourceValues.filterKeys { variableName ->
+                    val cacheKey = "v_${ownerKey}_$variableName"
+                    val owner = allSourceKeys.firstOrNull { cacheKey.startsWith("v_${it}_") }
+                    owner == ownerKey
+                }
+                restoreSourceRuntimeItem(source, item, ownedValues)
             }
         }?.onFailure {
             AppLog.put("恢复源运行期数据出错\n${it.localizedMessage}", it)
         }
     }
 
-    private fun restoreSourceRuntimeItem(source: BaseSource, item: SourceRuntimeBackupItem) {
+    private fun restoreSourceRuntimeItem(
+        source: BaseSource,
+        item: SourceRuntimeBackupItem,
+        sourceValues: Map<String, String>
+    ) {
         item.loginInfo?.takeIf { it.isNotEmpty() }?.let {
             source.putLoginInfo(GSON.toJson(it))
         }
         source.putVariable(item.sourceVariable?.takeIf { it.isNotBlank() })
-        item.sourceValues.forEach { (key, value) ->
+        sourceValues.forEach { (key, value) ->
             source.put(key, value)
         }
     }

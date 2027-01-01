@@ -343,16 +343,34 @@ object Backup {
 
     private fun exportSourceRuntime() {
         if (BackupConfig.ignoreSourceRuntime) return
+        // 带有效期的缓存属于临时数据，不随书源变量备份，否则恢复后会变成永不过期。
         val sourceCaches = appDb.cacheDao.getSourceRuntimeCaches()
+            .filter { it.deadline == 0L && !it.value.isNullOrEmpty() }
+        val sources = ArrayList<Pair<String, BaseSource>>().apply {
+            appDb.bookSourceDao.all.forEach { add("bookSource" to it) }
+            appDb.rssSourceDao.all.forEach { add("rssSource" to it) }
+            appDb.httpTTSDao.all.forEach { add("httpTts" to it) }
+        }
+        // 书源 key 可能互为前缀（例如 URL 里含下划线），按最长前缀确定变量归属，
+        // 避免把 A 的变量也算进 B。
+        val longestFirst = sources.sortedByDescending { it.second.getKey().length }
+        val valuesBySource = HashMap<Pair<String, String>, LinkedHashMap<String, String>>()
+        sourceCaches.forEach { cache ->
+            val key = cache.key
+            val value = cache.value ?: return@forEach
+            if (!key.startsWith("v_")) return@forEach
+            val owner = longestFirst.firstOrNull { (_, source) ->
+                key.startsWith("v_${source.getKey()}_")
+            } ?: return@forEach
+            val prefix = "v_${owner.second.getKey()}_"
+            val variableName = key.removePrefix(prefix)
+            if (variableName.isEmpty()) return@forEach
+            valuesBySource.getOrPut(owner.first to owner.second.getKey()) { linkedMapOf() }[variableName] = value
+        }
         val items = arrayListOf<SourceRuntimeBackupItem>()
-        appDb.bookSourceDao.all.forEach { source ->
-            buildSourceRuntimeItem("bookSource", source, sourceCaches)?.let(items::add)
-        }
-        appDb.rssSourceDao.all.forEach { source ->
-            buildSourceRuntimeItem("rssSource", source, sourceCaches)?.let(items::add)
-        }
-        appDb.httpTTSDao.all.forEach { source ->
-            buildSourceRuntimeItem("httpTts", source, sourceCaches)?.let(items::add)
+        sources.forEach { (type, source) ->
+            val values = valuesBySource[type to source.getKey()].orEmpty()
+            buildSourceRuntimeItem(type, source, values)?.let(items::add)
         }
         if (items.isNotEmpty()) {
             FileUtils.createFileIfNotExist(backupPath + File.separator + "sourceRuntime.json")
@@ -363,21 +381,12 @@ object Backup {
     private fun buildSourceRuntimeItem(
         sourceType: String,
         source: BaseSource,
-        sourceCaches: List<io.legado.app.data.entities.Cache>
+        sourceValues: Map<String, String>
     ): SourceRuntimeBackupItem? {
         val loginInfo = source.getLoginInfo()?.let { raw ->
             GSON.fromJsonObject<HashMap<String, String>>(raw).getOrNull()?.toMap()
         }
         val sourceVariable = source.getVariable().takeIf { it.isNotBlank() }
-        val sourceValues = sourceCaches
-            .asSequence()
-            .filter { it.key.startsWith("v_${source.getKey()}_") }
-            .mapNotNull { cache ->
-                cache.value?.let { value ->
-                    cache.key.removePrefix("v_${source.getKey()}_") to value
-                }
-            }
-            .toMap(linkedMapOf())
         if (loginInfo == null && sourceVariable == null && sourceValues.isEmpty()) {
             return null
         }

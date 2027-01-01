@@ -95,8 +95,15 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
 
     abstract fun gotoTop()
 
+    /** 书架「更多」菜单里是否有「筛选」（筛选面板只有标签式书架有） */
+    protected open val showBookshelfFilterMenu: Boolean
+        get() = false
+
+    protected open fun onBookshelfFilterMenuClick() {}
+
     override fun onCompatCreateOptionsMenu(menu: Menu) {
         menuInflater.inflate(R.menu.main_bookshelf, menu)
+        menu.findItem(R.id.menu_filter)?.isVisible = showBookshelfFilterMenu
     }
 
     protected fun installModernBookshelfOverflow(toolbar: Toolbar) {
@@ -117,7 +124,8 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         modernMenuPopup = ModernActionPopup.showFromMenu(
             anchor,
             R.menu.main_bookshelf,
-            modernMenuPopup
+            modernMenuPopup,
+            prepare = { findItem(R.id.menu_filter)?.isVisible = showBookshelfFilterMenu }
         ) {
             onCompatOptionsItemSelected(it)
             true
@@ -132,6 +140,7 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
     override fun onCompatOptionsItemSelected(item: MenuItem) {
         super.onCompatOptionsItemSelected(item)
         when (item.itemId) {
+            R.id.menu_filter -> onBookshelfFilterMenuClick()
             R.id.menu_remote -> startActivity<RemoteBookActivity>()
             R.id.menu_search -> startActivity<SearchActivity>()
             R.id.menu_update_toc -> activityViewModel.upToc(books, onlyUpdateRead)
@@ -282,8 +291,9 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
                     gridFixedColumns = AppConfig.bookshelfGridFixedColumns,
                     gridCoverWidth = AppConfig.bookshelfGridCoverWidth,
                     gridImmersive = AppConfig.bookshelfGridImmersive,
-                    headerStyle = AppConfig.bookshelfHeaderStyle,
+                    headerStyle = AppConfig.shelfTopLayout,
                     bookCard = AppConfig.bookshelfBookCard,
+                    homeTopBarStyle = AppConfig.bookshelfHomeTopBarStyle,
                 ),
                 onPreviewMarginChange = ::previewBookshelfMargin,
                 onApply = { values ->
@@ -327,6 +337,10 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         if (AppConfig.bookGroupStyle != groupStyle) {
             AppConfig.bookGroupStyle = groupStyle
             notifyMain = true
+        }
+        if (AppConfig.bookshelfHomeTopBarStyle != values.homeTopBarStyle) {
+            AppConfig.bookshelfHomeTopBarStyle = values.homeTopBarStyle
+            refreshBookshelf = true
         }
         if (previousShowBookname != showBookname) {
             AppConfig.showBookname = showBookname
@@ -396,9 +410,9 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
             AppConfig.bookshelfGridImmersive = values.gridImmersive
             structureChanged = true
         }
-        val headerStyle = values.headerStyle.coerceIn(0, 2)
-        if (AppConfig.bookshelfHeaderStyle != headerStyle) {
-            AppConfig.bookshelfHeaderStyle = headerStyle
+        val headerStyle = values.headerStyle.coerceIn(0, 3)
+        if (AppConfig.shelfTopLayout != headerStyle) {
+            AppConfig.shelfTopLayout = headerStyle
             structureChanged = true
         }
         if (AppConfig.bookshelfBookCard != values.bookCard) {

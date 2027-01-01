@@ -1512,6 +1512,12 @@ object ThemePackageManager {
             backgroundImgPath = null,
             backgroundImgBlur = 0
         )
+        // ARC 旧主题会带默认纯黑 searchFieldBackgroundColor，导入时直接清掉，
+        // 让运行时按“未设置”回落到 mutedColor，不再把纯黑存进主题配置。
+        val normalizedSearchFieldColor = config.searchFieldBackgroundColor?.takeUnless {
+            val hex = it.trim().removePrefix("#")
+            hex.equals("FF000000", ignoreCase = true) || hex.equals("000000", ignoreCase = true)
+        }
         return config.copy(
             themeName = pkg.name,
             isNightTheme = pkg.isNightTheme,
@@ -1519,7 +1525,8 @@ object ThemePackageManager {
             bookInfoBackgroundImgPath = resolvePath(config.bookInfoBackgroundImgPath, dir),
             panelBackgroundImgPath = resolvePath(config.panelBackgroundImgPath, dir),
             uiFontPath = resolvePath(config.uiFontPath, dir),
-            titleFontPath = resolvePath(config.titleFontPath, dir)
+            titleFontPath = resolvePath(config.titleFontPath, dir),
+            searchFieldBackgroundColor = normalizedSearchFieldColor
         )
     }
 

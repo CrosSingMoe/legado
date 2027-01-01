@@ -54,6 +54,7 @@ import io.legado.app.ui.book.cache.CacheManageActivity
 import io.legado.app.ui.book.changecover.ChangeCoverDialog
 import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
 import io.legado.app.ui.book.group.GroupSelectDialog
+import io.legado.app.ui.book.explore.ExploreShowActivity
 import io.legado.app.ui.book.info.compose.BookInfoActions
 import io.legado.app.ui.book.info.compose.BookInfoComposeRoute
 import io.legado.app.ui.book.info.compose.BookInfoUiState
@@ -215,6 +216,7 @@ class BookInfoComposeActivity :
             updateUiState()
         }
         viewModel.tocLoadStateData.observe(this) { updateUiState() }
+        viewModel.relatedBooksData.observe(this) { updateUiState() }
         viewModel.waitDialogData.observe(this) {
             upWaitDialogStatus(it)
         }
@@ -414,6 +416,30 @@ class BookInfoComposeActivity :
             onIntroImageLongClick = { source ->
                 showDialogFragment(PhotoDialog(source, viewModel.bookSource?.bookSourceUrl))
             },
+            onRelatedBookClick = { book ->
+                BookInfoNavigator.open(
+                    context = this,
+                    name = book.name,
+                    author = book.author,
+                    bookUrl = book.bookUrl,
+                    origin = book.origin,
+                    originName = book.originName,
+                    coverUrl = book.coverUrl
+                )
+            },
+            onRelatedBooksMore = { module ->
+                startActivity(
+                    Intent(this, ExploreShowActivity::class.java).apply {
+                        putExtra(
+                            "sourceUrl",
+                            viewModel.bookSource?.bookSourceUrl
+                                ?: viewModel.getBook(false)?.origin.orEmpty()
+                        )
+                        putExtra("exploreName", module.title)
+                        putExtra("exploreUrl", module.resolvedUrl)
+                    }
+                )
+            },
             onRefreshEnabledChanged = { enabled ->
                 if (::refreshLayout.isInitialized) {
                     refreshLayout.isEnabled = enabled
@@ -558,7 +584,8 @@ class BookInfoComposeActivity :
             hasBookSource = viewModel.bookSource != null,
             canUpdate = book.canUpdate,
             cloudEntryMode = BookCloudEntryModeStore.get(book.bookUrl),
-            loading = tocPhase.isLoading
+            loading = tocPhase.isLoading,
+            relatedBooks = viewModel.relatedBooksData.value.orEmpty()
         )
         if (::refreshLayout.isInitialized && !tocPhase.isLoading) {
             refreshLayout.isRefreshing = false

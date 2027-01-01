@@ -1650,8 +1650,15 @@ private var pendingMenuAlpha: Int? = null
         )
     }
 
+    /** 各行保持透明，卡片底色统一铺在分组容器上（见 refreshOptionRowBackgrounds） */
     private fun applyOptionRowBackground(row: ItemThemePackageOptionBinding) {
-        // 和列表卡片同一套口径：卡片色 × 界面不透明度，圆角优先跟「卡片圆角」
+        row.root.background = null
+    }
+
+    private fun refreshOptionRowBackgrounds() {
+        val binding = editDialogBinding ?: return
+        // 一组一张卡：底色铺在分组容器上，行保持透明
+        binding.rows.forEach { it.root.background = null }
         val color = UiCorner.surfaceColor(themeCardColorOrDefault())
         val radius = AppConfig.cardCorner.takeIf { it >= 0 }?.dpToPx()?.toFloat()
             ?: UiCorner.panelRadius(this)
@@ -1662,11 +1669,8 @@ private var pendingMenuAlpha: Int? = null
             radius,
             pendingPanelBackgroundScaleType == ThemeConfig.PANEL_BG_FIT
         ) ?: UiCorner.panelImageDrawable(this, radius)
-        row.root.background = if (image == null) base else LayerDrawable(arrayOf(base, image))
-    }
-
-    private fun refreshOptionRowBackgrounds() {
-        editDialogBinding?.rows?.forEach { applyOptionRowBackground(it) }
+        val background = if (image == null) base else LayerDrawable(arrayOf(base, image))
+        binding.sectionGroups.forEach { it.background = background }
     }
 
     private fun showBlurDialog() {

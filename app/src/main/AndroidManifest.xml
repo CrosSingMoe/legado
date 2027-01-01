@@ -316,6 +316,12 @@
             android:name=".ui.config.AppearanceKitActivity"
             android:launchMode="standard" />
         <activity
+            android:name=".ui.config.ShelfHeaderManageActivity"
+            android:launchMode="standard" />
+        <activity
+            android:name=".ui.config.EpubReaderTemplateManageActivity"
+            android:launchMode="standard" />
+        <activity
             android:name=".ui.config.LayoutProfileManageActivity"
             android:launchMode="standard" />
         <activity

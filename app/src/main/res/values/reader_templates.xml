@@ -10,6 +10,15 @@
     <string name="reader_template_scroll_locked">固定为连续滚动，不可更改翻页方式。使用一份 HTML，不区分首页与续页。</string>
     <string name="reader_template_scroll_author_help">滚动模板使用格式版本 2，type 为 scroll，仅编辑 scrollHtml、CSS 和 JavaScript。整章只有一个 data-reader-page=\"scroll\" 和一个自然高度的 data-reader-flow=\"body\" 正文区。可将正文放入设定高度的 data-reader-scroll-viewport 容器，只滚动中央阅读框，页眉页脚固定；不加容器时整章随页面滚动。</string>
     <string name="reader_template_title">页面模板</string>
+    <string name="reader_scheme_epub_section">EPUB 渲染</string>
+    <string name="reader_scheme_epub_loading_title">EPUB 加载模板</string>
+    <string name="reader_scheme_epub_reader_title">EPUB 渲染模板</string>
+    <string name="reader_scheme_manage_epub_loading">管理 EPUB 加载模板</string>
+    <string name="reader_scheme_manage_epub_reader">管理 EPUB 渲染模板</string>
+    <string name="epub_reader_templates">EPUB 渲染模板</string>
+    <string name="epub_reader_templates_summary">管理普通正文 EPUB 渲染的页面模板</string>
+    <string name="epub_reader_selected">当前使用：%1$s</string>
+    <string name="epub_reader_default">默认模板</string>
     <string name="reader_template_scope">普通正文 EPUB 模式始终使用页面模板。配色、字体、字号、间距和页眉页脚都在模板中设置，原阅读样式与相关设置入口不再显示。分页模板可分别设计首页与续页；滚动模板使用一份连续 HTML，翻页方式固定为滚动。高亮加入正文后再测量布局，段评气泡保留。</string>
     <string name="reader_template_selected">已应用</string>
     <string name="reader_template_apply">应用</string>
