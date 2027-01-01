@@ -344,7 +344,7 @@ object CoverCollectionManager {
         val collectionId = appCtx.getPrefString(
             if (isNight) PreferKey.coverCollectionNight else PreferKey.coverCollectionDay
         ) ?: return null
-        val collection = loadIndex(isNight).firstOrNull { it.id == collectionId } ?: return null
+        val collection = findSelectedCollection(isNight, collectionId) ?: return null
         if (collection.images.isEmpty()) return null
         val mode = appCtx.getPrefString(
             if (isNight) PreferKey.coverCollectionModeNight else PreferKey.coverCollectionModeDay,
@@ -360,9 +360,25 @@ object CoverCollectionManager {
         return path.takeIf { File(it).exists() }
     }
 
+    /** 选中项在缓存里找不到/图片为空时重读一次索引，避免主题导入后旧缓存把它顶掉。 */
+    private fun findSelectedCollection(isNight: Boolean, collectionId: String): Collection? {
+        var collection = loadIndex(isNight).firstOrNull { it.id == collectionId }
+        if (collection == null || collection.images.isEmpty()) {
+            invalidateCache()
+            collection = loadIndex(isNight).firstOrNull { it.id == collectionId }
+        }
+        return collection
+    }
+
+    fun invalidateCache() {
+        dayCache = null
+        nightCache = null
+    }
+
     fun setSelected(isNight: Boolean, collectionId: String?) {
         val key = if (isNight) PreferKey.coverCollectionNight else PreferKey.coverCollectionDay
         appCtx.putPrefString(key, collectionId.orEmpty())
+        invalidateCache()
     }
 
     fun collectionDir(collection: Collection): File {

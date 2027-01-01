@@ -663,6 +663,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(0),
         if (!isAdded) return
         val targetGroupId = groupId
         dismissBookshelfTransientUi()
+        io.legado.app.help.config.CoverCollectionManager.invalidateCache()
         val params = BookshelfLayoutParams.read()
         bookshelfLayout = params.layout
         bookshelfMargin = params.margin

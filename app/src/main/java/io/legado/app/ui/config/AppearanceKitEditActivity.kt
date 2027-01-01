@@ -380,6 +380,9 @@ private fun BindingSection(
         BindingRow("封面图集", if (isNight) binding.nightCoverCollection else binding.dayCoverCollection, options.coverCollections, "使用默认封面图集", palette, {
             onBindingChange(binding.copy().apply { if (isNight) nightCoverCollection = it else dayCoverCollection = it })
         }, onSelect)
+        BindingRow("书架轮播图", if (isNight) binding.nightShelfHeaderCollection else binding.dayShelfHeaderCollection, options.shelfHeaderCollections, "不绑定（保持当前）", palette, {
+            onBindingChange(binding.copy().apply { if (isNight) nightShelfHeaderCollection = it else dayShelfHeaderCollection = it })
+        }, onSelect)
     }
 }
 

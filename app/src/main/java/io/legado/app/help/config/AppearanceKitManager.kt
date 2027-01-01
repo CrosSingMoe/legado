@@ -170,6 +170,8 @@ object AppearanceKitManager {
             if (generation != currentModeThemeGeneration.get()) return false
             if (binding != null) {
                 applyCurrentThemeRef(context, binding, isNightTheme)
+                applyCoverCollectionRef(binding, isNightTheme)
+                applyShelfHeaderRef(binding, isNightTheme)
             }
             currentCoroutineContext().ensureActive()
             if (generation != currentModeThemeGeneration.get()) return false
@@ -278,7 +280,12 @@ object AppearanceKitManager {
                 .map { ComponentRef(it.dirName, it.config.name) },
             coverCollections = CoverCollectionManager.loadEntries(isNight)
                 .filter { it.source != CoverCollectionManager.Source.REMOTE }
-                .map { ComponentRef(it.collection.id, it.collection.name) }
+                .map { ComponentRef(it.collection.id, it.collection.name) },
+            shelfHeaderCollections = listOf(
+                ComponentRef(ShelfHeaderCollectionManager.NONE_ID, "无书架轮播图")
+            ) + ShelfHeaderCollectionManager.load(isNight).map {
+                ComponentRef(it.id, it.name)
+            }
         )
     }
 
@@ -697,8 +704,10 @@ object AppearanceKitManager {
         applyTopBarRef(true, binding.nightTopBar)
         applyNavigationRef(false, binding.dayNavigationBar)
         applyNavigationRef(true, binding.nightNavigationBar)
-        CoverCollectionManager.setSelected(false, binding.dayCoverCollection?.dirName)
-        CoverCollectionManager.setSelected(true, binding.nightCoverCollection?.dirName)
+        applyCoverCollectionRef(binding, false)
+        applyCoverCollectionRef(binding, true)
+        applyShelfHeaderRef(binding, false)
+        applyShelfHeaderRef(binding, true)
         if (AppConfig.isNightTheme != currentNight) {
             AppConfig.isNightTheme = currentNight
         }
@@ -730,6 +739,24 @@ object AppearanceKitManager {
 
     private suspend fun applyCurrentThemeRef(context: Context, binding: KitBinding, isNight: Boolean) {
         applyThemeRef(context, isNight, if (isNight) binding.nightTheme else binding.dayTheme)
+    }
+
+    private fun applyShelfHeaderRef(binding: KitBinding, isNight: Boolean) {
+        val ref = (if (isNight) binding.nightShelfHeaderCollection else binding.dayShelfHeaderCollection)
+            ?: (if (isNight) binding.dayShelfHeaderCollection else binding.nightShelfHeaderCollection)
+            ?: return
+        when (ref.dirName) {
+            ShelfHeaderCollectionManager.NONE_ID ->
+                ShelfHeaderCollectionManager.setSelected(isNight, ShelfHeaderCollectionManager.NONE_ID)
+            else -> ShelfHeaderCollectionManager.setSelected(isNight, ref.dirName)
+        }
+    }
+
+    private fun applyCoverCollectionRef(binding: KitBinding, isNight: Boolean) {
+        val ref = (if (isNight) binding.nightCoverCollection else binding.dayCoverCollection)
+            ?: (if (isNight) binding.dayCoverCollection else binding.nightCoverCollection)
+            ?: return
+        CoverCollectionManager.setSelected(isNight, ref.dirName)
     }
 
     private suspend fun applyTopBarRef(isNight: Boolean, ref: ComponentRef?) {
@@ -800,6 +827,9 @@ object AppearanceKitManager {
         result.coverCollections.forEach {
             binding.setCoverCollection(it.isNight, ComponentRef(it.id, it.name))
         }
+        result.shelfHeaderCollections.forEach {
+            binding.setShelfHeaderCollection(it.isNight, ComponentRef(it.id, it.name))
+        }
         return saveOrReplaceKit(
             StoredAppearanceKit(
                 id = "theme_${name.normalizeFileName()}",
@@ -844,6 +874,8 @@ object AppearanceKitManager {
             nightNavigationBar = currentNavigationRef(true),
             dayCoverCollection = currentCoverRef(false),
             nightCoverCollection = currentCoverRef(true),
+            dayShelfHeaderCollection = currentShelfHeaderRef(false),
+            nightShelfHeaderCollection = currentShelfHeaderRef(true),
             layoutProfileId = currentLayoutProfileRef(),
             splashProfileId = currentSplashProfileRef(),
             floatingBottomBarHideSearch = AppConfig.floatingBottomBarHideSearch
@@ -886,6 +918,15 @@ object AppearanceKitManager {
     private suspend fun currentCoverRef(isNight: Boolean): ComponentRef? {
         val entry = CoverCollectionManager.selectedEntry(isNight) ?: return null
         return ComponentRef(entry.collection.id, entry.collection.name)
+    }
+
+    private fun currentShelfHeaderRef(isNight: Boolean): ComponentRef? {
+        if (ShelfHeaderCollectionManager.isExplicitlyDisabled(isNight)) {
+            return ComponentRef(ShelfHeaderCollectionManager.NONE_ID, "无书架轮播图")
+        }
+        val id = ShelfHeaderCollectionManager.selectedCollectionId(isNight) ?: return null
+        val collection = ShelfHeaderCollectionManager.get(isNight, id) ?: return null
+        return ComponentRef(collection.id, collection.name)
     }
 
     private suspend fun deleteExclusiveComponents(target: StoredAppearanceKit, others: List<StoredAppearanceKit>) {
@@ -1190,7 +1231,9 @@ data class StoredAppearanceKit(
             binding.nightTheme?.let { "夜间主题" },
             binding.dayNavigationBar?.let { "底栏" } ?: binding.nightNavigationBar?.let { "底栏" },
             binding.dayTopBar?.let { "顶栏" } ?: binding.nightTopBar?.let { "顶栏" },
-            binding.dayCoverCollection?.let { "封面" } ?: binding.nightCoverCollection?.let { "封面" }
+            binding.dayCoverCollection?.let { "封面" } ?: binding.nightCoverCollection?.let { "封面" },
+            binding.dayShelfHeaderCollection?.let { "书架轮播图" }
+                ?: binding.nightShelfHeaderCollection?.let { "书架轮播图" }
         ).distinct()
         return AppearanceKit(
             id = id,
@@ -1214,6 +1257,8 @@ data class KitBinding(
     var nightNavigationBar: ComponentRef? = null,
     var dayCoverCollection: ComponentRef? = null,
     var nightCoverCollection: ComponentRef? = null,
+    var dayShelfHeaderCollection: ComponentRef? = null,
+    var nightShelfHeaderCollection: ComponentRef? = null,
     // 绑定的排版包 id（null = 不绑定）。应用主题时一并应用该排版包。
     var layoutProfileId: String? = null,
     // 绑定的启动页包 id（null = 不绑定）。应用主题时一并应用该启动页。
@@ -1231,6 +1276,8 @@ data class KitBinding(
             nightNavigationBar = imported.nightNavigationBar ?: nightNavigationBar,
             dayCoverCollection = imported.dayCoverCollection ?: dayCoverCollection,
             nightCoverCollection = imported.nightCoverCollection ?: nightCoverCollection,
+            dayShelfHeaderCollection = imported.dayShelfHeaderCollection ?: dayShelfHeaderCollection,
+            nightShelfHeaderCollection = imported.nightShelfHeaderCollection ?: nightShelfHeaderCollection,
             layoutProfileId = imported.layoutProfileId ?: layoutProfileId,
             splashProfileId = imported.splashProfileId ?: splashProfileId,
             floatingBottomBarHideSearch = imported.floatingBottomBarHideSearch ?: floatingBottomBarHideSearch
@@ -1268,6 +1315,14 @@ data class KitBinding(
             dayCoverCollection = ref
         }
     }
+
+    fun setShelfHeaderCollection(isNight: Boolean, ref: ComponentRef?) {
+        if (isNight) {
+            nightShelfHeaderCollection = ref
+        } else {
+            dayShelfHeaderCollection = ref
+        }
+    }
 }
 
 @Keep
@@ -1275,7 +1330,8 @@ data class AppearanceKitEditOptions(
     val themes: List<ComponentRef> = emptyList(),
     val topBars: List<ComponentRef> = emptyList(),
     val navigationBars: List<ComponentRef> = emptyList(),
-    val coverCollections: List<ComponentRef> = emptyList()
+    val coverCollections: List<ComponentRef> = emptyList(),
+    val shelfHeaderCollections: List<ComponentRef> = emptyList()
 )
 
 @Keep

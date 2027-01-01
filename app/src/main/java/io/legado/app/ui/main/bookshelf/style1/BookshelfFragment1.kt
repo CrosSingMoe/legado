@@ -494,6 +494,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(0) {
         if (!isAdded) return
         val targetGroupId = groupId
         dismissBookshelfTransientUi()
+        io.legado.app.help.config.CoverCollectionManager.invalidateCache()
         structureVersion++
         fragmentMap.clear()
         viewPagerBookshelf.post {
