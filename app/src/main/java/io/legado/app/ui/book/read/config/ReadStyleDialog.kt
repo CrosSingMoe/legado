@@ -6,10 +6,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -19,9 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -127,7 +123,7 @@ import io.legado.app.utils.toastOnUi
 class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
     FontSelectDialog.CallBack {
 
-    override val maxSheetHeightFraction: Float = 0.58f
+    override val maxSheetHeightFraction: Float = 0.78f
 
     private val callBack get() = activity as? ReadBookActivity
 
@@ -174,7 +170,6 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
      */
     private var refreshTick by mutableIntStateOf(0)
     private var pendingSelfConfigEvents = 0
-    private var lastSheetHeight = 0
 
     /** 标题样式 / 信息与颜色折叠区需要的外部动作（选择器、取色器、高级标题页） */
     private val tipActions = ReaderTipActions(
@@ -199,7 +194,6 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
     )
 
     override fun onDismiss(dialog: DialogInterface) {
-        (activity as? io.legado.app.ui.book.read.ReadBookActivity)?.setStyleSheetPreviewOffset(0)
         ReadBookConfig.save()
         super.onDismiss(dialog)
     }
@@ -217,124 +211,99 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
         bgPresetImages = runCatching {
             requireContext().assets.list("bg")?.toList().orEmpty()
         }.getOrDefault(emptyList())
-        val view = ComposeView(requireContext()).apply {
+        return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent { ReadStyleContent() }
         }
-        view.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
-            val height = (bottom - top).coerceAtLeast(0)
-            if (height != lastSheetHeight) {
-                lastSheetHeight = height
-                (activity as? io.legado.app.ui.book.read.ReadBookActivity)
-                    ?.setStyleSheetPreviewOffset(height)
-            }
-        }
-        return view
     }
 
     @Composable
     private fun ReadStyleContent() {
         refreshTick
         LaunchedEffect(refreshTick) { loadAdvancedEntries() }
-        var collapsed by remember { mutableStateOf(false) }
         ReaderBottomSheetFrame(maxHeightFraction = maxSheetHeightFraction) { style ->
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (ReadBookConfig.usingEpubLayout) {
-                                R.string.epub_layout_profile
-                            } else {
-                                R.string.native_layout_profile
-                            }
-                        ),
-                        color = style.primaryText,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = if (collapsed) "展开" else "收起",
-                        color = style.accent,
-                        fontSize = 13.sp,
-                        modifier = Modifier
-                            .clickable { collapsed = !collapsed }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-                if (!collapsed) {
-                    ReaderStyleTabDock(
-                        selectedIndex = activeTab,
-                        style = style,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    ) { activeTab = it }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        when (ReaderStyleTab.entries[activeTab]) {
-                            ReaderStyleTab.PRESET -> ReaderSchemePanel(
-                                style = style,
-                                tick = refreshTick,
-                                onSelectRenderMode = ::changeRenderMode,
-                                onApplyNativeProfile = ::applyNativeLayoutProfile,
-                                onApplyEpubTemplate = ::applyEpubLoadingTemplate,
-                                onOpenLayoutProfile = {
-                                    openExternal(LayoutProfileManageActivity::class.java)
-                                },
-                                onOpenEpubTemplates = {
-                                    openExternal(EpubLoadingTemplateManageActivity::class.java)
-                                },
-                                onOpenReaderTemplates = {
-                                    openExternal(io.legado.app.ui.config.EpubReaderTemplateManageActivity::class.java)
-                                }
-                            )
-
-                            ReaderStyleTab.APPEARANCE -> ReaderAppearancePanel(
-                                style = style,
-                                tick = refreshTick,
-                                onPickTextColor = ::showTextColorPicker,
-                                onPickBgColor = ::showBgColorPicker,
-                                onPickAccentColor = ::showTextAccentColorPicker,
-                                bgPresetImages = bgPresetImages,
-                                onPickBgImage = ::pickBgImage,
-                                onConfigChanged = ::postReadConfigChanged
-                            )
-
-                            ReaderStyleTab.TYPOGRAPHY -> ReaderTypographyPanel(
-                                style = style,
-                                tick = refreshTick,
-                                onOpenFont = { showDialogFragment<FontSelectDialog>() },
-                                onOpenChineseConverter = ::cycleChineseConverter,
-                                onPageAnimChanged = ::applyPageAnim,
-                                onOpenAdvancedTitle = { openExternal(AdvancedTitleManageActivity::class.java) },
-                                onOpenAdvancedHeader = { openAdvancedTip(AdvancedTipSlot.HEADER) },
-                                onOpenAdvancedFooter = { openAdvancedTip(AdvancedTipSlot.FOOTER) },
-                                advancedTitleEntries = advancedTitleEntries,
-                                headerTipEntries = headerTipEntries,
-                                footerTipEntries = footerTipEntries,
-                                onApplyAdvancedTitle = ::applyAdvancedTitle,
-                                onApplyAdvancedHeader = { applyAdvancedTip(AdvancedTipSlot.HEADER, it) },
-                                onApplyAdvancedFooter = { applyAdvancedTip(AdvancedTipSlot.FOOTER, it) },
-                                onOpenHighlightManage = { openExternal(HighlightRuleManageActivity::class.java) },
-                                tipActions = tipActions,
-                                highlightRules = highlightRules,
-                                highlightSorting = highlightSorting,
-                                highlightActions = highlightActions,
-                                onConfigChanged = ::postReadConfigChanged
-                            )
-
+                Text(
+                    text = stringResource(
+                        if (ReadBookConfig.usingEpubLayout) {
+                            R.string.epub_layout_profile
+                        } else {
+                            R.string.native_layout_profile
                         }
+                    ),
+                    color = style.primaryText,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                ReaderStyleTabDock(
+                    selectedIndex = activeTab,
+                    style = style,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                ) { activeTab = it }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 520.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when (ReaderStyleTab.entries[activeTab]) {
+                        ReaderStyleTab.PRESET -> ReaderSchemePanel(
+                            style = style,
+                            tick = refreshTick,
+                            onSelectRenderMode = ::changeRenderMode,
+                            onApplyNativeProfile = ::applyNativeLayoutProfile,
+                            onApplyEpubTemplate = ::applyEpubLoadingTemplate,
+                            onOpenLayoutProfile = {
+                                openExternal(LayoutProfileManageActivity::class.java)
+                            },
+                            onOpenEpubTemplates = {
+                                openExternal(EpubLoadingTemplateManageActivity::class.java)
+                            },
+                            onOpenReaderTemplates = {
+                                openExternal(io.legado.app.ui.config.EpubReaderTemplateManageActivity::class.java)
+                            }
+                        )
+
+                        ReaderStyleTab.APPEARANCE -> ReaderAppearancePanel(
+                            style = style,
+                            tick = refreshTick,
+                            onPickTextColor = ::showTextColorPicker,
+                            onPickBgColor = ::showBgColorPicker,
+                            onPickAccentColor = ::showTextAccentColorPicker,
+                            bgPresetImages = bgPresetImages,
+                            onPickBgImage = ::pickBgImage,
+                            onConfigChanged = ::postReadConfigChanged
+                        )
+
+                        ReaderStyleTab.TYPOGRAPHY -> ReaderTypographyPanel(
+                            style = style,
+                            tick = refreshTick,
+                            onOpenFont = { showDialogFragment<FontSelectDialog>() },
+                            onOpenChineseConverter = ::cycleChineseConverter,
+                            onPageAnimChanged = ::applyPageAnim,
+                            onOpenAdvancedTitle = { openExternal(AdvancedTitleManageActivity::class.java) },
+                            onOpenAdvancedHeader = { openAdvancedTip(AdvancedTipSlot.HEADER) },
+                            onOpenAdvancedFooter = { openAdvancedTip(AdvancedTipSlot.FOOTER) },
+                            advancedTitleEntries = advancedTitleEntries,
+                            headerTipEntries = headerTipEntries,
+                            footerTipEntries = footerTipEntries,
+                            onApplyAdvancedTitle = ::applyAdvancedTitle,
+                            onApplyAdvancedHeader = { applyAdvancedTip(AdvancedTipSlot.HEADER, it) },
+                            onApplyAdvancedFooter = { applyAdvancedTip(AdvancedTipSlot.FOOTER, it) },
+                            onOpenHighlightManage = { openExternal(HighlightRuleManageActivity::class.java) },
+                            tipActions = tipActions,
+                            highlightRules = highlightRules,
+                            highlightSorting = highlightSorting,
+                            highlightActions = highlightActions,
+                            onConfigChanged = ::postReadConfigChanged
+                        )
+
                     }
                 }
             }
