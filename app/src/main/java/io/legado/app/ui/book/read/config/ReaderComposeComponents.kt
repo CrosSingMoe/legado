@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,10 +29,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -124,24 +131,29 @@ fun ReaderBottomSheetFrame(
     modifier: Modifier = Modifier,
     maxHeightFraction: Float = ReaderSheetDefaults.MaxHeightFraction,
     contentPadding: PaddingValues = ReaderSheetDefaults.ContentPadding,
+    resizable: Boolean = false,
     content: @Composable (AppDialogStyle) -> Unit
 ) {
     val style = rememberReaderMenuDialogStyle()
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * maxHeightFraction)
+    val maxHeightDp = (LocalConfiguration.current.screenHeightDp * maxHeightFraction)
         .toInt()
         .coerceAtLeast(280)
-        .dp
+    val minHeightDp = 200
     val shape = RoundedCornerShape(topStart = style.panelRadius, topEnd = style.panelRadius)
     val baseDensity = LocalDensity.current
+    var dragHeightDp by remember { mutableStateOf<Int?>(null) }
+    var currentHeightPx by remember { mutableStateOf(0) }
+    val frameModifier = if (resizable && dragHeightDp != null) {
+        modifier.fillMaxWidth().height(dragHeightDp!!.dp).navigationBarsPadding()
+    } else {
+        modifier.fillMaxWidth().heightIn(max = maxHeightDp.dp).navigationBarsPadding()
+    }
     CompositionLocalProvider(
         LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = style.bodyFontFamily),
         LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * style.fontScale)
     ) {
         Surface(
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(max = maxHeight)
-                .navigationBarsPadding(),
+            modifier = frameModifier.onSizeChanged { currentHeightPx = it.height },
             shape = shape,
             color = style.surface,
             contentColor = style.primaryText,
@@ -158,6 +170,41 @@ fun ReaderBottomSheetFrame(
                     .padding(contentPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (resizable) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(16.dp)
+                            .pointerInput(maxHeightDp, baseDensity.density) {
+                                detectVerticalDragGestures(
+                                    onDragStart = {
+                                        val current = dragHeightDp
+                                            ?: (currentHeightPx / baseDensity.density).toInt()
+                                        dragHeightDp = current.coerceIn(minHeightDp, maxHeightDp)
+                                    },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        val current = dragHeightDp
+                                            ?: (currentHeightPx / baseDensity.density).toInt()
+                                        dragHeightDp = (current - dragAmount / baseDensity.density)
+                                            .toInt()
+                                            .coerceIn(minHeightDp, maxHeightDp)
+                                    }
+                                )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(40.dp)
+                                .height(4.dp)
+                                .background(
+                                    style.secondaryText.copy(alpha = 0.45f),
+                                    RoundedCornerShape(2.dp)
+                                )
+                        )
+                    }
+                }
                 content(style)
             }
         }

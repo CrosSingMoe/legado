@@ -221,7 +221,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
     private fun ReadStyleContent() {
         refreshTick
         LaunchedEffect(refreshTick) { loadAdvancedEntries() }
-        ReaderBottomSheetFrame(maxHeightFraction = maxSheetHeightFraction) { style ->
+        ReaderBottomSheetFrame(maxHeightFraction = maxSheetHeightFraction, resizable = true) { style ->
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
