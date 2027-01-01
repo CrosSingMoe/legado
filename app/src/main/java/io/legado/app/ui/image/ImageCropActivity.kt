@@ -38,13 +38,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.min
 import io.legado.app.ui.widget.compose.ComposeRootBinding
 import io.legado.app.ui.widget.ImageCropOverlayView
 import io.legado.app.ui.widget.image.PhotoView
@@ -101,11 +107,13 @@ class ImageCropActivity : BaseActivity<ComposeRootBinding>(
         cropOverlay.setAspect(aspectWidth, aspectHeight)
         photoView.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
         photoView.setMaxScale(6f)
+        photoView.minScale = 0.05f
         initComposeContent()
 
-
-        cropOverlay.post {
-            updatePhotoViewport()
+        photoView.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
+            if (r > l && b > t && sourceBitmap != null) {
+                photoView.post { fillPhotoViewport() }
+            }
         }
         loadImage()
     }
@@ -136,15 +144,47 @@ class ImageCropActivity : BaseActivity<ComposeRootBinding>(
         onCancel: () -> Unit,
         onConfirm: () -> Unit
     ) {
-        androidx.compose.foundation.layout.Box(
+        androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = androidx.compose.ui.Modifier
                 .fillMaxSize()
                 .background(androidx.compose.ui.graphics.Color(0xFF111111))
         ) {
-            androidx.compose.ui.viewinterop.AndroidView(
-                modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                factory = { photoView }
-            )
+            val density = LocalDensity.current
+            val horizontalPadding = with(density) { 24.dp.toPx() }
+            val topPadding = with(density) { 36.dp.toPx() }
+            val bottomPadding = with(density) { 88.dp.toPx() }
+            val availableWidth = (constraints.maxWidth - horizontalPadding * 2f).coerceAtLeast(1f)
+            val availableHeight = (constraints.maxHeight - topPadding - bottomPadding).coerceAtLeast(1f)
+            val targetRatio = aspectWidth.toFloat() / aspectHeight
+            var cropWidthPx = availableWidth
+            var cropHeightPx = cropWidthPx / targetRatio
+            if (cropHeightPx > availableHeight) {
+                cropHeightPx = availableHeight
+                cropWidthPx = cropHeightPx * targetRatio
+            }
+            if (aspectWidth == aspectHeight) {
+                val maxSize = min(availableWidth, availableHeight)
+                cropWidthPx = maxSize
+                cropHeightPx = maxSize
+            }
+            val leftPx = (constraints.maxWidth - cropWidthPx) / 2f
+            val topPx = topPadding + (availableHeight - cropHeightPx) / 2f
+            androidx.compose.foundation.layout.Box(
+                modifier = androidx.compose.ui.Modifier
+                    .offset(
+                        x = with(density) { leftPx.toDp() },
+                        y = with(density) { topPx.toDp() }
+                    )
+                    .size(
+                        width = with(density) { cropWidthPx.toDp() },
+                        height = with(density) { cropHeightPx.toDp() }
+                    )
+            ) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                    factory = { photoView }
+                )
+            }
             androidx.compose.ui.viewinterop.AndroidView(
                 modifier = androidx.compose.ui.Modifier.fillMaxSize(),
                 factory = { cropOverlay }
@@ -205,7 +245,7 @@ class ImageCropActivity : BaseActivity<ComposeRootBinding>(
             sourceBitmap = bitmap
             photoView.setImageBitmap(bitmap)
             photoView.post {
-                updatePhotoViewport()
+                fillPhotoViewport()
             }
         }
     }
@@ -317,30 +357,11 @@ class ImageCropActivity : BaseActivity<ComposeRootBinding>(
         }
     }
 
-    private fun updatePhotoViewport() {
-        val cropRect = cropOverlay.getCropRect()
-        if (cropRect.isEmpty) return
-        val layoutParams = (photoView.layoutParams as? FrameLayout.LayoutParams)
-            ?: FrameLayout.LayoutParams(
-                cropRect.width().roundToInt(),
-                cropRect.height().roundToInt()
-            )
-        layoutParams.width = cropRect.width().roundToInt()
-        layoutParams.height = cropRect.height().roundToInt()
-        layoutParams.leftMargin = cropRect.left.roundToInt()
-        layoutParams.topMargin = cropRect.top.roundToInt()
-        photoView.layoutParams = layoutParams
-        photoView.scaleType = ImageView.ScaleType.CENTER_INSIDE
-        photoView.post {
-            photoView.fillRect(
-                RectF(
-                    0f,
-                    0f,
-                    photoView.width.toFloat(),
-                    photoView.height.toFloat()
-                )
-            )
-        }
+    private fun fillPhotoViewport() {
+        val width = photoView.width
+        val height = photoView.height
+        if (width <= 0 || height <= 0) return
+        photoView.fillRect(RectF(0f, 0f, width.toFloat(), height.toFloat()))
     }
 
     private fun saveCrop() {

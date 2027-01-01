@@ -41,6 +41,9 @@ class PhotoView @JvmOverloads constructor(
     var mAnimaDuring = 0
     private var mMaxScale = 0f
 
+    /** 最小缩放比例（相对当前基础矩阵）。裁剪页允许缩小于 1，避免松手弹回。 */
+    var minScale = 1f
+
     var MAX_OVER_SCROLL = 0
     var MAX_FLING_OVER_SCROLL = 0
     var MAX_OVER_RESISTANCE = 0
@@ -498,9 +501,10 @@ class PhotoView @JvmOverloads constructor(
             mDegrees = toDegrees
         }
         var scale = mScale
-        if (mScale < 1) {
-            scale = 1f
-            mTranslate.withScale(mScale, 1F)
+        val lowerBound = minScale.coerceAtLeast(0.01f)
+        if (mScale < lowerBound) {
+            scale = lowerBound
+            mTranslate.withScale(mScale, lowerBound)
         } else if (mScale > mMaxScale) {
             scale = mMaxScale
             mTranslate.withScale(mScale, mMaxScale)
