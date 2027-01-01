@@ -82,61 +82,6 @@ class ThemePackageEditView(context: Context) {
     /** 每个分组的整块卡片容器（一行一个卡片改成一组一个卡片） */
     val sectionGroups = mutableListOf<LinearLayout>()
 
-    private val previewPanel = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(14.dpToPx(), 14.dpToPx(), 14.dpToPx(), 14.dpToPx())
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 6.dpToPx() }
-    }
-
-    private val previewTitle = TextView(context).apply {
-        text = "书架"
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        setTypeface(typeface, Typeface.BOLD)
-    }
-
-    private val previewSubtitle = TextView(context).apply {
-        text = "12 本 · 上次读到第 3 章"
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        setPadding(0, 4.dpToPx(), 0, 0)
-    }
-
-    private val previewCoverRow = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        setPadding(0, 12.dpToPx(), 0, 0)
-    }
-
-    private val previewCovers: List<View> = List(3) {
-        View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(52.dpToPx(), 74.dpToPx()).apply {
-                marginEnd = 8.dpToPx()
-            }
-        }
-    }
-
-    private val previewCardText = TextView(context).apply {
-        text = "示例卡片"
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        setPadding(12.dpToPx(), 10.dpToPx(), 12.dpToPx(), 10.dpToPx())
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 12.dpToPx() }
-    }
-
-    private val previewAction = TextView(context).apply {
-        text = "继续阅读"
-        gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        setPadding(16.dpToPx(), 8.dpToPx(), 16.dpToPx(), 8.dpToPx())
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 12.dpToPx() }
-    }
-
     // 旧的 Tab 结构保留成隐藏控件，避免调用方引用报错，实际不再显示
     val tabGroup: LinearLayout = LinearLayout(context).apply { visibility = View.GONE }
     val btnColorGroup: TextView = tabButton(context, R.string.theme_group_color)
@@ -279,14 +224,6 @@ class ThemePackageEditView(context: Context) {
         modeTabBar.addView(btnDarkMode)
         contentColumn.addView(modeTabBar)
 
-        previewPanel.addView(previewTitle)
-        previewPanel.addView(previewSubtitle)
-        previewCovers.forEach { previewCoverRow.addView(it) }
-        previewPanel.addView(previewCoverRow)
-        previewPanel.addView(previewCardText)
-        previewPanel.addView(previewAction)
-        contentColumn.addView(sectionTitle(ctx, R.string.theme_preview))
-        contentColumn.addView(previewPanel)
         contentColumn.addView(sectionTitle(ctx, R.string.theme_name))
         contentColumn.addView(etName)
 
@@ -324,10 +261,7 @@ class ThemePackageEditView(context: Context) {
         root.addView(actionBar)
     }
 
-    /**
-     * 实时预览：书架卡片 + 标题 + 次要文字 + 强调按钮。
-     * 颜色全部由当前表单里的值推出来，改一个色就刷一次。
-     */
+    /** 实时预览已移除，保留空方法兼容调用方。 */
     fun updatePreview(
         background: Int,
         card: Int,
@@ -335,22 +269,6 @@ class ThemePackageEditView(context: Context) {
         secondText: Int,
         accent: Int
     ) {
-        previewPanel.background = rounded(background, 16, ColorUtils.withAlpha(text, 0.12f))
-        previewTitle.setTextColor(text)
-        previewSubtitle.setTextColor(secondText)
-        // 三本书：强调色、强调色淡一档、文字色淡底，模拟书架
-        previewCovers.forEachIndexed { index, cover ->
-            val color = when (index) {
-                0 -> accent
-                1 -> ColorUtils.withAlpha(accent, 0.55f)
-                else -> ColorUtils.withAlpha(text, 0.18f)
-            }
-            cover.background = rounded(color, 6, ColorUtils.withAlpha(text, 0.10f))
-        }
-        previewCardText.background = rounded(card, 12)
-        previewCardText.setTextColor(text)
-        previewAction.background = rounded(accent, 999)
-        previewAction.setTextColor(if (ColorUtils.isColorLight(accent)) Color.BLACK else Color.WHITE)
     }
 
     fun setActiveMode(isNight: Boolean, accent: Int, inactive: Int) {
