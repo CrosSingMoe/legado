@@ -758,6 +758,7 @@ private var pendingMenuAlpha: Int? = null
         onDismiss: () -> Unit,
         binding: ThemePackageEditView
     ) {
+        refreshOptionRowBackgrounds(binding)
         val entry = editingEntry
         binding.btnDelete.visibility =
             if (entry?.source == ThemePackageManager.Source.LOCAL) View.VISIBLE else View.GONE
@@ -1655,21 +1656,30 @@ private var pendingMenuAlpha: Int? = null
         row.root.background = null
     }
 
-    private fun refreshOptionRowBackgrounds() {
-        val binding = editDialogBinding ?: return
+    private fun refreshOptionRowBackgrounds(binding: ThemePackageEditView? = editDialogBinding) {
+        binding ?: return
         // 一组一张卡：底色铺在分组容器上，行保持透明
         binding.rows.forEach { it.root.background = null }
         val color = UiCorner.surfaceColor(themeCardColorOrDefault())
         val radius = AppConfig.cardCorner.takeIf { it >= 0 }?.dpToPx()?.toFloat()
             ?: UiCorner.panelRadius(this)
-        val base = UiCorner.opaqueRounded(color, radius)
+        val border = UiCorner.panelBorderColor(this)
+        val base = if (border != null) {
+            UiCorner.roundedStroke(color, radius, 1.dpToPx(), border)
+        } else {
+            UiCorner.opaqueRounded(color, radius)
+        }
         // 编辑中的主题有卡片壁纸就铺上；没有就回退全局卡片壁纸，别让两处表现不一致
         val image = UiCorner.panelImageForPath(
             pendingPanelBackgroundPath,
             radius,
             pendingPanelBackgroundScaleType == ThemeConfig.PANEL_BG_FIT
         ) ?: UiCorner.panelImageDrawable(this, radius)
-        val background = if (image == null) base else LayerDrawable(arrayOf(base, image))
+        val background = when {
+            image == null -> base
+            border == null -> LayerDrawable(arrayOf(base, image))
+            else -> LayerDrawable(arrayOf(base, image, UiCorner.strokeOnly(radius, 1.dpToPx(), border)))
+        }
         binding.sectionGroups.forEach { it.background = background }
     }
 
@@ -2271,7 +2281,8 @@ private var pendingMenuAlpha: Int? = null
                     emptyList<ThemePackageManager.Entry>() to AppearanceKitManager.importPackage(file).total
                 } else {
                     val result = ThemePackageManager.importPackageDetailed(file)
-                    val extraCount = result.navigationBars.size + result.coverCollections.size
+                    val extraCount = result.navigationBars.size + result.coverCollections.size +
+                        result.shelfHeaderCollections.size
                     val totalCount = if (extraCount > 0) {
                         result.themes.size + extraCount
                     } else {

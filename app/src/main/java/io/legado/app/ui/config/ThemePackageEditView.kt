@@ -48,7 +48,7 @@ class ThemePackageEditView(context: Context) {
 
     private val contentColumn = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(2.dpToPx(), 0, 2.dpToPx(), 16.dpToPx())
+        setPadding(16.dpToPx(), 0, 16.dpToPx(), 16.dpToPx())
     }
 
     val etName: EditText = EditText(context).apply {
