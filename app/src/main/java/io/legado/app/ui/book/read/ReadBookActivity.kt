@@ -4590,6 +4590,13 @@ class ReadBookActivity : BaseReadBookActivity(),
         showDialogFragment<ReadStyleDialog>()
     }
 
+    /** 阅读样式面板打开时把正文往上顶，露出被面板挡住的页面区域，边调边看效果。 */
+    fun setStyleSheetPreviewOffset(heightPx: Int) {
+        val offset = -heightPx.toFloat()
+        binding.readView.translationY = offset
+        binding.epubReadView.translationY = offset
+    }
+
     /**
      * 显示更多设置
      */
