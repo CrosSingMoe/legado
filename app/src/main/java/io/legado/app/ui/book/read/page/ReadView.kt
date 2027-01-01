@@ -544,7 +544,8 @@ class ReadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     }
 
     /**
-     * 点中带批注的划线或规则高亮：交给活动弹 ng 那种贴行浮层；
+     * 点中带批注的划线：交给活动弹 ng 那种贴行浮层；
+     * 固定高亮规则命中的内容只是展示，不拦截点击，避免误触写想法弹窗；
      * 普通划线不动，保证阅读手势不被抢。
      */
     private fun openHighlightPopup(x: Float, y: Float): Boolean {
@@ -553,7 +554,7 @@ class ReadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         val highlight = io.legado.app.help.book.highlight.LocalHighlights
             .findByPos(chapter.index, tap.chapterPosition)
         val hasNote = highlight != null && !highlight.note.isNullOrBlank()
-        if (!hasNote && tap.ruleId.isBlank()) return false
+        if (!hasNote) return false
         callBack.onHighlightTap(tap)
         return true
     }
