@@ -15,10 +15,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -138,11 +142,13 @@ fun ReaderBottomSheetFrame(
     val maxHeightDp = (LocalConfiguration.current.screenHeightDp * maxHeightFraction)
         .toInt()
         .coerceAtLeast(280)
-    val minHeightDp = 200
+    val minHeightDp = 20 + WindowInsets.navigationBars.asPaddingValues()
+        .calculateBottomPadding().value.toInt()
     val shape = RoundedCornerShape(topStart = style.panelRadius, topEnd = style.panelRadius)
     val baseDensity = LocalDensity.current
     var dragHeightDp by remember { mutableStateOf<Int?>(null) }
     var currentHeightPx by remember { mutableStateOf(0) }
+    val collapsed = resizable && dragHeightDp != null && dragHeightDp!! < 72
     val frameModifier = if (resizable && dragHeightDp != null) {
         modifier.fillMaxWidth().height(dragHeightDp!!.dp).navigationBarsPadding()
     } else {
@@ -167,15 +173,14 @@ fun ReaderBottomSheetFrame(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(contentPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(if (collapsed) PaddingValues(0.dp) else contentPadding),
+                verticalArrangement = Arrangement.spacedBy(if (collapsed) 0.dp else 10.dp)
             ) {
                 if (resizable) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(16.dp)
-                            .pointerInput(maxHeightDp, baseDensity.density) {
+                            .height(if (collapsed) dragHeightDp!!.dp else 16.dp)                            .pointerInput(maxHeightDp, baseDensity.density) {
                                 detectVerticalDragGestures(
                                     onDragStart = {
                                         val current = dragHeightDp
@@ -205,7 +210,7 @@ fun ReaderBottomSheetFrame(
                         )
                     }
                 }
-                content(style)
+                if (!collapsed) content(style)
             }
         }
     }
