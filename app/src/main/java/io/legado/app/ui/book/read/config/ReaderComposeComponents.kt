@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.read.config
 
+import android.content.Context
 import android.content.DialogInterface
 import android.view.Gravity
 import android.view.ViewGroup
@@ -46,6 +47,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,16 +141,29 @@ fun ReaderBottomSheetFrame(
     content: @Composable (AppDialogStyle) -> Unit
 ) {
     val style = rememberReaderMenuDialogStyle()
-    val maxHeightDp = (LocalConfiguration.current.screenHeightDp * maxHeightFraction)
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val maxHeightDp = (screenHeightDp * maxHeightFraction)
         .toInt()
         .coerceAtLeast(280)
     val minHeightDp = 20 + WindowInsets.navigationBars.asPaddingValues()
         .calculateBottomPadding().value.toInt()
     val shape = RoundedCornerShape(topStart = style.panelRadius, topEnd = style.panelRadius)
     val baseDensity = LocalDensity.current
+    val rootView = LocalView.current.rootView
     var dragHeightDp by remember { mutableStateOf<Int?>(null) }
+    var panelOffsetDp by remember { mutableStateOf(0) }
     var currentHeightPx by remember { mutableStateOf(0) }
     val collapsed = resizable && dragHeightDp != null && dragHeightDp!! < 72
+    val panelHeightDp: () -> Int = {
+        dragHeightDp ?: (currentHeightPx / baseDensity.density).toInt()
+    }
+    fun maxOffsetDp(): Int = (screenHeightDp - panelHeightDp()).coerceAtLeast(0)
+    fun applyWindowOffset(offsetDp: Int) {
+        val lp = rootView.layoutParams as? WindowManager.LayoutParams ?: return
+        lp.y = with(baseDensity) { offsetDp.dp.roundToPx() }
+        (rootView.context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
+            ?.updateViewLayout(rootView, lp)
+    }
     val frameModifier = if (resizable && dragHeightDp != null) {
         modifier.fillMaxWidth().height(dragHeightDp!!.dp).navigationBarsPadding()
     } else {
@@ -177,37 +192,85 @@ fun ReaderBottomSheetFrame(
                 verticalArrangement = Arrangement.spacedBy(if (collapsed) 0.dp else 10.dp)
             ) {
                 if (resizable) {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (collapsed) dragHeightDp!!.dp else 16.dp)                            .pointerInput(maxHeightDp, baseDensity.density) {
-                                detectVerticalDragGestures(
-                                    onDragStart = {
-                                        val current = dragHeightDp
-                                            ?: (currentHeightPx / baseDensity.density).toInt()
-                                        dragHeightDp = current.coerceIn(minHeightDp, maxHeightDp)
-                                    },
-                                    onVerticalDrag = { change, dragAmount ->
-                                        change.consume()
-                                        val current = dragHeightDp
-                                            ?: (currentHeightPx / baseDensity.density).toInt()
-                                        dragHeightDp = (current - dragAmount / baseDensity.density)
-                                            .toInt()
-                                            .coerceIn(minHeightDp, maxHeightDp)
-                                    }
-                                )
-                            },
-                        contentAlignment = Alignment.Center
+                            .height(if (collapsed) dragHeightDp!!.dp else 22.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // 左边小灰条：拖上/拖下调整面板高度
                         Box(
                             modifier = Modifier
-                                .width(40.dp)
-                                .height(4.dp)
-                                .background(
-                                    style.secondaryText.copy(alpha = 0.45f),
-                                    RoundedCornerShape(2.dp)
-                                )
-                        )
+                                .width(64.dp)
+                                .fillMaxHeight()
+                                .pointerInput(maxHeightDp, baseDensity.density) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = {
+                                            val current = dragHeightDp
+                                                ?: (currentHeightPx / baseDensity.density).toInt()
+                                            dragHeightDp = current.coerceIn(minHeightDp, maxHeightDp)
+                                        },
+                                        onVerticalDrag = { change, dragAmount ->
+                                            change.consume()
+                                            val current = dragHeightDp
+                                                ?: (currentHeightPx / baseDensity.density).toInt()
+                                            val next = (current - dragAmount / baseDensity.density)
+                                                .toInt()
+                                                .coerceIn(minHeightDp, maxHeightDp)
+                                            dragHeightDp = next
+                                            val maxOffset = maxOffsetDp()
+                                            if (panelOffsetDp > maxOffset) {
+                                                panelOffsetDp = maxOffset
+                                                applyWindowOffset(panelOffsetDp)
+                                            }
+                                        }
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(28.dp)
+                                    .height(4.dp)
+                                    .background(
+                                        style.secondaryText.copy(alpha = 0.45f),
+                                        RoundedCornerShape(2.dp)
+                                    )
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        // 右边小灰条：拖上/拖下移动整个面板在屏幕上的位置
+                        Box(
+                            modifier = Modifier
+                                .width(64.dp)
+                                .fillMaxHeight()
+                                .pointerInput(screenHeightDp, baseDensity.density) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = {
+                                            panelOffsetDp = panelOffsetDp.coerceIn(0, maxOffsetDp())
+                                        },
+                                        onVerticalDrag = { change, dragAmount ->
+                                            change.consume()
+                                            panelOffsetDp = (panelOffsetDp - dragAmount / baseDensity.density)
+                                                .toInt()
+                                                .coerceIn(0, maxOffsetDp())
+                                            applyWindowOffset(panelOffsetDp)
+                                        }
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(28.dp)
+                                    .height(4.dp)
+                                    .background(
+                                        style.secondaryText.copy(alpha = 0.45f),
+                                        RoundedCornerShape(2.dp)
+                                    )
+                            )
+                        }
                     }
                 }
                 if (!collapsed) content(style)
