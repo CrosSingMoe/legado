@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -80,6 +81,7 @@ import io.legado.app.model.SourceCallBack
 import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.ui.widget.ModernActionPopup
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.GlassSurface
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.utils.activity
 import io.legado.app.utils.buildMainHandler
@@ -395,17 +397,11 @@ class ReadMenu @JvmOverloads constructor(
                             .fillMaxWidth()
                             .height(statusBarHeight + 4.dp)
                     )
-                    androidx.compose.material3.Surface(
+                    GlassSurface(
                         modifier = Modifier.fillMaxWidth(),
+                        style = style,
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(style.panelRadius),
-                        color = style.surface,
-                        contentColor = style.primaryText,
-                        tonalElevation = 0.dp,
-                        shadowElevation = io.legado.app.lib.theme.AppSurfaceTokens.DialogShadowDp.dp,
-                        border = androidx.compose.foundation.BorderStroke(
-                            io.legado.app.lib.theme.AppSurfaceTokens.BorderWidthDp.dp,
-                            style.stroke
-                        )
+                        contentPadding = PaddingValues(0.dp)
                     ) {
                     androidx.compose.foundation.layout.Column(
                         modifier = Modifier.fillMaxWidth()
@@ -536,7 +532,7 @@ class ReadMenu @JvmOverloads constructor(
                     bottom = navigationBarBottom + 6.dp
                 )
         ) {
-        Surface(
+        GlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { coordinates ->
@@ -547,15 +543,9 @@ class ReadMenu @JvmOverloads constructor(
                         pos.x + size.width, pos.y + size.height
                     )
                 },
+            style = style,
             shape = RoundedCornerShape(style.panelRadius),
-            color = style.surface,
-            contentColor = style.primaryText,
-            tonalElevation = 0.dp,
-            shadowElevation = io.legado.app.lib.theme.AppSurfaceTokens.DialogShadowDp.dp,
-            border = androidx.compose.foundation.BorderStroke(
-                io.legado.app.lib.theme.AppSurfaceTokens.BorderWidthDp.dp,
-                style.stroke
-            )
+            contentPadding = PaddingValues(0.dp)
         ) {
             Column(
                 modifier = Modifier
