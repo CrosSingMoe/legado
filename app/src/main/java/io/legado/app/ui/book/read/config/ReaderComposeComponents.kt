@@ -62,7 +62,6 @@ import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.utils.ColorUtils
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.widget.compose.AppDialogStyle
-import io.legado.app.ui.widget.compose.GlassSurface
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
 import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
@@ -174,11 +173,17 @@ fun ReaderBottomSheetFrame(
         LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = style.bodyFontFamily),
         LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * style.fontScale)
     ) {
-        GlassSurface(
+        Surface(
             modifier = frameModifier.onSizeChanged { currentHeightPx = it.height },
-            style = style,
             shape = shape,
-            contentPadding = PaddingValues(0.dp)
+            color = style.surface,
+            contentColor = style.primaryText,
+            tonalElevation = 0.dp,
+            shadowElevation = io.legado.app.lib.theme.AppSurfaceTokens.DialogShadowDp.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                io.legado.app.lib.theme.AppSurfaceTokens.BorderWidthDp.dp,
+                style.stroke
+            )
         ) {
             Column(
                 modifier = Modifier

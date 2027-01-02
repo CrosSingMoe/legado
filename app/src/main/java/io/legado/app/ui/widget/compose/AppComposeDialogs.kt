@@ -195,13 +195,16 @@ fun AppDialogFrame(
             fontScale = baseDensity.fontScale * style.fontScale
         )
     ) {
-        GlassSurface(
+        LegadoMiuixCard(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            style = style,
-            shape = frameShape,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp)
+                .padding(horizontal = 10.dp, vertical = 10.dp)
+                .shadow(AppSurfaceTokens.DialogShadowDp.dp, frameShape, clip = false)
+                .border(AppSurfaceTokens.BorderWidthDp.dp, style.stroke, frameShape),
+            color = style.surface,
+            contentColor = style.primaryText,
+            cornerRadius = style.panelRadius,
+            insidePadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp)
         ) {
             Column(
                 modifier = Modifier
