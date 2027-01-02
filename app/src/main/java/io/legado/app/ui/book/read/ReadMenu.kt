@@ -385,45 +385,27 @@ class ReadMenu @JvmOverloads constructor(
                     .asPaddingValues()
                     .calculateTopPadding()
                 Column(
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
                 ) {
-                    // 状态栏占位（带背景色，衔接顶栏）
+                    // 状态栏留白（透明，卡片浮在正文上方）
                     Spacer(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(statusBarHeight)
-                            .background(style.surface)
+                            .height(statusBarHeight + 4.dp)
                     )
                     androidx.compose.material3.Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clipToBounds()
-                            .drawWithCache {
-                                val stroke = io.legado.app.lib.theme.AppSurfaceTokens.BorderWidthDp.dp.toPx()
-                                val half = stroke / 2f
-                                val rr = style.panelRadius.toPx().coerceAtLeast(0f)
-                                onDrawWithContent {
-                                    drawContent()
-                                    drawRoundRect(
-                                        color = style.stroke,
-                                        topLeft = androidx.compose.ui.geometry.Offset(half, -rr - half),
-                                        size = androidx.compose.ui.geometry.Size(
-                                            size.width - stroke,
-                                            size.height + rr
-                                        ),
-                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(rr, rr),
-                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
-                                    )
-                                }
-                            },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                            bottomStart = style.panelRadius,
-                            bottomEnd = style.panelRadius
-                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(style.panelRadius),
                         color = style.surface,
                         contentColor = style.primaryText,
                         tonalElevation = 0.dp,
-                        shadowElevation = 0.dp
+                        shadowElevation = io.legado.app.lib.theme.AppSurfaceTokens.DialogShadowDp.dp,
+                        border = androidx.compose.foundation.BorderStroke(
+                            io.legado.app.lib.theme.AppSurfaceTokens.BorderWidthDp.dp,
+                            style.stroke
+                        )
                     ) {
                     androidx.compose.foundation.layout.Column(
                         modifier = Modifier.fillMaxWidth()
@@ -545,6 +527,15 @@ class ReadMenu @JvmOverloads constructor(
             .asPaddingValues()
             .calculateBottomPadding()
 
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 8.dp,
+                    end = 8.dp,
+                    bottom = navigationBarBottom + 6.dp
+                )
+        ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -556,7 +547,7 @@ class ReadMenu @JvmOverloads constructor(
                         pos.x + size.width, pos.y + size.height
                     )
                 },
-            shape = RoundedCornerShape(topStart = style.panelRadius, topEnd = style.panelRadius),
+            shape = RoundedCornerShape(style.panelRadius),
             color = style.surface,
             contentColor = style.primaryText,
             tonalElevation = 0.dp,
@@ -573,7 +564,7 @@ class ReadMenu @JvmOverloads constructor(
                         start = 14.dp,
                         top = 10.dp,
                         end = 14.dp,
-                        bottom = 10.dp + navigationBarBottom
+                        bottom = 10.dp
                     ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -648,6 +639,7 @@ class ReadMenu @JvmOverloads constructor(
                     )
                 }
             }
+        }
         }
     }
 

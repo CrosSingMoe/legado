@@ -2322,7 +2322,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     var dialogAlpha: Int
-        get() = appCtx.getPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), 100).coerceIn(0, 100)
+        get() = appCtx.getPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), 86).coerceIn(0, 100)
         set(value) {
             appCtx.putPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), value.coerceIn(0, 100))
         }
@@ -2465,14 +2465,14 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
     /** 弹窗背后背景模糊半径（px，0 = 关；需要 Android 12+） */
     var dialogBlur: Int
-        get() = appCtx.getPrefInt(PreferKey.dialogBlur, 0).coerceIn(0, 100)
+        get() = appCtx.getPrefInt(PreferKey.dialogBlur, 50).coerceIn(0, 100)
         set(value) {
             appCtx.putPrefInt(PreferKey.dialogBlur, value.coerceIn(0, 100))
         }
 
     /** 菜单背后背景模糊半径（px，0 = 关；需要 Android 12+） */
     var menuBlur: Int
-        get() = appCtx.getPrefInt(PreferKey.menuBlur, 0).coerceIn(0, 100)
+        get() = appCtx.getPrefInt(PreferKey.menuBlur, 30).coerceIn(0, 100)
         set(value) {
             appCtx.putPrefInt(PreferKey.menuBlur, value.coerceIn(0, 100))
         }
@@ -2953,7 +2953,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             ReadBookConfig.durConfig.setCurReadScrollFollowBackground(value)
         }
     var readMenuAlpha: Int
-        get() = appCtx.getPrefInt(PreferKey.readMenuAlpha, 100).coerceIn(35, 100)
+        get() = appCtx.getPrefInt(PreferKey.readMenuAlpha, 86).coerceIn(35, 100)
         set(value) {
             appCtx.putPrefInt(PreferKey.readMenuAlpha, value.coerceIn(35, 100))
         }

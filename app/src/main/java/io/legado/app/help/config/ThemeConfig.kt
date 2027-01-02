@@ -659,7 +659,7 @@ object ThemeConfig {
     }
 
     private fun Context.themeDialogAlpha(isNightTheme: Boolean): Int {
-        return getPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), 100).coerceIn(0, 100)
+        return getPrefInt(ThemeRuntimeKeys.dialogAlpha(isNightTheme), 86).coerceIn(0, 100)
     }
 
     private fun Context.themeAlphaOrDefault(key: String): Int {
